@@ -8596,7 +8596,7 @@ do
             color = Color3.fromRGB(180, 120, 255),
             spots = {
             { name = "Spot 1", pos = Vector3.new(-9165.2, 1250, -6625.9) },
-            { name = "Spot 2", pos = Vector3.new(-9088.1, 1253.3, -6587.3) },
+            { name = "Spot 2", pos = Vector3.new(-9090.3, 1317.9, -6600.9) },
             { name = "Spot 3", pos = Vector3.new(-9014.7, 1250, -6575.2) },
             },
         },
