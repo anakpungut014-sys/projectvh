@@ -8585,9 +8585,9 @@ do
             assetId = "92465070257053",
             color = Color3.fromRGB(80, 180, 255),
             spots = {
-                { name = "Spot 1", pos = Vector3.new(-9377, 1334, -10380) },
-                { name = "Spot 2", pos = Vector3.new(-9291, 1336, -10362) },
-                { name = "Spot 3", pos = Vector3.new(-9504, 1334, -10428) },
+                { name = "Spot 1", pos = Vector3.new(-9411.1, 870.8, -10348.9) },
+                { name = "Spot 2", pos = Vector3.new(-9413.3, 873.8, -10424.2) },
+                { name = "Spot 3", pos = Vector3.new(-9423.8, 873.8, -10269.5) },
             },
         },
         {
@@ -8595,9 +8595,9 @@ do
             assetId = "114410599270643",
             color = Color3.fromRGB(180, 120, 255),
             spots = {
-                { name = "Spot 1", pos = Vector3.new(-9185, 1250, -6634) },
-                { name = "Spot 2", pos = Vector3.new(-9098, 1251, -6592) },
-                { name = "Spot 3", pos = Vector3.new(-9013, 1250, -6560) },
+            { name = "Spot 1", pos = Vector3.new(-9165.2, 1250, -6625.9) },
+            { name = "Spot 2", pos = Vector3.new(-9088.1, 1253.3, -6587.3) },
+            { name = "Spot 3", pos = Vector3.new(-9014.7, 1250, -6575.2) },
             },
         },
         {
