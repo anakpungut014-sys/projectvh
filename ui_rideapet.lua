@@ -10092,7 +10092,7 @@ local function buildLoadingScreen(parent)
         AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.fromOffset(RX + RW, 282),
         Size = UDim2.fromOffset(60, 12),
-        Text = "v1.2",
+        Text = "v3.1",
         TextColor3 = T.Dim,
         Font = Enum.Font.GothamMedium, TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 10,
