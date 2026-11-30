@@ -10104,10 +10104,12 @@ local function buildLoadingScreen(parent)
 end
 
 -- ============================================================
--- 🔑 KEY SYSTEM UI v2.1 — "CRIMSON COMPACT"
--- Ukuran: 400 x 304 (pendek, lebar, rapi)
--- Semua elemen DI DALAM card (gak ada toast / header di luar)
--- Executor & Device = teks berjalan (marquee)
+-- 🔑 KEY SYSTEM UI v3 — "ROYAL CRIMSON"
+-- Layout split: panel brand (kiri) + panel aktivasi (kanan)
+-- Ukuran 520 x 292 (lebar, pendek) — auto-scale HP/Tablet/PC
+-- Tanpa garis panjang di atas, semua di DALAM card
+-- Gambar (VH, executor, device, awaiting, discord) dari RAW GITHUB
+-- Teks executor/device/awaiting = efek ngetik + titik berulang
 -- Logic verify/save key TETAP punya VRILZHUB.
 -- Entry point TETAP: ArqelUI.ShowKeyWindow(onSuccess)
 -- ============================================================
@@ -10116,7 +10118,6 @@ local ArqelUI = {}
 
 function ArqelUI.ShowKeyWindow(onSuccess)
     local hui = (gethui and gethui()) or game:GetService("CoreGui")
-    local TextService = game:GetService("TextService")
     local cam = workspace.CurrentCamera
     local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 
@@ -10125,6 +10126,25 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         if old then old:Destroy() end
     end
 
+    -- ════════════════════════════════════════════
+    -- ⭐ GAMBAR DARI RAW GITHUB — ISI DI SINI
+    -- Kosong ("") = otomatis pakai emoji/teks cadangan.
+    -- ════════════════════════════════════════════
+    local ICON_BASE = "https://raw.githubusercontent.com/Cobruhehe/expert-octo-doodle/main/Icons/"
+    local IMG = {
+        vh       = (type(VH_AVATAR) == "string" and VH_AVATAR) or "",  -- logo VH
+        executor = "",   -- <<< raw github icon executor
+        phone    = "",   -- <<< raw github icon HP
+        tablet   = "",   -- <<< raw github icon tablet
+        pc       = "",   -- <<< raw github icon PC
+        console  = "",   -- <<< raw github icon console (opsional)
+        awaiting = ICON_BASE .. "lucide--user-lock.png",
+        key      = ICON_BASE .. "lucide--key.png",
+        success  = ICON_BASE .. "prime--check-square.png",
+        error    = ICON_BASE .. "mdi--alert-octagon-outline.png",
+        discord  = ICON_BASE .. "qlementine-icons--discord-16.png",
+    }
+
     -- LINK (SAMA PERSIS)
     local LINKS = {
         GetKey  = KEY_SYSTEM_URL,
@@ -10132,16 +10152,17 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     }
 
     local T = {
-        Panel   = Color3.fromRGB(22, 9, 13),
+        Panel   = Color3.fromRGB(22, 8, 12),
         Red     = Color3.fromRGB(235, 40, 55),
         RedGlow = Color3.fromRGB(255, 95, 110),
         RedDeep = Color3.fromRGB(95, 10, 20),
+        Gold    = Color3.fromRGB(255, 205, 120),
         Text    = Color3.fromRGB(255, 244, 245),
         Dim     = Color3.fromRGB(176, 146, 152),
         Success = Color3.fromRGB(70, 225, 135),
         Error   = Color3.fromRGB(255, 95, 110),
         Warn    = Color3.fromRGB(255, 190, 70),
-        Discord = Color3.fromRGB(110, 125, 255),
+        Discord = Color3.fromRGB(120, 135, 255),
     }
     local WHITE = Color3.new(1, 1, 1)
 
@@ -10187,17 +10208,52 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         local kb    = UserInputService.KeyboardEnabled
         local pad   = UserInputService.GamepadEnabled
         local short = math.min(vp.X, vp.Y)
-        if pad and not kb and not touch then return "Console", "🎮" end
+        if pad and not kb and not touch then return "Console", "console", "🎮" end
         if touch and not kb then
-            if short >= 600 then return "Tablet", "📲" end
-            return "Phone", "📱"
+            if short >= 600 then return "Tablet", "tablet", "📲" end
+            return "Phone", "phone", "📱"
         end
-        if touch and kb then return "PC (Touch)", "💻" end
-        return "PC", "💻"
+        if touch and kb then return "PC Touch", "pc", "💻" end
+        return "PC", "pc", "💻"
     end
     local execName = detectExecutor()
-    local devName, devIcon = detectDevice()
-    local devText = string.format("%s  %dx%d", devName, vp.X, vp.Y)
+    local devName, devKey, devEmoji = detectDevice()
+
+    -- ════════════════════════════════════════════
+    -- LOADER GAMBAR (download sekali → cache file)
+    -- ════════════════════════════════════════════
+    local assets, waiting = {}, {}
+    local function onImage(key, cb)
+        if assets[key] then cb(assets[key]) return end
+        waiting[key] = waiting[key] or {}
+        table.insert(waiting[key], cb)
+    end
+    local function requestImage(key, url)
+        if type(url) ~= "string" or url == "" then return end
+        if not (writefile and isfile and getcustomasset) then return end
+        task.spawn(function()
+            local h = 0
+            for i = 1, #url do h = (h * 31 + url:byte(i)) % 1000003 end
+            local ext = url:match("%.(%w+)$") or "png"
+            local fname = "vh_ks_" .. key .. "_" .. h .. "." .. ext
+            local okE, exists = pcall(isfile, fname)
+            if not (okE and exists) then
+                local okG, content = pcall(function() return game:HttpGet(url) end)
+                if not okG or type(content) ~= "string" or #content < 100 then return end
+                pcall(writefile, fname, content)
+            end
+            local okA, asset = pcall(getcustomasset, fname)
+            if okA and asset then
+                assets[key] = asset
+                for _, cb in ipairs(waiting[key] or {}) do pcall(cb, asset) end
+                waiting[key] = nil
+            end
+        end)
+    end
+    for k, u in pairs(IMG) do
+        local isDev = (k == "phone" or k == "tablet" or k == "pc" or k == "console")
+        if (not isDev) or k == devKey then requestImage(k, u) end
+    end
 
     -- ── blur ──
     local oldBlur = Lighting:FindFirstChild("VH_KS_Blur")
@@ -10214,12 +10270,13 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     end
 
     -- ── ukuran + skala otomatis ──
-    local W, H = 400, 304
+    local W, H = 520, 292
     local scale = math.clamp(math.min(vp.X / (W + 30), vp.Y / (H + 30)), 0.5, 1.05)
 
     local alive = true
     local conns = {}
-    local marquees = {}
+    local stars = {}
+    local U = {}   -- referensi elemen yang dipakai loop animasi
 
     local gui = new("ScreenGui", {
         Name = "VH_KeySystem",
@@ -10248,7 +10305,86 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     }, gui)
     local uiScale = new("UIScale", { Scale = 0 }, holder)
 
-    -- ── card ──
+    -- ── helper: slot gambar (gambar kalau ada, cadangan teks kalau belum) ──
+    local function iconSlot(parent, x, y, size, key, fb, tint, fbSize, round)
+        local f = new("Frame", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(size, size),
+            BackgroundTransparency = 1,
+            ZIndex = 9,
+        }, parent)
+        local fbl = label(f, {
+            Size = UDim2.fromScale(1, 1),
+            Text = fb or "",
+            TextColor3 = tint or T.Text,
+            Font = Enum.Font.GothamBlack,
+            TextSize = fbSize or math.floor(size * 0.55),
+            ZIndex = 9,
+        })
+        local img = new("ImageLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Image = "",
+            ImageColor3 = tint or WHITE,
+            ScaleType = round and Enum.ScaleType.Crop or Enum.ScaleType.Fit,
+            Visible = false,
+            ZIndex = 10,
+        }, f)
+        if round then corner(img, size / 2) end
+        local token = 0
+        local slot = { frame = f }
+        function slot.set(k, fbText, tintCol)
+            token = token + 1
+            local my = token
+            if fbText then fbl.Text = fbText end
+            if tintCol then
+                fbl.TextColor3 = tintCol
+                img.ImageColor3 = tintCol
+            end
+            img.Visible = false
+            fbl.Visible = true
+            onImage(k, function(asset)
+                if my == token and img.Parent then
+                    img.Image = asset
+                    img.Visible = true
+                    fbl.Visible = false
+                end
+            end)
+        end
+        slot.set(key, fb, tint)
+        return slot
+    end
+
+    -- ── helper: efek ngetik  V → Vr → Vri ... lalu  . .. ...  lalu ulang ──
+    local function typer(lbl, text)
+        local stopped = false
+        task.spawn(function()
+            while alive and not stopped do
+                for i = 1, #text do
+                    if stopped or not alive then return end
+                    lbl.Text = text:sub(1, i)
+                    task.wait(0.09)
+                end
+                task.wait(0.5)
+                for _ = 1, 2 do
+                    for d = 1, 3 do
+                        if stopped or not alive then return end
+                        lbl.Text = text .. string.rep(".", d)
+                        task.wait(0.26)
+                    end
+                end
+                for i = #text, 0, -1 do
+                    if stopped or not alive then return end
+                    lbl.Text = text:sub(1, i)
+                    task.wait(0.035)
+                end
+                task.wait(0.2)
+            end
+        end)
+        return function() stopped = true end
+    end
+
+    -- ════════════ CARD ════════════
     local card = new("Frame", {
         Name = "Card",
         Size = UDim2.fromScale(1, 1),
@@ -10257,160 +10393,277 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         ClipsDescendants = true,
         ZIndex = 3,
     }, holder)
-    corner(card, 16)
+    corner(card, 18)
     new("UIGradient", {
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(36, 11, 16)),
-            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 6, 9)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 3, 5)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 9, 14)),
+            ColorSequenceKeypoint.new(0.6, Color3.fromRGB(13, 5, 8)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 3, 5)),
         }),
-        Rotation = 120,
+        Rotation = 125,
     }, card)
 
-    -- border merah berputar
-    local border = new("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 30,
-    }, holder)
-    corner(border, 16)
-    local borderStroke = new("UIStroke", {
-        Thickness = 2,
-        Transparency = 0,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Color = WHITE,
-    }, border)
-    local borderGrad = new("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
-            ColorSequenceKeypoint.new(0.25, Color3.fromRGB(80, 10, 20)),
-            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 70, 85)),
-            ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 10, 20)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
-        }),
-    }, borderStroke)
-
-    -- aksen atas
-    local topBar = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 3),
-        BackgroundColor3 = WHITE,
-        BorderSizePixel = 0,
-        ZIndex = 9,
-    }, card)
-    new("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 10, 22)),
-            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 80, 95)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 10, 22)),
-        }),
-    }, topBar)
-
-    -- ember halus
-    local emberLayer = new("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        ClipsDescendants = true,
-        ZIndex = 4,
-    }, card)
-    for _ = 1, 10 do
-        task.spawn(function()
-            task.wait(math.random() * 4)
-            while alive do
-                local sz = math.random(2, 3)
-                local x = math.random(0, 100) / 100
-                local e = new("Frame", {
-                    Size = UDim2.fromOffset(sz, sz),
-                    Position = UDim2.new(x, 0, 1, 6),
-                    BackgroundColor3 = (math.random() < 0.5) and T.RedGlow or Color3.fromRGB(255, 160, 120),
-                    BackgroundTransparency = math.random(35, 65) / 100,
-                    BorderSizePixel = 0,
-                    ZIndex = 4,
-                }, emberLayer)
-                corner(e, 3)
-                local dur = math.random(40, 75) / 10
-                tween(e, dur, {
-                    Position = UDim2.new(math.clamp(x + math.random(-12, 12) / 100, 0, 1), 0, 0, -6),
-                    BackgroundTransparency = 1,
-                }, Enum.EasingStyle.Sine)
-                task.wait(dur)
-                e:Destroy()
-            end
-        end)
+    -- border berputar (merah + sentuhan emas)
+    do
+        local border = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 30,
+        }, holder)
+        corner(border, 18)
+        local bs = new("UIStroke", {
+            Thickness = 2,
+            Transparency = 0,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = WHITE,
+        }, border)
+        U.borderGrad = new("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+                ColorSequenceKeypoint.new(0.3, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(0.7, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+            }),
+        }, bs)
     end
 
-    -- ════════════ HEADER ════════════
-    local header = new("Frame", {
-        Name = "Header",
-        Size = UDim2.new(1, 0, 0, 52),
-        BackgroundTransparency = 1,
+    -- ember halus di seluruh card
+    do
+        local emberLayer = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 4,
+        }, card)
+        for _ = 1, 9 do
+            task.spawn(function()
+                task.wait(math.random() * 4)
+                while alive do
+                    local sz = math.random(2, 3)
+                    local x = math.random(38, 100) / 100
+                    local e = new("Frame", {
+                        Size = UDim2.fromOffset(sz, sz),
+                        Position = UDim2.new(x, 0, 1, 6),
+                        BackgroundColor3 = (math.random() < 0.5) and T.RedGlow or T.Gold,
+                        BackgroundTransparency = math.random(35, 65) / 100,
+                        BorderSizePixel = 0,
+                        ZIndex = 4,
+                    }, emberLayer)
+                    corner(e, 3)
+                    local dur = math.random(40, 75) / 10
+                    tween(e, dur, {
+                        Position = UDim2.new(math.clamp(x + math.random(-10, 10) / 100, 0, 1), 0, 0, -6),
+                        BackgroundTransparency = 1,
+                    }, Enum.EasingStyle.Sine)
+                    task.wait(dur)
+                    e:Destroy()
+                end
+            end)
+        end
+    end
+
+    -- ════════════ PANEL KIRI (BRAND) ════════════
+    local LW = 188
+    local leftPanel = new("Frame", {
+        Position = UDim2.fromOffset(8, 8),
+        Size = UDim2.fromOffset(LW, H - 16),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
         Active = true,
         ZIndex = 5,
     }, card)
+    corner(leftPanel, 13)
+    stroke(leftPanel, T.Red, 1, 0.78)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(78, 11, 22)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(30, 6, 12)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 3, 6)),
+        }),
+        Rotation = 150,
+    }, leftPanel)
 
-    local logo = new("Frame", {
-        Position = UDim2.fromOffset(16, 10),
-        Size = UDim2.fromOffset(34, 34),
-        BackgroundColor3 = WHITE,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, header)
-    corner(logo, 10)
-    stroke(logo, T.Red, 1.5, 0.15)
-    grad(logo, Color3.fromRGB(150, 15, 30), Color3.fromRGB(45, 5, 10), 135)
-    local function vh(off, col, z, strokeOn)
-        local l = label(logo, {
-            Size = UDim2.fromScale(1, 1),
-            Position = UDim2.fromOffset(off, off),
-            Text = "VH",
-            TextColor3 = col,
-            Font = Enum.Font.GothamBlack,
-            TextSize = 15,
-            ZIndex = z,
-        })
-        if strokeOn then
-            l.TextStrokeColor3 = T.Red
-            l.TextStrokeTransparency = 0.4
+    do
+        -- bintang kelap-kelip
+        for _ = 1, 14 do
+            local sz = math.random(1, 2)
+            local s = new("Frame", {
+                Position = UDim2.new(math.random(4, 96) / 100, 0, math.random(3, 97) / 100, 0),
+                Size = UDim2.fromOffset(sz, sz),
+                BackgroundColor3 = (math.random() < 0.5) and WHITE or T.Gold,
+                BorderSizePixel = 0,
+                ZIndex = 6,
+            }, leftPanel)
+            corner(s, 2)
+            table.insert(stars, { f = s, ph = math.random() * 6.28 })
         end
-    end
-    vh(2, Color3.new(0, 0, 0), 7)
-    vh(1, T.Red, 8)
-    vh(0, WHITE, 9, true)
 
-    label(header, {
-        Position = UDim2.fromOffset(60, 8),
-        Size = UDim2.new(1, -110, 0, 22),
-        Text = "VRILZHUB",
+        -- kilau (sheen) lewat di panel
+        U.sheen = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0, -100, 0.5, 0),
+            Size = UDim2.fromOffset(34, 360),
+            Rotation = 20,
+            BackgroundColor3 = WHITE,
+            BackgroundTransparency = 0.93,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, leftPanel)
+
+        -- glow + ring + logo
+        U.logoGlow = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(LW / 2, 66),
+            Size = UDim2.fromOffset(112, 112),
+            BackgroundColor3 = T.Red,
+            BackgroundTransparency = 0.85,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, leftPanel)
+        corner(U.logoGlow, 56)
+
+        local ring = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(LW / 2, 66),
+            Size = UDim2.fromOffset(92, 92),
+            BackgroundTransparency = 1,
+            ZIndex = 8,
+        }, leftPanel)
+        corner(ring, 46)
+        local ringStroke = new("UIStroke", {
+            Thickness = 2.5, Transparency = 0, Color = WHITE,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, ring)
+        U.ringGrad = new("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+            }),
+        }, ringStroke)
+
+        iconSlot(leftPanel, LW / 2 - 38, 66 - 38, 76, "vh", "VH", nil, 34, true)
+
+        label(leftPanel, {
+            Position = UDim2.fromOffset(0, 118),
+            Size = UDim2.new(1, 0, 0, 24),
+            Text = "VRILZHUB",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 20,
+            ZIndex = 8,
+        })
+        label(leftPanel, {
+            Position = UDim2.fromOffset(0, 142),
+            Size = UDim2.new(1, 0, 0, 12),
+            Text = "PREMIUM  SCRIPT  HUB",
+            TextColor3 = T.Gold,
+            Font = Enum.Font.GothamBold,
+            TextSize = 8,
+            ZIndex = 8,
+        })
+
+        -- baris info (executor / device) + teks ngetik
+        local function infoRow(y, title, key, fb, value)
+            local f = new("Frame", {
+                Position = UDim2.fromOffset(10, y),
+                Size = UDim2.fromOffset(LW - 20, 44),
+                BackgroundColor3 = Color3.fromRGB(10, 3, 6),
+                BackgroundTransparency = 0.3,
+                BorderSizePixel = 0,
+                ZIndex = 8,
+            }, leftPanel)
+            corner(f, 10)
+            stroke(f, T.Red, 1, 0.7)
+
+            local ib = new("Frame", {
+                Position = UDim2.fromOffset(8, 8),
+                Size = UDim2.fromOffset(28, 28),
+                BackgroundColor3 = T.RedDeep,
+                BorderSizePixel = 0,
+                ZIndex = 9,
+            }, f)
+            corner(ib, 8)
+            stroke(ib, T.Red, 1, 0.55)
+            iconSlot(ib, 3, 3, 22, key, fb, nil, 12)
+
+            label(f, {
+                Position = UDim2.fromOffset(44, 6),
+                Size = UDim2.new(1, -50, 0, 10),
+                Text = title,
+                TextColor3 = T.RedGlow,
+                Font = Enum.Font.GothamBold,
+                TextSize = 8,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 9,
+            })
+            local v = label(f, {
+                Position = UDim2.fromOffset(44, 18),
+                Size = UDim2.new(1, -50, 0, 18),
+                Text = "",
+                TextColor3 = T.Text,
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                ZIndex = 9,
+            })
+            typer(v, value)
+        end
+
+        infoRow(164, "EXECUTOR", "executor", "</>", execName)
+        infoRow(214, string.format("DEVICE  %dx%d", vp.X, vp.Y), devKey, devEmoji, devName)
+    end
+
+    -- ════════════ PANEL KANAN (AKTIVASI) ════════════
+    local RX = LW + 22
+    local RW = W - RX - 18
+
+    label(card, {
+        Position = UDim2.fromOffset(RX, 20),
+        Size = UDim2.fromOffset(RW - 30, 24),
+        Text = "Activate License",
         TextColor3 = T.Text,
         Font = Enum.Font.GothamBlack,
         TextSize = 18,
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 6,
     })
-    label(header, {
-        Position = UDim2.fromOffset(60, 29),
-        Size = UDim2.new(1, -110, 0, 12),
-        Text = "PREMIUM  SCRIPT  HUB",
-        TextColor3 = T.RedGlow,
-        Font = Enum.Font.GothamBold,
-        TextSize = 9,
+    label(card, {
+        Position = UDim2.fromOffset(RX, 44),
+        Size = UDim2.fromOffset(RW - 30, 14),
+        Text = "Enter your key to unlock VRILZHUB",
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 6,
     })
 
+    -- drag strip (kanan atas)
+    local dragStrip = new("Frame", {
+        Position = UDim2.fromOffset(LW + 12, 0),
+        Size = UDim2.fromOffset(W - LW - 12, 62),
+        BackgroundTransparency = 1,
+        Active = true,
+        ZIndex = 5,
+    }, card)
+
     local closeBtn = new("TextButton", {
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -14, 0, 13),
-        Size = UDim2.fromOffset(26, 26),
+        Position = UDim2.fromOffset(W - 18 - 24, 14),
+        Size = UDim2.fromOffset(24, 24),
         BackgroundColor3 = T.Panel,
         Text = "×",
         TextColor3 = T.Dim,
         Font = Enum.Font.GothamBold,
-        TextSize = 20,
+        TextSize = 18,
         AutoButtonColor = false,
         BorderSizePixel = 0,
-        ZIndex = 8,
-    }, header)
+        ZIndex = 9,
+    }, card)
     corner(closeBtn, 8)
     local closeStroke = stroke(closeBtn, T.Red, 1, 0.75)
     closeBtn.MouseEnter:Connect(function()
@@ -10422,274 +10675,177 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         tween(closeStroke, 0.15, { Transparency = 0.75 })
     end)
 
-    local headerLine = new("Frame", {
-        Position = UDim2.fromOffset(0, 51),
-        Size = UDim2.new(1, 0, 0, 1),
-        BackgroundColor3 = T.Red,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, card)
-    new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0.25),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, headerLine)
-
-    -- ════════════ MARQUEE (teks berjalan) ════════════
-    local function marquee(parent, text, size, col, x, y, w, h, z)
-        local clip = new("Frame", {
-            Position = UDim2.fromOffset(x, y),
-            Size = UDim2.fromOffset(w, h),
-            BackgroundTransparency = 1,
-            ClipsDescendants = true,
-            ZIndex = z,
-        }, parent)
-        local unit = text .. "   •   "
-        local okS, sz = pcall(function()
-            return TextService:GetTextSize(unit, size, Enum.Font.GothamBold, Vector2.new(10000, h))
-        end)
-        local unitW = (okS and sz.X) or (#unit * size * 0.6)
-        unitW = math.max(unitW, 24)
-        local n = math.ceil(w / unitW) + 2
-        local labels = {}
-        for i = 1, n do
-            labels[i] = label(clip, {
-                Position = UDim2.fromOffset((i - 1) * unitW, 0),
-                Size = UDim2.fromOffset(unitW, h),
-                Text = unit,
-                TextColor3 = col,
-                Font = Enum.Font.GothamBold,
-                TextSize = size,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                ZIndex = z,
-            })
-        end
-        table.insert(marquees, { labels = labels, unitW = unitW })
-    end
-
-    -- ════════════ CHIP EXECUTOR + DEVICE ════════════
-    local CHIP_W = (W - 32 - 8) / 2
-
-    local function chip(x, icon, title, value)
-        local f = new("Frame", {
-            Position = UDim2.fromOffset(x, 62),
-            Size = UDim2.fromOffset(CHIP_W, 38),
+    -- ════════════ STATUS (gambar + teks ngetik) ════════════
+    local statusSlot, setStatus, flash
+    local busy = false
+    do
+        local box = new("Frame", {
+            Position = UDim2.fromOffset(RX, 70),
+            Size = UDim2.fromOffset(RW, 44),
             BackgroundColor3 = T.Panel,
-            BackgroundTransparency = 0.15,
+            BackgroundTransparency = 0.1,
             BorderSizePixel = 0,
             ZIndex = 6,
         }, card)
-        corner(f, 10)
-        stroke(f, T.Red, 1, 0.7)
+        corner(box, 11)
+        local st = stroke(box, T.Red, 1, 0.65)
 
-        local ib = new("Frame", {
-            Position = UDim2.fromOffset(6, 6),
-            Size = UDim2.fromOffset(26, 26),
-            BackgroundColor3 = T.RedDeep,
+        local badge = new("Frame", {
+            Position = UDim2.fromOffset(9, 6),
+            Size = UDim2.fromOffset(32, 32),
+            BackgroundColor3 = T.Red,
+            BackgroundTransparency = 0.82,
             BorderSizePixel = 0,
             ZIndex = 7,
-        }, f)
-        corner(ib, 8)
-        stroke(ib, T.Red, 1, 0.55)
-        label(ib, {
-            Size = UDim2.fromScale(1, 1),
-            Text = icon,
+        }, box)
+        corner(badge, 16)
+        statusSlot = iconSlot(badge, 7, 7, 18, "awaiting", "🔒", T.RedGlow, 13)
+
+        U.spinRing = new("Frame", {
+            Position = UDim2.fromOffset(9, 6),
+            Size = UDim2.fromOffset(32, 32),
+            BackgroundTransparency = 1,
+            Visible = false,
+            ZIndex = 11,
+        }, box)
+        corner(U.spinRing, 16)
+        local ss = new("UIStroke", {
+            Color = T.Red, Thickness = 2.5, Transparency = 0,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, U.spinRing)
+        U.spinGrad = new("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(0.4, 0.15),
+                NumberSequenceKeypoint.new(0.5, 1),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        }, ss)
+
+        local title = label(box, {
+            Position = UDim2.fromOffset(52, 6),
+            Size = UDim2.new(1, -60, 0, 16),
+            Text = "",
             TextColor3 = T.Text,
             Font = Enum.Font.GothamBold,
             TextSize = 12,
-            ZIndex = 8,
-        })
-        label(f, {
-            Position = UDim2.fromOffset(38, 4),
-            Size = UDim2.new(1, -44, 0, 10),
-            Text = title,
-            TextColor3 = T.RedGlow,
-            Font = Enum.Font.GothamBold,
-            TextSize = 8,
             TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 7,
         })
-        marquee(f, value, 11, T.Text, 38, 15, CHIP_W - 46, 18, 7)
-    end
+        local sub = label(box, {
+            Position = UDim2.fromOffset(52, 24),
+            Size = UDim2.new(1, -60, 0, 13),
+            Text = "",
+            TextColor3 = T.Dim,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 7,
+        })
 
-    chip(16, "</>", "EXECUTOR", execName)
-    chip(16 + CHIP_W + 8, devIcon, "DEVICE", devText)
+        local stopTyper = nil
+        U.spinning = false
 
-    -- ════════════ STATUS (semua pesan tampil di sini) ════════════
-    local statusBox = new("Frame", {
-        Position = UDim2.fromOffset(16, 108),
-        Size = UDim2.new(1, -32, 0, 40),
-        BackgroundColor3 = T.Panel,
-        BackgroundTransparency = 0.1,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, card)
-    corner(statusBox, 10)
-    local statusStroke = stroke(statusBox, T.Red, 1, 0.65)
+        setStatus = function(state, text, subText)
+            U.spinning = (state == "verifying")
+            U.spinRing.Visible = U.spinning
+            if stopTyper then stopTyper() stopTyper = nil end
 
-    local badge = new("Frame", {
-        Position = UDim2.fromOffset(9, 7),
-        Size = UDim2.fromOffset(26, 26),
-        BackgroundColor3 = T.Red,
-        BackgroundTransparency = 0.82,
-        BorderSizePixel = 0,
-        ZIndex = 7,
-    }, statusBox)
-    corner(badge, 13)
-    local badgeGlyph = label(badge, {
-        Size = UDim2.fromScale(1, 1),
-        Text = "🔒",
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        ZIndex = 8,
-    })
+            local col, key, fb, titleCol = T.RedGlow, "awaiting", "🔒", T.Text
+            if state == "verifying" then
+                col, key, fb = T.Red, "key", "🔑"
+            elseif state == "success" then
+                col, key, fb, titleCol = T.Success, "success", "✓", T.Success
+            elseif state == "error" then
+                col, key, fb, titleCol = T.Error, "error", "✕", T.Error
+            elseif state == "warning" then
+                col, key, fb, titleCol = T.Warn, "error", "!", T.Warn
+            end
 
-    local spinRing = new("Frame", {
-        Position = UDim2.fromOffset(9, 7),
-        Size = UDim2.fromOffset(26, 26),
-        BackgroundTransparency = 1,
-        Visible = false,
-        ZIndex = 9,
-    }, statusBox)
-    corner(spinRing, 13)
-    local spinStroke = new("UIStroke", {
-        Color = T.Red, Thickness = 2.5, Transparency = 0,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-    }, spinRing)
-    local spinGrad = new("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(0.4, 0.15),
-            NumberSequenceKeypoint.new(0.5, 1),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, spinStroke)
+            statusSlot.set(key, fb, col)
+            tween(badge, 0.25, { BackgroundColor3 = col })
+            tween(st, 0.25, {
+                Color = (state == "idle") and T.Red or col,
+                Transparency = (state == "idle") and 0.65 or 0.3,
+            })
+            tween(title, 0.25, { TextColor3 = titleCol })
 
-    local statusTitle = label(statusBox, {
-        Position = UDim2.fromOffset(46, 5),
-        Size = UDim2.new(1, -56, 0, 16),
-        Text = "Awaiting license key",
-        TextColor3 = T.Text,
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        ZIndex = 7,
-    })
-    local statusSub = label(statusBox, {
-        Position = UDim2.fromOffset(46, 22),
-        Size = UDim2.new(1, -56, 0, 13),
-        Text = "",
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamMedium,
-        TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        ZIndex = 7,
-    })
-
-    local spinning = false
-    local function setStatus(state, title, sub)
-        spinning = (state == "verifying")
-        spinRing.Visible = spinning
-
-        local col, glyph, titleCol = T.Dim, "🔒", T.Text
-        if state == "verifying" then
-            col, glyph = T.Red, ""
-        elseif state == "success" then
-            col, glyph, titleCol = T.Success, "✓", T.Success
-        elseif state == "error" then
-            col, glyph, titleCol = T.Error, "✕", T.Error
-        elseif state == "warning" then
-            col, glyph, titleCol = T.Warn, "!", T.Warn
+            if state == "idle" then
+                title.Text = ""
+                sub.Text = "Paste your key below, then press Redeem"
+                stopTyper = typer(title, "Awaiting key")
+            else
+                title.Text = text or ""
+                sub.Text = subText or ""
+            end
         end
 
-        badgeGlyph.Text = glyph
-        tween(badgeGlyph, 0.25, { TextColor3 = col })
-        tween(badge, 0.25, { BackgroundColor3 = col })
-        tween(statusStroke, 0.25, {
-            Color = (state == "idle") and T.Red or col,
-            Transparency = (state == "idle") and 0.65 or 0.3,
-        })
-        tween(statusTitle, 0.25, { TextColor3 = titleCol })
-        statusTitle.Text = title or "Awaiting license key"
-        statusSub.Text = sub or ""
-    end
-
-    local IDLE_TITLE = "Awaiting license key"
-    local IDLE_SUB = "Paste your key below, then press Redeem"
-
-    -- pesan sementara di dalam card, balik ke idle otomatis
-    local busy = false
-    local flashToken = 0
-    local function flash(state, title, sub)
-        setStatus(state, title, sub)
-        flashToken = flashToken + 1
-        local my = flashToken
-        task.delay(2.5, function()
-            if my == flashToken and alive and not busy then
-                setStatus("idle", IDLE_TITLE, IDLE_SUB)
-            end
-        end)
+        local flashToken = 0
+        flash = function(state, text, subText)
+            setStatus(state, text, subText)
+            flashToken = flashToken + 1
+            local my = flashToken
+            task.delay(2.5, function()
+                if my == flashToken and alive and not busy then
+                    setStatus("idle")
+                end
+            end)
+        end
+        U.bumpFlash = function() flashToken = flashToken + 1 end
     end
 
     -- ════════════ INPUT KEY ════════════
-    local inputFrame = new("Frame", {
-        Position = UDim2.fromOffset(16, 156),
-        Size = UDim2.new(1, -32, 0, 40),
-        BackgroundColor3 = Color3.fromRGB(14, 5, 8),
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, card)
-    corner(inputFrame, 10)
-    local inputStroke = stroke(inputFrame, T.Red, 1.5, 0.6)
+    local textBox
+    do
+        local inputFrame = new("Frame", {
+            Position = UDim2.fromOffset(RX, 124),
+            Size = UDim2.fromOffset(RW, 42),
+            BackgroundColor3 = Color3.fromRGB(12, 4, 7),
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, card)
+        corner(inputFrame, 11)
+        local inputStroke = stroke(inputFrame, T.Red, 1.5, 0.6)
 
-    local keyTag = new("Frame", {
-        Position = UDim2.fromOffset(8, 8),
-        Size = UDim2.fromOffset(38, 24),
-        BackgroundColor3 = WHITE,
-        BorderSizePixel = 0,
-        ZIndex = 7,
-    }, inputFrame)
-    corner(keyTag, 7)
-    grad(keyTag, Color3.fromRGB(255, 70, 85), Color3.fromRGB(140, 10, 24), 90)
-    label(keyTag, {
-        Size = UDim2.fromScale(1, 1),
-        Text = "KEY",
-        TextColor3 = WHITE,
-        Font = Enum.Font.GothamBlack,
-        TextSize = 10,
-        ZIndex = 8,
-    })
+        local keyTag = new("Frame", {
+            Position = UDim2.fromOffset(8, 8),
+            Size = UDim2.fromOffset(26, 26),
+            BackgroundColor3 = WHITE,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, inputFrame)
+        corner(keyTag, 8)
+        grad(keyTag, Color3.fromRGB(255, 70, 85), Color3.fromRGB(140, 10, 24), 90)
+        iconSlot(keyTag, 4, 4, 18, "key", "🔑", WHITE, 12)
 
-    local textBox = new("TextBox", {
-        Position = UDim2.fromOffset(56, 0),
-        Size = UDim2.new(1, -66, 1, 0),
-        BackgroundTransparency = 1,
-        Text = "",
-        PlaceholderText = "VRILZ-XXXX-XXXX-XXXX",
-        PlaceholderColor3 = Color3.fromRGB(120, 92, 98),
-        TextColor3 = T.Text,
-        Font = Enum.Font.GothamBold,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        ClearTextOnFocus = false,
-        ZIndex = 8,
-    }, inputFrame)
+        textBox = new("TextBox", {
+            Position = UDim2.fromOffset(44, 0),
+            Size = UDim2.new(1, -54, 1, 0),
+            BackgroundTransparency = 1,
+            Text = "",
+            PlaceholderText = "VRILZ-XXXX-XXXX-XXXX",
+            PlaceholderColor3 = Color3.fromRGB(120, 92, 98),
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ClearTextOnFocus = false,
+            ZIndex = 8,
+        }, inputFrame)
 
-    textBox:GetPropertyChangedSignal("Text"):Connect(function()
-        local t = textBox.Text
-        local clean = t:gsub("%s+", ""):upper()
-        if clean ~= t then textBox.Text = clean end
-    end)
-    textBox.Focused:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.05 }) end)
-    textBox.FocusLost:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.6 }) end)
+        textBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local t = textBox.Text
+            local clean = t:gsub("%s+", ""):upper()
+            if clean ~= t then textBox.Text = clean end
+        end)
+        textBox.Focused:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.05 }) end)
+        textBox.FocusLost:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.6 }) end)
+    end
 
-    -- ════════════ TOMBOL GET KEY + REDEEM KEY ════════════
+    -- ════════════ TOMBOL ════════════
     local function makeBtn(x, y, w, h, text, primary)
         local b = new("TextButton", {
             Position = UDim2.fromOffset(x, y),
@@ -10701,10 +10857,10 @@ function ArqelUI.ShowKeyWindow(onSuccess)
             ClipsDescendants = true,
             ZIndex = 6,
         }, card)
-        corner(b, 10)
+        corner(b, 11)
         local st = stroke(b, primary and T.RedGlow or T.Red, 1.5, primary and 0.25 or 0.3)
         if primary then
-            grad(b, Color3.fromRGB(255, 75, 90), Color3.fromRGB(140, 8, 22), 90)
+            grad(b, Color3.fromRGB(255, 75, 90), Color3.fromRGB(135, 8, 22), 90)
         else
             grad(b, Color3.fromRGB(52, 15, 22), Color3.fromRGB(22, 7, 11), 90)
         end
@@ -10736,77 +10892,78 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         return b, lbl
     end
 
-    local getBtn, getLbl = makeBtn(16, 206, 130, 40, "GET KEY", false)
-    local redeemBtn, redeemLbl = makeBtn(154, 206, W - 16 - 154, 40, "REDEEM KEY", true)
+    local GET_W = 96
+    local getBtn, getLbl = makeBtn(RX, 176, GET_W, 42, "GET KEY", false)
+    local redeemBtn, redeemLbl = makeBtn(RX + GET_W + 8, 176, RW - GET_W - 8, 42, "REDEEM KEY", true)
 
-    local shine = new("Frame", {
+    U.redeemW = RW - GET_W - 8
+    U.shine = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, -40, 0.5, 0),
-        Size = UDim2.fromOffset(30, 80),
+        Position = UDim2.new(0, -60, 0.5, 0),
+        Size = UDim2.fromOffset(28, 90),
         Rotation = 20,
         BackgroundColor3 = WHITE,
         BackgroundTransparency = 0.82,
         BorderSizePixel = 0,
         ZIndex = 8,
     }, redeemBtn)
-    task.spawn(function()
-        while alive do
-            task.wait(2.8)
-            if not alive then break end
-            shine.Position = UDim2.new(0, -40, 0.5, 0)
-            tween(shine, 0.9, { Position = UDim2.new(1, 40, 0.5, 0) })
-        end
-    end)
 
-    -- ════════════ DISCORD ════════════
-    local dcBtn = new("TextButton", {
-        Position = UDim2.fromOffset(16, 254),
-        Size = UDim2.new(1, -32, 0, 30),
-        BackgroundColor3 = T.Panel,
-        BackgroundTransparency = 0.1,
-        Text = "",
-        AutoButtonColor = false,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, card)
-    corner(dcBtn, 10)
-    local dcStroke = stroke(dcBtn, T.Discord, 1, 0.65)
-    local dcDot = new("Frame", {
-        Position = UDim2.fromOffset(12, 10),
-        Size = UDim2.fromOffset(10, 10),
-        BackgroundColor3 = T.Discord,
-        BorderSizePixel = 0,
-        ZIndex = 8,
-    }, dcBtn)
-    corner(dcDot, 5)
-    local dcLbl = label(dcBtn, {
-        Position = UDim2.fromOffset(30, 0),
-        Size = UDim2.new(0.5, -30, 1, 0),
-        Text = "Join our Discord",
-        TextColor3 = T.Text,
-        Font = Enum.Font.GothamBold,
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 8,
-    })
-    label(dcBtn, {
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -12, 0, 0),
-        Size = UDim2.new(0.5, -16, 1, 0),
-        Text = "discord.gg/psWhrYWbq",
-        TextColor3 = T.Discord,
-        Font = Enum.Font.GothamMedium,
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Right,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        ZIndex = 8,
-    })
-    dcBtn.MouseEnter:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.15 }) end)
-    dcBtn.MouseLeave:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.65 }) end)
+    -- Discord (pakai gambar)
+    local dcBtn, dcLbl
+    do
+        dcBtn = new("TextButton", {
+            Position = UDim2.fromOffset(RX, 226),
+            Size = UDim2.fromOffset(RW, 36),
+            BackgroundColor3 = T.Panel,
+            BackgroundTransparency = 0.1,
+            Text = "",
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, card)
+        corner(dcBtn, 11)
+        local dcStroke = stroke(dcBtn, T.Discord, 1, 0.65)
+
+        local ib = new("Frame", {
+            Position = UDim2.fromOffset(8, 6),
+            Size = UDim2.fromOffset(24, 24),
+            BackgroundColor3 = T.Discord,
+            BackgroundTransparency = 0.8,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, dcBtn)
+        corner(ib, 7)
+        iconSlot(ib, 3, 3, 18, "discord", "D", T.Discord, 12)
+
+        dcLbl = label(dcBtn, {
+            Position = UDim2.fromOffset(40, 0),
+            Size = UDim2.new(0.5, -40, 1, 0),
+            Text = "Join our Discord",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 8,
+        })
+        label(dcBtn, {
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -12, 0, 0),
+            Size = UDim2.new(0.5, -16, 1, 0),
+            Text = "discord.gg/psWhrYWbq",
+            TextColor3 = T.Discord,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 8,
+        })
+        dcBtn.MouseEnter:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.15 }) end)
+        dcBtn.MouseLeave:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.65 }) end)
+    end
 
     label(card, {
-        Position = UDim2.fromOffset(0, 288),
-        Size = UDim2.new(1, 0, 0, 12),
+        Position = UDim2.fromOffset(RX, 270),
+        Size = UDim2.fromOffset(RW, 12),
         Text = "VRILZHUB  •  Mount Soreya  •  v1.2",
         TextColor3 = Color3.fromRGB(120, 92, 98),
         Font = Enum.Font.GothamMedium,
@@ -10826,30 +10983,48 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         end)
     end
 
-    -- ── loop animasi: border, spinner, marquee ──
+    -- ── loop animasi (1 koneksi): border, ring, glow, bintang, kilau, spinner ──
     table.insert(conns, RunService.Heartbeat:Connect(function()
         local t = os.clock()
-        borderGrad.Rotation = (t * 80) % 360
-        if spinning then spinGrad.Rotation = (t * 420) % 360 end
-        for _, m in ipairs(marquees) do
-            local off = (t * 32) % m.unitW
-            for i, l in ipairs(m.labels) do
-                l.Position = UDim2.fromOffset((i - 1) * m.unitW - off, 0)
-            end
+        U.borderGrad.Rotation = (t * 80) % 360
+        U.ringGrad.Rotation = (t * 110) % 360
+        U.logoGlow.BackgroundTransparency = 0.84 + 0.07 * math.sin(t * 2)
+        if U.spinning then U.spinGrad.Rotation = (t * 420) % 360 end
+
+        for _, s in ipairs(stars) do
+            s.f.BackgroundTransparency = 0.25 + 0.65 * (0.5 + 0.5 * math.sin(t * 2.2 + s.ph))
+        end
+
+        local p = (t % 3) / 3
+        if p < 0.4 then
+            U.shine.Position = UDim2.new(0, -40 + (p / 0.4) * (U.redeemW + 80), 0.5, 0)
+        else
+            U.shine.Position = UDim2.new(0, -80, 0.5, 0)
+        end
+
+        local p2 = (t % 6) / 6
+        if p2 < 0.35 then
+            U.sheen.Position = UDim2.new(0, -60 + (p2 / 0.35) * (LW + 120), 0.5, 0)
+        else
+            U.sheen.Position = UDim2.new(0, -120, 0.5, 0)
         end
     end))
 
-    -- ── drag ──
+    -- ── drag (lewat panel kiri / strip atas kanan) ──
     do
         local dragging, dragStart, startPos = false, nil, nil
-        header.InputBegan:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1
-                or i.UserInputType == Enum.UserInputType.Touch then
-                dragging = true
-                dragStart = i.Position
-                startPos = holder.Position
-            end
-        end)
+        local function bind(f)
+            f.InputBegan:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1
+                    or i.UserInputType == Enum.UserInputType.Touch then
+                    dragging = true
+                    dragStart = i.Position
+                    startPos = holder.Position
+                end
+            end)
+        end
+        bind(leftPanel)
+        bind(dragStrip)
         table.insert(conns, UserInputService.InputChanged:Connect(function(i)
             if not dragging then return end
             if i.UserInputType == Enum.UserInputType.MouseMovement
@@ -10873,7 +11048,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         if closing then return end
         closing = true
         alive = false
-        spinning = false
+        U.spinning = false
         for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
         disableBlur()
         tween(uiScale, 0.35, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
@@ -10896,7 +11071,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         end
 
         busy = true
-        flashToken = flashToken + 1
+        U.bumpFlash()
         redeemLbl.Text = "VERIFYING..."
         setStatus("verifying", "Verifying key...", "Contacting key server")
         task.wait(0.3)
@@ -10956,7 +11131,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
 
     -- ── animasi masuk ──
     tween(uiScale, 0.55, { Scale = scale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-    setStatus("idle", IDLE_TITLE, IDLE_SUB)
+    setStatus("idle")
 end
 
 _G.VRILZ_ArqelUI = ArqelUI
