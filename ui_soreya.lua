@@ -4095,10 +4095,6 @@ local animeBgCorner = Instance.new("UICorner")
 animeBgCorner.CornerRadius = UDim.new(0, 0)
 animeBgCorner.Parent = animeBg
 
-    local shadowCorner = Instance.new("UICorner")
-    shadowCorner.CornerRadius = UDim.new(0, 0)
-    shadowCorner.Parent = shadow
-
     local bevel = Instance.new("Frame")
     bevel.Name = "WindowBevel"
     bevel.Size = UDim2.new(1, -2, 1, -2)
@@ -4867,6 +4863,20 @@ if isAsset then
     boxCorner.CornerRadius = UDim.new(0, 6)
     boxCorner.Parent = iconBox
 
+    -- ⭐ Glow stroke buat icon aktif (default transparan)
+    local boxStroke = Instance.new("UIStroke")
+    boxStroke.Name = "BoxStroke"
+    boxStroke.Color = Color3.fromRGB(190, 130, 255)
+    boxStroke.Thickness = 1.5
+    boxStroke.Transparency = 1
+    boxStroke.Parent = iconBox
+
+    -- ⭐ UIScale buat efek membesar
+    local boxScale = Instance.new("UIScale")
+    boxScale.Name = "BoxScale"
+    boxScale.Scale = 1
+    boxScale.Parent = iconBox
+
     -- 2. Icon di dalam kotak
     local ic = Instance.new("ImageLabel")
     ic.Size = UDim2.fromScale(0.8, 0.8)
@@ -4879,27 +4889,6 @@ if isAsset then
 
     local rawId = tostring(icon):gsub("%D", "")
     ic.Image = "rbxassetid://" .. rawId
-    if CFG.TAB_SHOW_LABEL then
-        local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(1, -44, 1, 0)
-        lbl.Position = UDim2.fromOffset(42, 0)
-        lbl.BackgroundTransparency = 1
-        lbl.Text = label
-        lbl.TextColor3 = C.Muted
-        lbl.TextSize = CFG.FONT_LABEL
-        lbl.Font = Enum.Font.GothamSemibold
-        lbl.TextXAlignment = Enum.TextXAlignment.Left
-        lbl.ZIndex = 6
-        lbl.Parent = btn
-        registerTheme(lbl, "Muted", "TextColor3")
-        navs[id] = {btn = btn, ic = ic, lbl = lbl, isAsset = true, box = iconBox}
-    else
-        navs[id] = {btn = btn, ic = ic, lbl = nil, isAsset = true, box = iconBox}
-    end
-
--- ⭐ FIX: pakai ID asli langsung (sudah ID Image, bukan Decal)
-local rawId = tostring(icon):gsub("%D", "")
-ic.Image = "rbxassetid://" .. rawId
 
             if CFG.TAB_SHOW_LABEL then
                 local lbl = Instance.new("TextLabel")
@@ -4914,7 +4903,9 @@ ic.Image = "rbxassetid://" .. rawId
                 lbl.ZIndex = 6
                 lbl.Parent = btn
                 registerTheme(lbl, "Muted", "TextColor3")
+                navs[id] = {btn = btn, ic = ic, lbl = lbl, isAsset = true, box = iconBox}
             else
+                navs[id] = {btn = btn, ic = ic, lbl = nil, isAsset = true, box = iconBox}
             end
         else
             -- Mode lama (Emoji / Teks)
@@ -4954,33 +4945,63 @@ ic.Image = "rbxassetid://" .. rawId
             end
         end
 
-                local function switchTo()
-    if not pages or not navs then return end
+                    local function switchTo()
+        if not pages or not navs then return end
 
-    -- Hide semua page
-    for n, p in pairs(pages) do
-        if p and p.Parent then p.Visible = false end
-    end
-    if pages[id] and pages[id].Parent then
-        pages[id].Visible = true
-    end
+        -- Hide semua page
+        for n, p in pairs(pages) do
+            if p and p.Parent then p.Visible = false end
+        end
+        if pages[id] and pages[id].Parent then
+            pages[id].Visible = true
+        end
 
-    -- Update visual semua tab
-    for n, x in pairs(navs) do
-        if not x or not x.btn or not x.btn.Parent then continue end
+        local PURPLE      = Color3.fromRGB(140, 70, 255)
+        local PURPLE_GLOW = Color3.fromRGB(190, 130, 255)
+        local ORANGE      = Color3.fromRGB(255, 126, 20)
+        local tInfo = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        local tSoft = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-        local isActive = (n == id)
+        for n, x in pairs(navs) do
+            if not x or not x.btn or not x.btn.Parent then continue end
 
-        if isActive then
-            -- ⭐ STATE AKTIF (DIKLIK) → UNGU
-            x.btn.BackgroundColor3 = Color3.fromRGB(140, 70, 255)
-            x.btn.BackgroundTransparency = 0.35
+            local isActive = (n == id)
+            local btnStroke = x.btn:FindFirstChildOfClass("UIStroke")
+            local boxStroke = x.box and x.box:FindFirstChild("BoxStroke")
+            local boxScale  = x.box and x.box:FindFirstChild("BoxScale")
 
-            if x.box then
-                x.box.BackgroundColor3 = Color3.fromRGB(140, 70, 255)
-                x.box.BackgroundTransparency = 0.1
+            -- ⭐ Tombol tab TETAP ORANYE (aktif/nggak), cuma beda dikit terangnya
+            TweenService:Create(x.btn, tSoft, {
+                BackgroundColor3 = ORANGE,
+                BackgroundTransparency = isActive and 0.35 or 0.55,
+            }):Play()
+
+            if btnStroke then
+                TweenService:Create(btnStroke, tSoft, {
+                    Color = ORANGE,
+                    Transparency = isActive and 0.15 or 0.4,
+                }):Play()
             end
 
+            -- ⭐ KOTAK ICON: ungu + membesar + glow (hanya yang aktif)
+            if x.box then
+                TweenService:Create(x.box, tSoft, {
+                    BackgroundColor3 = isActive and PURPLE or ORANGE,
+                    BackgroundTransparency = isActive and 0.05 or 0.25,
+                }):Play()
+            end
+            if boxScale then
+                TweenService:Create(boxScale, tInfo, {
+                    Scale = isActive and 1.18 or 1,
+                }):Play()
+            end
+            if boxStroke then
+                TweenService:Create(boxStroke, tSoft, {
+                    Transparency = isActive and 0.1 or 1,
+                }):Play()
+            end
+
+            -- Icon (gambar) tetap putih
             if x.isAsset then
                 x.ic.ImageColor3 = Color3.fromRGB(255, 255, 255)
                 x.ic.ImageTransparency = 0
@@ -4988,38 +5009,15 @@ ic.Image = "rbxassetid://" .. rawId
                 x.ic.TextColor3 = Color3.fromRGB(255, 255, 255)
             end
 
-            if x.btn:FindFirstChildOfClass("UIStroke") then
-                local s = x.btn:FindFirstChildOfClass("UIStroke")
-                s.Color = Color3.fromRGB(140, 70, 255)
-                s.Transparency = 0.15
+            -- Label teks (PC)
+            if x.lbl then
+                TweenService:Create(x.lbl, tSoft, {
+                    TextColor3 = isActive and Color3.new(1, 1, 1) or Color3.fromRGB(255, 240, 220),
+                }):Play()
             end
-            if x.lbl then x.lbl.TextColor3 = Color3.new(1, 1, 1) end
-        else
-            -- ⭐ STATE TIDAK AKTIF (GAK DIKLIK) → ORANGE
-            x.btn.BackgroundColor3 = Color3.fromRGB(255, 126, 20)
-            x.btn.BackgroundTransparency = 0.55
-
-            if x.box then
-                x.box.BackgroundColor3 = Color3.fromRGB(255, 126, 20)
-                x.box.BackgroundTransparency = 0.25
-            end
-
-            if x.isAsset then
-                x.ic.ImageColor3 = Color3.fromRGB(255, 255, 255)
-                x.ic.ImageTransparency = 0
-            else
-                x.ic.TextColor3 = Color3.fromRGB(255, 255, 255)
-            end
-
-            if x.btn:FindFirstChildOfClass("UIStroke") then
-                local s = x.btn:FindFirstChildOfClass("UIStroke")
-                s.Color = Color3.fromRGB(255, 126, 20)
-                s.Transparency = 0.4
-            end
-            if x.lbl then x.lbl.TextColor3 = Color3.fromRGB(255, 240, 220) end
         end
     end
-end
+
                 btn.MouseButton1Click:Connect(function()
             local ok, err = pcall(switchTo)
             if not ok then warn("[TAB] switchTo error: " .. tostring(err)) end
