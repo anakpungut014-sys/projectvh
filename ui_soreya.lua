@@ -4992,10 +4992,10 @@ if isAsset then
 fx.gradIdle = Instance.new("UIGradient")
 fx.gradIdle.Rotation = 90
 fx.gradIdle.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0,   Color3.fromRGB(180, 30, 20)),   -- merah bata mewah
-    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(120, 18, 14)),  -- merah deep
-    ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 12, 10)),   -- merah gelap
-    ColorSequenceKeypoint.new(1,   Color3.fromRGB(60, 8, 6)),      -- marun
+    ColorSequenceKeypoint.new(0,    Color3.fromRGB(255, 190, 70)),   -- gold-orange terang
+    ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 150, 30)),   -- orange mewah
+    ColorSequenceKeypoint.new(0.7,  Color3.fromRGB(220, 105, 10)),   -- orange tua
+    ColorSequenceKeypoint.new(1,    Color3.fromRGB(160, 65, 0)),     -- bronze deep
 })
 fx.gradIdle.Enabled = true
 fx.gradIdle.Parent = x.btn
@@ -5081,7 +5081,7 @@ end
         -- ═══ KOTAK ICON: MERAH + MEMBESAR + GLOW EMAS ═══
 if x.box then
     TweenService:Create(x.box, tSoft, {
-        BackgroundColor3 = isActive and RED or Color3.fromRGB(110, 18, 12),
+        BackgroundColor3 = isActive and RED or Color3.fromRGB(210, 100, 15),
         BackgroundTransparency = isActive and 0 or 0.05,
     }):Play()
 end
