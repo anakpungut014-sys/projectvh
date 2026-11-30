@@ -9484,599 +9484,634 @@ local function verifySavedKeyWithServer(key)
 end
 
 -- ============================================================
--- 🌌 LOADING SCREEN v2 — BULAN + METEOR SHOWER
+-- 🔥 LOADING SCREEN v3 — "ROYAL CRIMSON LUXURY"
+-- Merah + emas, tanpa header luar, semua di DALAM card
 -- ============================================================
 local function buildLoadingScreen(parent)
-    local viewport = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
+    local cam = workspace.CurrentCamera
+    local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 
-    local winW = IS_MOBILE and 340 or 460
-    local winH = IS_MOBILE and 280 or 320
+    local W, H = 520, 300
+    local scale = math.clamp(math.min(vp.X / (W + 30), vp.Y / (H + 30)), 0.5, 1.05)
+    local WHITE = Color3.new(1, 1, 1)
 
-    -- ═══ MAIN CONTAINER ═══
-    local loading = Instance.new("Frame")
-    loading.Name = "LoadingScreen"
-    loading.AnchorPoint = Vector2.new(0.5, 0.5)
-    loading.Position = UDim2.fromScale(0.5, 0.5)
-    loading.Size = UDim2.fromOffset(0, 0)
-    loading.BackgroundColor3 = Color3.fromRGB(5, 8, 20)
-    loading.BorderSizePixel = 0
-    loading.ZIndex = 300
-    loading.ClipsDescendants = true
-    loading.Parent = parent
-
-    -- ═══ DEEP SPACE GRADIENT ═══
-    local bgGradient = Instance.new("UIGradient")
-    bgGradient.Rotation = 115
-    bgGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 20, 45)),
-        ColorSequenceKeypoint.new(0.4, Color3.fromRGB(8, 12, 30)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(2, 3, 10)),
-    })
-    bgGradient.Parent = loading
-
-    -- ═══ STROKE (neon cyan) ═══
-    local stroke1 = Instance.new("UIStroke")
-    stroke1.Color = Color3.fromRGB(80, 200, 255)
-    stroke1.Thickness = 2.5
-    stroke1.Transparency = 0.1
-    stroke1.Parent = loading
-
-    local stroke2 = Instance.new("UIStroke")
-    stroke2.Color = Color3.fromRGB(255, 255, 255)
-    stroke2.Thickness = 1
-    stroke2.Transparency = 0.8
-    stroke2.Parent = loading
-
-    -- ═══ STARFIELD (bintang statis) ═══
-    local starfield = Instance.new("Frame")
-    starfield.Size = UDim2.fromScale(1, 1)
-    starfield.BackgroundTransparency = 1
-    starfield.ZIndex = 301
-    starfield.ClipsDescendants = true
-    starfield.Parent = loading
-
-    for i = 1, 60 do
-        local star = Instance.new("Frame")
-        local sz = math.random(1, 3)
-        star.Size = UDim2.fromOffset(sz, sz)
-        star.Position = UDim2.fromScale(math.random(0, 100) / 100, math.random(0, 100) / 100)
-        star.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        star.BackgroundTransparency = math.random(20, 70) / 100
-        star.BorderSizePixel = 0
-        star.ZIndex = 302
-        star.Parent = starfield
-
-        local sc = Instance.new("UICorner")
-        sc.CornerRadius = UDim.new(1, 0)
-        sc.Parent = star
-
-        -- Twinkle animation
-        task.spawn(function()
-            local baseTrans = star.BackgroundTransparency
-            while star.Parent do
-                task.wait(math.random(15, 40) / 10)
-                if not star.Parent then break end
-                TweenService:Create(star, TweenInfo.new(0.6), {BackgroundTransparency = baseTrans - 0.3}):Play()
-                task.wait(0.6)
-                TweenService:Create(star, TweenInfo.new(0.6), {BackgroundTransparency = baseTrans}):Play()
-            end
-        end)
-    end
-
-    -- ═══ MOON (bulan glow) ═══
-    local moonSize = IS_MOBILE and 80 or 110
-    local moonX = winW * 0.72
-    local moonY = winH * 0.22
-
-    -- Outer glow (halo)
-    local moonGlow = Instance.new("Frame")
-    moonGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-    moonGlow.Position = UDim2.fromOffset(moonX, moonY)
-    moonGlow.Size = UDim2.fromOffset(moonSize + 60, moonSize + 60)
-    moonGlow.BackgroundColor3 = Color3.fromRGB(150, 200, 255)
-    moonGlow.BackgroundTransparency = 0.85
-    moonGlow.BorderSizePixel = 0
-    moonGlow.ZIndex = 303
-    moonGlow.Parent = loading
-    local mg1c = Instance.new("UICorner")
-    mg1c.CornerRadius = UDim.new(1, 0)
-    mg1c.Parent = moonGlow
-
-    -- Mid glow
-    local moonGlow2 = Instance.new("Frame")
-    moonGlow2.AnchorPoint = Vector2.new(0.5, 0.5)
-    moonGlow2.Position = UDim2.fromOffset(moonX, moonY)
-    moonGlow2.Size = UDim2.fromOffset(moonSize + 25, moonSize + 25)
-    moonGlow2.BackgroundColor3 = Color3.fromRGB(180, 220, 255)
-    moonGlow2.BackgroundTransparency = 0.7
-    moonGlow2.BorderSizePixel = 0
-    moonGlow2.ZIndex = 304
-    moonGlow2.Parent = loading
-    local mg2c = Instance.new("UICorner")
-    mg2c.CornerRadius = UDim.new(1, 0)
-    mg2c.Parent = moonGlow2
-
-    -- Moon body
-    local moon = Instance.new("Frame")
-    moon.AnchorPoint = Vector2.new(0.5, 0.5)
-    moon.Position = UDim2.fromOffset(moonX, moonY)
-    moon.Size = UDim2.fromOffset(moonSize, moonSize)
-    moon.BackgroundColor3 = Color3.fromRGB(240, 245, 255)
-    moon.BorderSizePixel = 0
-    moon.ZIndex = 305
-    moon.Parent = loading
-    local moonCorner = Instance.new("UICorner")
-    moonCorner.CornerRadius = UDim.new(1, 0)
-    moonCorner.Parent = moon
-
-    -- Moon gradient (3D effect)
-    local moonGradient = Instance.new("UIGradient")
-    moonGradient.Rotation = 135
-    moonGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(220, 230, 250)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 160, 200)),
-    })
-    moonGradient.Parent = moon
-
-    -- Moon craters
-    local craters = {
-        {0.3, 0.3, 0.15},
-        {0.65, 0.45, 0.12},
-        {0.5, 0.65, 0.10},
-        {0.25, 0.55, 0.08},
+    local T = {
+        Red     = Color3.fromRGB(235, 40, 55),
+        RedGlow = Color3.fromRGB(255, 95, 110),
+        RedDeep = Color3.fromRGB(95, 10, 20),
+        Gold    = Color3.fromRGB(255, 205, 120),
+        Text    = Color3.fromRGB(255, 244, 245),
+        Dim     = Color3.fromRGB(176, 146, 152),
     }
-    for _, crater in ipairs(craters) do
-        local c = Instance.new("Frame")
-        c.AnchorPoint = Vector2.new(0.5, 0.5)
-        c.Position = UDim2.fromScale(crater[1], crater[2])
-        c.Size = UDim2.fromScale(crater[3], crater[3])
-        c.BackgroundColor3 = Color3.fromRGB(180, 195, 225)
-        c.BackgroundTransparency = 0.3
-        c.BorderSizePixel = 0
-        c.ZIndex = 306
-        c.Parent = moon
-        local cc = Instance.new("UICorner")
-        cc.CornerRadius = UDim.new(1, 0)
-        cc.Parent = c
+
+    -- ── helper ──
+    local function new(class, props, par)
+        local o = Instance.new(class)
+        for k, v in pairs(props or {}) do o[k] = v end
+        o.Parent = par
+        return o
+    end
+    local function corner(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+    local function stroke(p, col, th, tr)
+        return new("UIStroke", {
+            Color = col, Thickness = th, Transparency = tr,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, p)
+    end
+    local function label(par, props)
+        props.BackgroundTransparency = 1
+        props.BorderSizePixel = 0
+        return new("TextLabel", props, par)
+    end
+    local function tween(obj, t, goal, style, dir)
+        local tw = TweenService:Create(obj,
+            TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal)
+        tw:Play()
+        return tw
     end
 
-    -- Moon pulse glow
-    task.spawn(function()
-        while moonGlow.Parent do
-            moonGlow.BackgroundTransparency = 0.85
-            TweenService:Create(moonGlow, TweenInfo.new(2.5), {BackgroundTransparency = 0.92}):Play()
-            task.wait(2.5)
-        end
-    end)
+    local alive = true
+    local conns = {}
+    local U = {}
 
-    -- ═══ METEOR SHOWER (jatuh terus-terusan) ═══
-    local meteorLayer = Instance.new("Frame")
-    meteorLayer.Size = UDim2.fromScale(1, 1)
-    meteorLayer.BackgroundTransparency = 1
-    meteorLayer.ZIndex = 310
-    meteorLayer.ClipsDescendants = true
-    meteorLayer.Parent = loading
+    -- ── layar redup di belakang ──
+    local dim = new("Frame", {
+        Name = "LoadingDim",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 299,
+    }, parent)
+    tween(dim, 0.5, { BackgroundTransparency = 0.45 })
 
-    local meteorActive = true
-    loading.Destroying:Connect(function()
-        meteorActive = false
-    end)
+    -- ── holder + scale ──
+    local holder = new("Frame", {
+        Name = "LoadingScreen",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(W, H),
+        BackgroundTransparency = 1,
+        ZIndex = 300,
+    }, parent)
+    local uiScale = new("UIScale", { Scale = 0 }, holder)
 
-    local function spawnMeteor()
-        if not meteorActive or not meteorLayer.Parent then return end
+    -- ── card ──
+    local card = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 301,
+    }, holder)
+    corner(card, 20)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 10, 18)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 5, 9)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 2, 4)),
+        }),
+        Rotation = 125,
+    }, card)
 
-        local meteor = Instance.new("Frame")
-        meteor.AnchorPoint = Vector2.new(0.5, 0.5)
-        
-        -- Start position (random top area)
-        local startX = math.random(-100, winW + 100)
-        local startY = -50
-        meteor.Position = UDim2.fromOffset(startX, startY)
-        meteor.Size = UDim2.fromOffset(3, 3)
-        meteor.BackgroundColor3 = Color3.fromRGB(200, 230, 255)
-        meteor.BorderSizePixel = 0
-        meteor.Rotation = 45
-        meteor.ZIndex = 311
-        meteor.Parent = meteorLayer
-
-        local mc = Instance.new("UICorner")
-        mc.CornerRadius = UDim.new(1, 0)
-        mc.Parent = meteor
-
-        -- Meteor head glow
-        local headGlow = Instance.new("Frame")
-        headGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-        headGlow.Position = UDim2.fromScale(0.5, 0.5)
-        headGlow.Size = UDim2.fromOffset(12, 12)
-        headGlow.BackgroundColor3 = Color3.fromRGB(180, 220, 255)
-        headGlow.BackgroundTransparency = 0.5
-        headGlow.BorderSizePixel = 0
-        headGlow.ZIndex = 310
-        headGlow.Parent = meteor
-        local hgc = Instance.new("UICorner")
-        hgc.CornerRadius = UDim.new(1, 0)
-        hgc.Parent = headGlow
-
-        -- Trail (fire tail)
-        local trail = Instance.new("Frame")
-        trail.AnchorPoint = Vector2.new(1, 0.5)
-        trail.Position = UDim2.fromScale(0.5, 0.5)
-        trail.Size = UDim2.fromOffset(math.random(40, 90), 2)
-        trail.BackgroundColor3 = Color3.fromRGB(150, 200, 255)
-        trail.BackgroundTransparency = 0.3
-        trail.BorderSizePixel = 0
-        trail.ZIndex = 309
-        trail.Parent = meteor
-
-        local trailGrad = Instance.new("UIGradient")
-        trailGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.3, 0.2),
-            NumberSequenceKeypoint.new(1, 0),
-        })
-        trailGrad.Parent = trail
-
-        -- Trail sparks (3-5 titik)
-        for i = 1, math.random(3, 5) do
-            local spark = Instance.new("Frame")
-            spark.AnchorPoint = Vector2.new(0.5, 0.5)
-            spark.Position = UDim2.new(1, math.random(-40, -10), 0.5, math.random(-3, 3))
-            spark.Size = UDim2.fromOffset(math.random(2, 4), math.random(2, 4))
-            spark.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-            spark.BackgroundTransparency = 0.4
-            spark.BorderSizePixel = 0
-            spark.ZIndex = 308
-            spark.Parent = meteor
-            local sc = Instance.new("UICorner")
-            sc.CornerRadius = UDim.new(1, 0)
-            sc.Parent = spark
-        end
-
-        -- Duration & end position
-        local duration = math.random(120, 200) / 100
-        local endX = startX + math.random(-80, 80)
-        local endY = winH + 100
-
-        -- Animate fall
-        TweenService:Create(meteor, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
-            Position = UDim2.fromOffset(endX, endY),
-            Rotation = 45,
-        }):Play()
-
-        -- Fade out near end
-        task.delay(duration * 0.8, function()
-            if meteor.Parent then
-                TweenService:Create(meteor, TweenInfo.new(duration * 0.2), {
-                    BackgroundTransparency = 1,
-                }):Play()
-                TweenService:Create(headGlow, TweenInfo.new(duration * 0.2), {
-                    BackgroundTransparency = 1,
-                }):Play()
-                TweenService:Create(trail, TweenInfo.new(duration * 0.2), {
-                    BackgroundTransparency = 1,
-                }):Play()
-            end
-        end)
-
-        -- Cleanup
-        task.delay(duration + 0.1, function()
-            if meteor then meteor:Destroy() end
-        end)
+    -- border berputar (merah + emas)
+    do
+        local border = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 330,
+        }, holder)
+        corner(border, 20)
+        local bs = new("UIStroke", {
+            Thickness = 2.2, Transparency = 0, Color = WHITE,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, border)
+        U.borderGrad = new("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+                ColorSequenceKeypoint.new(0.3, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(0.7, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+            }),
+        }, bs)
     end
 
-    -- Meteor spawner loop (continuous)
-    task.spawn(function()
-        task.wait(0.3)  -- delay awal
-        while meteorActive do
-            spawnMeteor()
-            -- Spawn 1-2 meteor sekaligus, dengan jeda acak
-            if math.random() < 0.3 then
-                task.wait(0.1)
-                spawnMeteor()
-            end
-            task.wait(math.random(30, 90) / 100)
-        end
-    end)
-
-    -- ═══ SCANLINES (subtle) ═══
-    local scanlines = Instance.new("Frame")
-    scanlines.Size = UDim2.fromScale(1, 1)
-    scanlines.BackgroundTransparency = 1
-    scanlines.ZIndex = 320
-    scanlines.ClipsDescendants = true
-    scanlines.Parent = loading
-
-    for i = 0, math.floor(winH / 5) do
-        local line = Instance.new("Frame")
-        line.Size = UDim2.new(1, 0, 0, 1)
-        line.Position = UDim2.fromOffset(0, i * 5)
-        line.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        line.BackgroundTransparency = 0.85
-        line.BorderSizePixel = 0
-        line.ZIndex = 320
-        line.Parent = scanlines
+    -- vignette tipis di sudut
+    do
+        local v = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BorderSizePixel = 0,
+            ZIndex = 302,
+        }, card)
+        new("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.55),
+                NumberSequenceKeypoint.new(0.5, 1),
+                NumberSequenceKeypoint.new(1, 0.55),
+            }),
+            Rotation = 0,
+        }, v)
     end
 
-    -- ═══ NOISE ═══
-    local noise = Instance.new("Frame")
-    noise.Size = UDim2.fromScale(1, 1)
-    noise.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    noise.BackgroundTransparency = 0.94
-    noise.BorderSizePixel = 0
-    noise.ZIndex = 319
-    noise.Parent = loading
-
-    task.spawn(function()
-        while noise.Parent do
-            task.wait(0.06)
-            noise.BackgroundTransparency = 0.90 + math.random() * 0.06
-        end
-    end)
-
-    -- ═══ GLITCH BARS ═══
-    local glitchBars = {}
-    for i = 1, 4 do
-        local bar = Instance.new("Frame")
-        bar.Size = UDim2.new(1, 0, 0, math.random(2, 4))
-        bar.Position = UDim2.fromScale(0, math.random())
-        bar.BackgroundColor3 = Color3.fromRGB(100, 200, 255)
-        bar.BackgroundTransparency = 0.6
-        bar.BorderSizePixel = 0
-        bar.ZIndex = 330
-        bar.Visible = false
-        bar.Parent = loading
-        table.insert(glitchBars, bar)
-    end
-
-    task.spawn(function()
-        while loading.Parent do
-            task.wait(math.random(15, 40) / 100)
-            for _, bar in ipairs(glitchBars) do
-                if math.random() < 0.3 then
-                    bar.Visible = true
-                    bar.Position = UDim2.fromScale(0, math.random())
-                    bar.Size = UDim2.new(1, 0, 0, math.random(2, 6))
-                    task.wait(0.03)
-                    bar.Visible = false
+    -- ember api naik
+    do
+        local emberLayer = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 303,
+        }, card)
+        for _ = 1, 16 do
+            task.spawn(function()
+                task.wait(math.random() * 3)
+                while alive do
+                    local sz = math.random(2, 4)
+                    local x = math.random(3, 97) / 100
+                    local e = new("Frame", {
+                        Size = UDim2.fromOffset(sz, sz),
+                        Position = UDim2.new(x, 0, 1, 6),
+                        BackgroundColor3 = (math.random() < 0.5) and T.RedGlow or T.Gold,
+                        BackgroundTransparency = math.random(30, 65) / 100,
+                        BorderSizePixel = 0,
+                        ZIndex = 303,
+                    }, emberLayer)
+                    corner(e, 4)
+                    local dur = math.random(35, 70) / 10
+                    tween(e, dur, {
+                        Position = UDim2.new(math.clamp(x + math.random(-10, 10) / 100, 0, 1), 0, 0, -8),
+                        BackgroundTransparency = 1,
+                    }, Enum.EasingStyle.Sine)
+                    task.wait(dur)
+                    e:Destroy()
                 end
+            end)
+        end
+    end
+
+    -- kilau (sheen) lewat card
+    U.sheen = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, -100, 0.5, 0),
+        Size = UDim2.fromOffset(46, 460),
+        Rotation = 20,
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 0.94,
+        BorderSizePixel = 0,
+        ZIndex = 304,
+    }, card)
+
+    -- ═══════════ LOGO (tengah atas) ═══════════
+    local LX, LY = W / 2, 84
+
+    U.logoGlow = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(LX, LY),
+        Size = UDim2.fromOffset(150, 150),
+        BackgroundColor3 = T.Red,
+        BackgroundTransparency = 0.85,
+        BorderSizePixel = 0,
+        ZIndex = 305,
+    }, card)
+    corner(U.logoGlow, 75)
+
+    -- ring luar (emas-merah muter)
+    local ring1 = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(LX, LY),
+        Size = UDim2.fromOffset(112, 112),
+        BackgroundTransparency = 1,
+        ZIndex = 308,
+    }, card)
+    corner(ring1, 56)
+    local r1s = new("UIStroke", {
+        Thickness = 3, Color = WHITE,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, ring1)
+    U.ring1Grad = new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0),
+            NumberSequenceKeypoint.new(0.45, 0.1),
+            NumberSequenceKeypoint.new(0.55, 0.9),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+    }, r1s)
+
+    -- ring dalam (muter arah balik)
+    local ring2 = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(LX, LY),
+        Size = UDim2.fromOffset(96, 96),
+        BackgroundTransparency = 1,
+        ZIndex = 308,
+    }, card)
+    corner(ring2, 48)
+    local r2s = new("UIStroke", {
+        Thickness = 1.5, Color = WHITE,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, ring2)
+    U.ring2Grad = new("UIGradient", {
+        Color = ColorSequence.new(T.Gold, T.RedGlow),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(0.3, 0.2),
+            NumberSequenceKeypoint.new(0.4, 1),
+            NumberSequenceKeypoint.new(0.8, 1),
+            NumberSequenceKeypoint.new(0.9, 0.2),
+            NumberSequenceKeypoint.new(1, 0.1),
+        }),
+    }, r2s)
+
+    -- disc logo
+    local disc = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(LX, LY),
+        Size = UDim2.fromOffset(82, 82),
+        BackgroundColor3 = Color3.fromRGB(30, 6, 12),
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 309,
+    }, card)
+    corner(disc, 41)
+    new("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(110, 14, 28), Color3.fromRGB(26, 5, 10)),
+        Rotation = 135,
+    }, disc)
+
+    -- VH 3D (cadangan teks)
+    local vhShadow = label(disc, {
+        Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(2, 3),
+        Text = "VH", TextColor3 = Color3.new(0, 0, 0), TextTransparency = 0.2,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 310,
+    })
+    local vhDepth = label(disc, {
+        Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(1, 1),
+        Text = "VH", TextColor3 = T.Gold,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 311,
+    })
+    local vhFace = label(disc, {
+        Size = UDim2.fromScale(1, 1),
+        Text = "VH", TextColor3 = WHITE,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 312,
+    })
+    local logoImg = new("ImageLabel", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Image = "",
+        ScaleType = Enum.ScaleType.Crop,
+        Visible = false,
+        ZIndex = 313,
+    }, disc)
+    corner(logoImg, 41)
+
+    -- coba pakai gambar logo dari GitHub (kalau executor support)
+    task.spawn(function()
+        if type(VH_AVATAR) ~= "string" or VH_AVATAR == "" then return end
+        if not (writefile and isfile and getcustomasset) then return end
+        local fname = "vh_loading_logo.jpg"
+        local okE, exists = pcall(isfile, fname)
+        if not (okE and exists) then
+            local okG, content = pcall(function() return game:HttpGet(VH_AVATAR) end)
+            if not okG or type(content) ~= "string" or #content < 100 then return end
+            pcall(writefile, fname, content)
+        end
+        local okA, asset = pcall(getcustomasset, fname)
+        if okA and asset and logoImg.Parent then
+            logoImg.Image = asset
+            logoImg.Visible = true
+            vhShadow.Visible, vhDepth.Visible, vhFace.Visible = false, false, false
+        end
+    end)
+
+    -- 3 bola cahaya ngorbit ring
+    local orbiters = {}
+    for i = 1, 3 do
+        local o = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(i == 1 and 7 or 5, i == 1 and 7 or 5),
+            BackgroundColor3 = (i == 2) and T.RedGlow or T.Gold,
+            BorderSizePixel = 0,
+            ZIndex = 314,
+        }, card)
+        corner(o, 4)
+        local g = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(16, 16),
+            BackgroundColor3 = o.BackgroundColor3,
+            BackgroundTransparency = 0.75,
+            BorderSizePixel = 0,
+            ZIndex = 313,
+        }, o)
+        corner(g, 8)
+        orbiters[i] = { f = o, off = (i - 1) * (math.pi * 2 / 3), sp = (i == 2) and -1.6 or 1.2 }
+    end
+
+    -- ═══════════ BRAND ═══════════
+    local brand = label(card, {
+        Position = UDim2.fromOffset(0, 142),
+        Size = UDim2.new(1, 0, 0, 30),
+        Text = "VRILZHUB",
+        TextColor3 = WHITE,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 26,
+        ZIndex = 310,
+    })
+    U.brandGrad = new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 130)),
+            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 205, 120)),
+            ColorSequenceKeypoint.new(0.5, WHITE),
+            ColorSequenceKeypoint.new(0.65, Color3.fromRGB(255, 205, 120)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 120, 130)),
+        }),
+    }, brand)
+
+    label(card, {
+        Position = UDim2.fromOffset(0, 172),
+        Size = UDim2.new(1, 0, 0, 12),
+        Text = "MOUNT SOREYA   •   PREMIUM EDITION",
+        TextColor3 = T.Gold,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        ZIndex = 310,
+    })
+
+    -- garis pemisah (fade di tengah)
+    do
+        local div = new("Frame", {
+            Position = UDim2.fromOffset(40, 192),
+            Size = UDim2.new(1, -80, 0, 1),
+            BackgroundColor3 = T.Red,
+            BorderSizePixel = 0,
+            ZIndex = 310,
+        }, card)
+        new("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.2),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        }, div)
+    end
+
+    -- ═══════════ STATUS + PERSEN ═══════════
+    local statusLbl = label(card, {
+        Position = UDim2.fromOffset(34, 200),
+        Size = UDim2.new(1, -140, 0, 18),
+        Text = "",
+        TextColor3 = T.Text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 310,
+    })
+    local percentLbl = label(card, {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -34, 0, 196),
+        Size = UDim2.fromOffset(90, 22),
+        Text = "0%",
+        TextColor3 = T.Gold,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 18,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        ZIndex = 310,
+    })
+
+    -- efek ngetik + titik
+    local statusToken = 0
+    local function setStatus(text)
+        statusToken = statusToken + 1
+        local my = statusToken
+        task.spawn(function()
+            for i = 1, #text do
+                if my ~= statusToken or not alive then return end
+                statusLbl.Text = text:sub(1, i)
+                task.wait(0.018)
+            end
+            local d = 0
+            while my == statusToken and alive do
+                d = d % 3 + 1
+                statusLbl.Text = text .. string.rep(".", d)
+                task.wait(0.28)
+            end
+        end)
+    end
+
+    -- ═══════════ PROGRESS BAR ═══════════
+    local barBg = new("Frame", {
+        Position = UDim2.fromOffset(34, 224),
+        Size = UDim2.new(1, -68, 0, 10),
+        BackgroundColor3 = Color3.fromRGB(26, 8, 12),
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 310,
+    }, card)
+    corner(barBg, 5)
+    stroke(barBg, T.Red, 1, 0.55)
+
+    local barFill = new("Frame", {
+        Size = UDim2.new(0, 0, 1, 0),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ZIndex = 311,
+    }, barBg)
+    corner(barFill, 5)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 12, 28)),
+            ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 70, 85)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 205, 120)),
+        }),
+    }, barFill)
+
+    -- kilau di bar
+    U.barShine = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, -30, 0.5, 0),
+        Size = UDim2.fromOffset(22, 30),
+        Rotation = 20,
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 0.7,
+        BorderSizePixel = 0,
+        ZIndex = 312,
+    }, barBg)
+
+    -- glow ujung bar
+    local tip = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.fromOffset(16, 16),
+        BackgroundColor3 = T.Gold,
+        BackgroundTransparency = 0.6,
+        BorderSizePixel = 0,
+        ZIndex = 313,
+    }, barFill)
+    corner(tip, 8)
+
+    local progress = 0
+    local function setProgress(p, t)
+        progress = p
+        tween(barFill, t or 0.12, { Size = UDim2.new(p, 0, 1, 0) }, Enum.EasingStyle.Linear)
+        percentLbl.Text = math.floor(p * 100) .. "%"
+    end
+
+    -- ═══════════ CHIP TAHAP ═══════════
+    local stepNames = { "MODULES", "SERVER", "FEATURES", "FINALIZE" }
+    local chips = {}
+    do
+        local totalW = W - 68
+        local gap = 8
+        local cw = (totalW - gap * 3) / 4
+        for i, name in ipairs(stepNames) do
+            local c = new("Frame", {
+                Position = UDim2.fromOffset(34 + (i - 1) * (cw + gap), 244),
+                Size = UDim2.fromOffset(cw, 22),
+                BackgroundColor3 = Color3.fromRGB(26, 8, 12),
+                BorderSizePixel = 0,
+                ZIndex = 310,
+            }, card)
+            corner(c, 8)
+            local cs = stroke(c, T.Red, 1, 0.75)
+            local cl = label(c, {
+                Size = UDim2.fromScale(1, 1),
+                Text = name,
+                TextColor3 = T.Dim,
+                Font = Enum.Font.GothamBold,
+                TextSize = 8,
+                ZIndex = 311,
+            })
+            chips[i] = { f = c, s = cs, l = cl, name = name }
+        end
+    end
+    local function setStep(active)
+        for i, c in ipairs(chips) do
+            if i < active then
+                c.l.Text = "✓ " .. c.name
+                tween(c.f, 0.25, { BackgroundColor3 = Color3.fromRGB(70, 48, 14) })
+                tween(c.s, 0.25, { Color = T.Gold, Transparency = 0.2 })
+                tween(c.l, 0.25, { TextColor3 = T.Gold })
+            elseif i == active then
+                c.l.Text = c.name
+                tween(c.f, 0.25, { BackgroundColor3 = T.RedDeep })
+                tween(c.s, 0.25, { Color = T.RedGlow, Transparency = 0.1 })
+                tween(c.l, 0.25, { TextColor3 = WHITE })
+            else
+                c.l.Text = c.name
             end
         end
-    end)
+    end
 
-    -- ═══ VH LOGO (3D + petir) ═══
-    local vHolder = Instance.new("Frame")
-    vHolder.Size = UDim2.fromScale(1, 0.5)
-    vHolder.Position = UDim2.fromScale(0, 0.18)
-    vHolder.BackgroundTransparency = 1
-    vHolder.ZIndex = 305
-    vHolder.Parent = loading
-
-    local vGlow = Instance.new("TextLabel")
-    vGlow.Size = UDim2.fromScale(1, 1)
-    vGlow.BackgroundTransparency = 1
-    vGlow.Text = "V"
-    vGlow.TextColor3 = Color3.fromRGB(100, 200, 255)
-    vGlow.TextTransparency = 0.3
-    vGlow.Font = Enum.Font.GothamBlack
-    vGlow.TextSize = 1
-    vGlow.ZIndex = 304
-    vGlow.Parent = vHolder
-
-    local vRed = Instance.new("TextLabel")
-    vRed.Size = UDim2.fromScale(1, 1)
-    vRed.Position = UDim2.fromOffset(-2, 0)
-    vRed.BackgroundTransparency = 1
-    vRed.Text = "V"
-    vRed.TextColor3 = Color3.fromRGB(255, 0, 0)
-    vRed.TextTransparency = 0.6
-    vRed.Font = Enum.Font.GothamBlack
-    vRed.TextSize = 1
-    vRed.ZIndex = 305
-    vRed.Parent = vHolder
-
-    local vBlue = Instance.new("TextLabel")
-    vBlue.Size = UDim2.fromScale(1, 1)
-    vBlue.Position = UDim2.fromOffset(2, 0)
-    vBlue.BackgroundTransparency = 1
-    vBlue.Text = "V"
-    vBlue.TextColor3 = Color3.fromRGB(0, 100, 255)
-    vBlue.TextTransparency = 0.6
-    vBlue.Font = Enum.Font.GothamBlack
-    vBlue.TextSize = 1
-    vBlue.ZIndex = 305
-    vBlue.Parent = vHolder
-
-    local vLabel = Instance.new("TextLabel")
-    vLabel.Size = UDim2.fromScale(1, 1)
-    vLabel.BackgroundTransparency = 1
-    vLabel.Text = "V"
-    vLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    vLabel.Font = Enum.Font.GothamBlack
-    vLabel.TextSize = 1
-    vLabel.ZIndex = 306
-    vLabel.Parent = vHolder
-
-    -- Glitch anim
-    task.spawn(function()
-        while loading.Parent do
-            task.wait(math.random(8, 20) / 100)
-            local offset = math.random(1, 4)
-            vRed.Position = UDim2.fromOffset(-offset, 0)
-            vBlue.Position = UDim2.fromOffset(offset, 0)
-            task.wait(0.05)
-            vRed.Position = UDim2.fromOffset(-1, 0)
-            vBlue.Position = UDim2.fromOffset(1, 0)
-        end
-    end)
-
-    -- Glow pulse
-    task.spawn(function()
-        while loading.Parent do
-            task.wait(0.6)
-            TweenService:Create(vGlow, TweenInfo.new(0.6), {TextTransparency = 0.05}):Play()
-            task.wait(0.6)
-            TweenService:Create(vGlow, TweenInfo.new(0.6), {TextTransparency = 0.4}):Play()
-        end
-    end)
-
-    -- Grow animation
-    task.spawn(function()
-        local endSize = IS_MOBILE and 100 or 130
-        local steps = 40
-        for i = 1, steps do
-            task.wait(1.0 / steps)
-            local t = i / steps
-            local eased = 1 - (1 - t) ^ 3
-            local size = 1 + (endSize - 1) * eased
-            vLabel.TextSize = size
-            vGlow.TextSize = size
-            vRed.TextSize = size
-            vBlue.TextSize = size
-        end
-
-        -- Final shake
-        task.wait(0.2)
-        for i = 1, 6 do
-            vLabel.Position = UDim2.fromOffset(math.random(-5, 5), math.random(-5, 5))
-            task.wait(0.04)
-            vLabel.Position = UDim2.fromOffset(0, 0)
-        end
-    end)
-
-    -- ═══ LOADING TEXT (bottom) ═══
-    local loadingText = Instance.new("TextLabel")
-    loadingText.Size = UDim2.new(1, -20, 0, 18)
-    loadingText.Position = UDim2.new(0, 10, 0, winH - 68)
-    loadingText.BackgroundTransparency = 1
-    loadingText.Text = "LOADING..."
-    loadingText.TextColor3 = Color3.fromRGB(200, 230, 255)
-    loadingText.Font = Enum.Font.GothamBlack
-    loadingText.TextSize = IS_MOBILE and 11 or 12
-    loadingText.TextXAlignment = Enum.TextXAlignment.Left
-    loadingText.ZIndex = 306
-    loadingText.Parent = loading
-
-    -- Progress bar bg
-    local barBg = Instance.new("Frame")
-    barBg.Size = UDim2.new(1, -20, 0, 6)
-    barBg.Position = UDim2.new(0, 10, 0, winH - 44)
-    barBg.BackgroundColor3 = Color3.fromRGB(20, 30, 60)
-    barBg.BorderSizePixel = 0
-    barBg.ZIndex = 305
-    barBg.Parent = loading
-
-    local barCorner = Instance.new("UICorner")
-    barCorner.CornerRadius = UDim.new(1, 0)
-    barCorner.Parent = barBg
-
-    local barStroke = Instance.new("UIStroke")
-    barStroke.Color = Color3.fromRGB(80, 200, 255)
-    barStroke.Thickness = 1
-    barStroke.Transparency = 0.3
-    barStroke.Parent = barBg
-
-    local barFill = Instance.new("Frame")
-    barFill.Size = UDim2.new(0, 0, 1, 0)
-    barFill.BackgroundColor3 = Color3.fromRGB(80, 200, 255)
-    barFill.BorderSizePixel = 0
-    barFill.ZIndex = 306
-    barFill.Parent = barBg
-
-    local barFillCorner = Instance.new("UICorner")
-    barFillCorner.CornerRadius = UDim.new(1, 0)
-    barFillCorner.Parent = barFill
-
-    local barFillGlow = Instance.new("UIGradient")
-    barFillGlow.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 200, 255)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 220, 255)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 200, 255)),
+    -- ═══════════ FOOTER ═══════════
+    label(card, {
+        Position = UDim2.fromOffset(34, 276),
+        Size = UDim2.fromOffset(260, 12),
+        Text = "Welcome, " .. LocalPlayer.DisplayName,
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 310,
     })
-    barFillGlow.Parent = barFill
+    label(card, {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -34, 0, 276),
+        Size = UDim2.fromOffset(160, 12),
+        Text = "v1.2",
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        ZIndex = 310,
+    })
 
-    -- Percent
-    local percentLbl = Instance.new("TextLabel")
-    percentLbl.Size = UDim2.new(1, -20, 0, 14)
-    percentLbl.Position = UDim2.new(0, 10, 0, winH - 26)
-    percentLbl.BackgroundTransparency = 1
-    percentLbl.Text = "0%"
-    percentLbl.TextColor3 = Color3.fromRGB(80, 200, 255)
-    percentLbl.Font = Enum.Font.GothamBlack
-    percentLbl.TextSize = 10
-    percentLbl.TextXAlignment = Enum.TextXAlignment.Right
-    percentLbl.ZIndex = 306
-    percentLbl.Parent = loading
+    -- ═══════════ LOOP ANIMASI (1 koneksi) ═══════════
+    table.insert(conns, RunService.Heartbeat:Connect(function()
+        local t = os.clock()
+        U.borderGrad.Rotation = (t * 80) % 360
+        U.ring1Grad.Rotation = (t * 140) % 360
+        U.ring2Grad.Rotation = (-t * 90) % 360
+        U.logoGlow.BackgroundTransparency = 0.84 + 0.08 * math.sin(t * 2)
+        U.brandGrad.Offset = Vector2.new(((t * 0.5) % 2) - 1, 0)
 
-    local brandLbl = Instance.new("TextLabel")
-    brandLbl.Size = UDim2.new(1, -20, 0, 14)
-    brandLbl.Position = UDim2.new(0, 10, 0, winH - 26)
-    brandLbl.BackgroundTransparency = 1
-    brandLbl.Text = "V R I L Z H U B"
-    brandLbl.TextColor3 = Color3.fromRGB(100, 140, 180)
-    brandLbl.Font = Enum.Font.GothamBold
-    brandLbl.TextSize = 10
-    brandLbl.TextXAlignment = Enum.TextXAlignment.Left
-    brandLbl.ZIndex = 306
-    brandLbl.Parent = loading
-
-    -- ═══ MAIN LOADING SEQUENCE ═══
-    task.spawn(function()
-        loading.Size = UDim2.fromOffset(0, 0)
-        TweenService:Create(loading, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.fromOffset(winW, winH)
-        }):Play()
-        task.wait(0.6)
-
-        loadingText.Text = "INITIALIZING..."
-        for i = 1, 30 do
-            task.wait(0.1)
-            local p = (i / 30) * 0.15
-            barFill.Size = UDim2.new(p, 0, 1, 0)
-            percentLbl.Text = math.floor(p * 100) .. "%"
+        for _, o in ipairs(orbiters) do
+            local a = t * o.sp + o.off
+            o.f.Position = UDim2.fromOffset(LX + math.cos(a) * 62, LY + math.sin(a) * 62)
         end
+
+        local p = (t % 2.4) / 2.4
+        U.barShine.Position = UDim2.new(p * 1.2 - 0.1, 0, 0.5, 0)
+
+        local p2 = (t % 6) / 6
+        if p2 < 0.35 then
+            U.sheen.Position = UDim2.new(0, -60 + (p2 / 0.35) * (W + 120), 0.5, 0)
+        else
+            U.sheen.Position = UDim2.new(0, -120, 0.5, 0)
+        end
+    end))
+
+    -- ═══════════ SEQUENCE ═══════════
+    task.spawn(function()
+        tween(uiScale, 0.55, { Scale = scale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        task.wait(0.65)
+
+        setStatus("Initializing")
+        setStep(1)
+        setProgress(0.12, 0.6)
+        task.wait(0.7)
 
         local phases = {
-            {text = "LOADING MODULES...", target = 0.4, duration = 2.5},
-            {text = "CONNECTING SERVER...", target = 0.6, duration = 2.5},
-            {text = "LOADING FEATURES...", target = 0.8, duration = 2.5},
-            {text = "FINALIZING...", target = 1.0, duration = 2.5},
+            { text = "Loading modules",    target = 0.40, dur = 2.2 },
+            { text = "Connecting server",  target = 0.62, dur = 2.2 },
+            { text = "Loading features",   target = 0.85, dur = 2.2 },
+            { text = "Finalizing",         target = 1.00, dur = 2.0 },
         }
-
-        for _, phase in ipairs(phases) do
-            loadingText.Text = phase.text
-            local startP = barFill.Size.X.Scale
-            local steps = math.floor(phase.duration / 0.05)
-            for i = 1, steps do
+        for i, ph in ipairs(phases) do
+            setStep(i)
+            setStatus(ph.text)
+            local startP = progress
+            local steps = math.floor(ph.dur / 0.05)
+            for s = 1, steps do
                 task.wait(0.05)
-                local t = i / steps
-                local p = startP + (phase.target - startP) * t
+                local p = startP + (ph.target - startP) * (s / steps)
+                progress = p
                 barFill.Size = UDim2.new(p, 0, 1, 0)
                 percentLbl.Text = math.floor(p * 100) .. "%"
             end
         end
 
-        loadingText.Text = "READY!"
+        setStep(5) -- semua chip jadi ✓ emas
+        setStatus("Ready")
         percentLbl.Text = "100%"
 
-        -- Final shake
-        for i = 1, 8 do
-            loading.Position = UDim2.fromScale(0.5 + math.random(-15, 15)/1000, 0.5 + math.random(-15, 15)/1000)
-            task.wait(0.03)
-        end
-        loading.Position = UDim2.fromScale(0.5, 0.5)
+        -- flash emas pas selesai
+        local flash = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = T.Gold,
+            BackgroundTransparency = 0.7,
+            BorderSizePixel = 0,
+            ZIndex = 340,
+        }, card)
+        tween(flash, 0.6, { BackgroundTransparency = 1 })
+        task.wait(0.9)
 
-        task.wait(0.6)
-
-        -- Stop meteor spawn
-        meteorActive = false
-
-        TweenService:Create(loading, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-            Size = UDim2.fromOffset(0, 0)
-        }):Play()
+        -- tutup
+        alive = false
+        for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+        tween(uiScale, 0.4, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+        tween(dim, 0.4, { BackgroundTransparency = 1 })
         task.wait(0.5)
 
-        if loading then loading:Destroy() end
+        if holder then holder:Destroy() end
+        if dim then dim:Destroy() end
+
         buildMainWindow(parent)
         notify("Welcome, " .. LocalPlayer.DisplayName, "success")
 
