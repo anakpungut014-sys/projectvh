@@ -4823,8 +4823,8 @@ end)
         local tabH = CFG.TAB_H
         local btn = Instance.new("TextButton")
         btn.Size = UDim2.new(1, 0, 0, tabH)
-        btn.BackgroundColor3 = Color3.fromRGB(255, 126, 20)
-        btn.BackgroundTransparency = 0.55
+        btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        btn.BackgroundTransparency = 0
         btn.Text = ""
         btn.AutoButtonColor = false
         btn.ZIndex = 5
@@ -4988,6 +4988,27 @@ if isAsset then
             fx.grad.Enabled = false
             fx.grad.Parent = x.btn
 
+-- ⭐ GRADIENT ORANYE MEWAH (khusus tab TIDAK aktif)
+fx.gradIdle = Instance.new("UIGradient")
+fx.gradIdle.Rotation = 90
+fx.gradIdle.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0,   Color3.fromRGB(255, 176, 60)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 126, 20)),
+    ColorSequenceKeypoint.new(1,   Color3.fromRGB(190, 80, 8)),
+})
+fx.gradIdle.Enabled = true
+fx.gradIdle.Parent = x.btn
+
+-- ⭐ KILAP TIPIS DI ATAS
+fx.idleGloss = Instance.new("Frame")
+fx.idleGloss.Size = UDim2.new(1, -16, 0, 1)
+fx.idleGloss.Position = UDim2.fromOffset(8, 2)
+fx.idleGloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+fx.idleGloss.BackgroundTransparency = 0.55
+fx.idleGloss.BorderSizePixel = 0
+fx.idleGloss.ZIndex = 7
+fx.idleGloss.Parent = x.btn
+
             -- Garis emas di kiri
             fx.bar = Instance.new("Frame")
             fx.bar.AnchorPoint = Vector2.new(0, 0.5)
@@ -5040,19 +5061,22 @@ if isAsset then
         local boxScale  = x.box and x.box:FindFirstChild("BoxScale")
 
         -- ═══ TOMBOL TAB ═══
-        fx.grad.Enabled = isActive
-        TweenService:Create(x.btn, tSoft, {
-            BackgroundColor3 = isActive and WHITE or ORANGE,
-            BackgroundTransparency = isActive and 0.08 or 0.55,
-        }):Play()
+fx.grad.Enabled = isActive
+fx.gradIdle.Enabled = not isActive
+fx.idleGloss.Visible = not isActive
 
-        if btnStroke then
-            TweenService:Create(btnStroke, tSoft, {
-                Color = isActive and GOLD or ORANGE,
-                Thickness = isActive and 1.8 or 1,
-                Transparency = isActive and 0.05 or 0.4,
-            }):Play()
-        end
+TweenService:Create(x.btn, tSoft, {
+    BackgroundColor3 = WHITE,
+    BackgroundTransparency = isActive and 0.08 or 0,   -- tidak aktif = 0 (solid)
+}):Play()
+
+if btnStroke then
+    TweenService:Create(btnStroke, tSoft, {
+        Color = isActive and GOLD or Color3.fromRGB(255, 200, 100),  -- tepi emas
+        Thickness = isActive and 1.8 or 1.5,
+        Transparency = isActive and 0.05 or 0.1,
+    }):Play()
+end
 
         -- Garis emas kiri
         TweenService:Create(fx.bar, tBack, {
@@ -5065,12 +5089,12 @@ if isAsset then
         }):Play()
 
         -- ═══ KOTAK ICON: MERAH + MEMBESAR + GLOW EMAS ═══
-        if x.box then
-            TweenService:Create(x.box, tSoft, {
-                BackgroundColor3 = isActive and RED or ORANGE,
-                BackgroundTransparency = isActive and 0 or 0.25,
-            }):Play()
-        end
+if x.box then
+    TweenService:Create(x.box, tSoft, {
+        BackgroundColor3 = isActive and RED or Color3.fromRGB(150, 60, 5),  -- oranye gelap, bukan hitam
+        BackgroundTransparency = isActive and 0 or 0.05,
+    }):Play()
+end
         if boxScale then
             TweenService:Create(boxScale, tBack, {
                 Scale = isActive and 1.22 or 1,
@@ -5094,13 +5118,13 @@ if isAsset then
 
         -- ═══ TEKS (PC): IKUT MEMBESAR + EMAS ═══
         if x.lbl then
-            x.lbl.TextStrokeColor3 = RED_GLOW
+            x.lbl.TextStrokeColor3 = isActive and RED_GLOW or Color3.fromRGB(120, 45, 0)
             TweenService:Create(x.lbl, tBack, {
                 TextSize = isActive and (CFG.FONT_LABEL + 2) or CFG.FONT_LABEL,
             }):Play()
             TweenService:Create(x.lbl, tSoft, {
-                TextColor3 = isActive and GOLD or Color3.fromRGB(255, 240, 220),
-                TextStrokeTransparency = isActive and 0.55 or 1,
+TextColor3 = isActive and GOLD or Color3.fromRGB(255, 255, 255),
+TextStrokeTransparency = isActive and 0.55 or 0.6,
             }):Play()
         end
 
