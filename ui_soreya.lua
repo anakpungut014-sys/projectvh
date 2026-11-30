@@ -4992,22 +4992,13 @@ if isAsset then
 fx.gradIdle = Instance.new("UIGradient")
 fx.gradIdle.Rotation = 90
 fx.gradIdle.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0,   Color3.fromRGB(255, 176, 60)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 126, 20)),
-    ColorSequenceKeypoint.new(1,   Color3.fromRGB(190, 80, 8)),
+    ColorSequenceKeypoint.new(0,   Color3.fromRGB(180, 30, 20)),   -- merah bata mewah
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(120, 18, 14)),  -- merah deep
+    ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 12, 10)),   -- merah gelap
+    ColorSequenceKeypoint.new(1,   Color3.fromRGB(60, 8, 6)),      -- marun
 })
 fx.gradIdle.Enabled = true
 fx.gradIdle.Parent = x.btn
-
--- ⭐ KILAP TIPIS DI ATAS
-fx.idleGloss = Instance.new("Frame")
-fx.idleGloss.Size = UDim2.new(1, -16, 0, 1)
-fx.idleGloss.Position = UDim2.fromOffset(8, 2)
-fx.idleGloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-fx.idleGloss.BackgroundTransparency = 0.55
-fx.idleGloss.BorderSizePixel = 0
-fx.idleGloss.ZIndex = 7
-fx.idleGloss.Parent = x.btn
 
             -- Garis emas di kiri
             fx.bar = Instance.new("Frame")
@@ -5063,11 +5054,10 @@ fx.idleGloss.Parent = x.btn
         -- ═══ TOMBOL TAB ═══
 fx.grad.Enabled = isActive
 fx.gradIdle.Enabled = not isActive
-fx.idleGloss.Visible = not isActive
 
 TweenService:Create(x.btn, tSoft, {
     BackgroundColor3 = WHITE,
-    BackgroundTransparency = isActive and 0.08 or 0,   -- tidak aktif = 0 (solid)
+    BackgroundTransparency = isActive and 0.08 or 0,
 }):Play()
 
 if btnStroke then
@@ -5091,7 +5081,7 @@ end
         -- ═══ KOTAK ICON: MERAH + MEMBESAR + GLOW EMAS ═══
 if x.box then
     TweenService:Create(x.box, tSoft, {
-        BackgroundColor3 = isActive and RED or Color3.fromRGB(150, 60, 5),  -- oranye gelap, bukan hitam
+        BackgroundColor3 = isActive and RED or Color3.fromRGB(110, 18, 12),
         BackgroundTransparency = isActive and 0 or 0.05,
     }):Play()
 end
@@ -5117,16 +5107,26 @@ end
         end
 
         -- ═══ TEKS (PC): IKUT MEMBESAR + EMAS ═══
-        if x.lbl then
-            x.lbl.TextStrokeColor3 = isActive and RED_GLOW or Color3.fromRGB(120, 45, 0)
-            TweenService:Create(x.lbl, tBack, {
-                TextSize = isActive and (CFG.FONT_LABEL + 2) or CFG.FONT_LABEL,
-            }):Play()
-            TweenService:Create(x.lbl, tSoft, {
-TextColor3 = isActive and GOLD or Color3.fromRGB(255, 255, 255),
-TextStrokeTransparency = isActive and 0.55 or 0.6,
-            }):Play()
-        end
+if x.lbl then
+    x.lbl.TextStrokeColor3 = isActive and RED_GLOW or Color3.fromRGB(120, 45, 0)
+
+    -- ⭐ UIScale dari tengah biar gak geser posisi
+    if not x.lblScale then
+        local s = Instance.new("UIScale")
+        s.Name = "LabelScale"
+        s.Scale = 1
+        s.Parent = x.lbl
+        x.lblScale = s
+    end
+    TweenService:Create(x.lblScale, tBack, {
+        Scale = isActive and 1.10 or 1, -- membesar 10% dari tengah
+    }):Play()
+
+    TweenService:Create(x.lbl, tSoft, {
+        TextColor3 = isActive and GOLD or Color3.fromRGB(255, 255, 255),
+        TextStrokeTransparency = isActive and 0.55 or 0.6,
+    }):Play()
+end
 
         -- ═══ KILAU LEWAT (cuma di tab yang baru diklik) ═══
         if isActive then
