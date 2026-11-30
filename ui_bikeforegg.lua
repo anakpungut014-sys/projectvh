@@ -7308,1838 +7308,1034 @@ local function buildLoadingScreen(parent)
 end
 
 -- ============================================================
--- ARQEL KEY SYSTEM UI — PORT PERSIS (UI only)
--- Logic verify/storage tetap VRILZHUB
+-- 🔑 KEY SYSTEM UI v3 — "ROYAL CRIMSON"
+-- Layout split: panel brand (kiri) + panel aktivasi (kanan)
+-- Ukuran 520 x 292 (lebar, pendek) — auto-scale HP/Tablet/PC
+-- Tanpa garis panjang di atas, semua di DALAM card
+-- Gambar (VH, executor, device, awaiting, discord) dari RAW GITHUB
+-- Teks executor/device/awaiting = efek ngetik + titik berulang
+-- Logic verify/save key TETAP punya VRILZHUB.
+-- Entry point TETAP: ArqelUI.ShowKeyWindow(onSuccess)
 -- ============================================================
 
 local ArqelUI = {}
 
--- ===== SERVICES =====
-local A_Tween = TweenService
-local A_UIS = UserInputService
-local A_Http = game:GetService("HttpService")
-local A_WS = workspace
-local A_Run = RunService
-local A_Light = Lighting
-local A_Players = Players
-local A_LP = LocalPlayer
-local A_hui = (gethui and gethui()) or game:GetService("CoreGui")
+function ArqelUI.ShowKeyWindow(onSuccess)
+    local hui = (gethui and gethui()) or game:GetService("CoreGui")
+    local cam = workspace.CurrentCamera
+    local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 
--- ===== APPEARANCE =====
-local A_Appearance = {
-    Title = "VRILZHUB",
-    Subtitle = "Enter your key to continue",
-    Icon = "rbxassetid://95721401302279",
-    IconSize = UDim2.new(0, 30, 0, 30)
-}
+    for _, n in ipairs({ "VH_KeySystem", "VH_KeylessSystem" }) do
+        local old = hui:FindFirstChild(n)
+        if old then old:Destroy() end
+    end
 
-local A_Links = {
-    GetKey = KEY_SYSTEM_URL,
-    Discord = "https://discord.gg/psWhrYWbq"
-}
-
--- Changelog VRILZHUB
-local A_Changelog = {
-    {
-        Version = "v1.0",
-        Date = "19 Okt 2026",
-        Changes = {
-            "Ubah (Ubah ini)",
-        }
-    },
-    {
-        Version = "v1.0",
-        Date = "10 Okt 2026",
-        Changes = {
-            "Ubah (Ubah ini)",
-        }
+    -- ════════════════════════════════════════════
+    -- ⭐ GAMBAR DARI RAW GITHUB — ISI DI SINI
+    -- Kosong ("") = otomatis pakai emoji/teks cadangan.
+    -- ════════════════════════════════════════════
+    local ICON_BASE = "https://raw.githubusercontent.com/Cobruhehe/expert-octo-doodle/main/Icons/"
+    local IMG = {
+        vh       = (type(VH_AVATAR) == "string" and VH_AVATAR) or "",  -- logo VH
+        executor = "",   -- <<< raw github icon executor
+        phone    = "",   -- <<< raw github icon HP
+        tablet   = "",   -- <<< raw github icon tablet
+        pc       = "",   -- <<< raw github icon PC
+        console  = "",   -- <<< raw github icon console (opsional)
+        awaiting = ICON_BASE .. "lucide--user-lock.png",
+        key      = ICON_BASE .. "lucide--key.png",
+        success  = ICON_BASE .. "prime--check-square.png",
+        error    = ICON_BASE .. "mdi--alert-octagon-outline.png",
+        discord  = ICON_BASE .. "qlementine-icons--discord-16.png",
     }
-}
 
--- ===== THEME (Arqel persis) =====
-local A_Theme = {
-    Accent = Color3.fromRGB(139, 0, 0),
-    AccentHover = Color3.fromRGB(170, 20, 20),
-    Background = Color3.fromRGB(15, 15, 15),
-    Header = Color3.fromRGB(20, 20, 20),
-    Input = Color3.fromRGB(25, 25, 25),
-    Text = Color3.fromRGB(255, 255, 255),
-    TextDim = Color3.fromRGB(120, 120, 120),
-    Success = Color3.fromRGB(50, 205, 110),
-    Error = Color3.fromRGB(245, 70, 90),
-    Warning = Color3.fromRGB(255, 180, 50),
-    StatusIdle = Color3.fromRGB(180, 80, 80),
-    Discord = Color3.fromRGB(88, 101, 242),
-    DiscordHover = Color3.fromRGB(114, 137, 218),
-    Divider = Color3.fromRGB(45, 45, 70),
-    Pending = Color3.fromRGB(60, 60, 60)
-}
+    -- LINK (SAMA PERSIS)
+    local LINKS = {
+        GetKey  = KEY_SYSTEM_URL,
+        Discord = "https://discord.gg/psWhrYWbq",
+    }
 
--- ===== INTERNAL =====
-local A_Internal = {
-    BlurEffect = nil,
-    NotificationList = {},
-    IsKeylessMode = false
-}
+    local T = {
+        Panel   = Color3.fromRGB(22, 8, 12),
+        Red     = Color3.fromRGB(235, 40, 55),
+        RedGlow = Color3.fromRGB(255, 95, 110),
+        RedDeep = Color3.fromRGB(95, 10, 20),
+        Gold    = Color3.fromRGB(255, 205, 120),
+        Text    = Color3.fromRGB(255, 244, 245),
+        Dim     = Color3.fromRGB(176, 146, 152),
+        Success = Color3.fromRGB(70, 225, 135),
+        Error   = Color3.fromRGB(255, 95, 110),
+        Warn    = Color3.fromRGB(255, 190, 70),
+        Discord = Color3.fromRGB(120, 135, 255),
+    }
+    local WHITE = Color3.new(1, 1, 1)
 
--- ===== ICONS =====
-local A_IconBaseURL = "https://raw.githubusercontent.com/Cobruhehe/expert-octo-doodle/main/Icons/"
-local A_IconFiles = {
-    key = "lucide--key.png",
-    shield = "lucide--shield-minus.png",
-    check = "prime--check-square.png",
-    copy = "flowbite--clipboard-outline.png",
-    discord = "qlementine-icons--discord-16.png",
-    alert = "mdi--alert-octagon-outline.png",
-    lock = "lucide--user-lock.png",
-    loading = "nonicons--loading-16.png",
-    close = "material-symbols--dangerous-outline.png",
-    changelog = "ant-design--sync-outlined.png",
-    logo = "rrjlGmac.png",
-    user = "U.png",
-    clock = "Clock.png",
-    cart = "Cart.png",
-    nogetkey = "lucide--lock.png"
-}
-
-local A_FallbackIcons = {
-    key = "rbxassetid://96510194465420",
-    shield = "rbxassetid://89965059528921",
-    check = "rbxassetid://76078495178149",
-    copy = "rbxassetid://125851897718493",
-    discord = "rbxassetid://83278450537116",
-    alert = "rbxassetid://140438367956051",
-    lock = "rbxassetid://114355063515473",
-    loading = "rbxassetid://116535712789945",
-    close = "rbxassetid://6022668916",
-    changelog = "rbxassetid://138133190015277",
-    logo = "rbxassetid://95721401302279",
-    user = "rbxassetid://77400125196692",
-    clock = "rbxassetid://87505349362628",
-    cart = "rbxassetid://114754518183872",
-    nogetkey = "rbxassetid://119765975153029"
-}
-
-local A_CachedIcons = {}
-local A_FolderName = "VRILZHUB_KS"
-local A_IconsFolder = "Icons"
-local A_DefaultLogoAsset = "rbxassetid://95721401302279"
-
--- ===== HELPER =====
-local function a_isMobile()
-    return A_UIS.TouchEnabled and not A_UIS.KeyboardEnabled
-end
-
-local function a_getScale()
-    local vp = A_WS.CurrentCamera.ViewportSize
-    return math.clamp(math.min(vp.X, vp.Y) / 900, 0.65, 1.3)
-end
-
-local function a_hasFileSystem()
-    local ok1 = pcall(function() return type(writefile) == "function" end)
-    local ok2 = pcall(function() return type(readfile) == "function" end)
-    local ok3 = pcall(function() return type(isfile) == "function" end)
-    local ok4 = pcall(function() return type(makefolder) == "function" end)
-    local ok5 = pcall(function() return type(isfolder) == "function" end)
-    return ok1 and ok2 and ok3 and ok4 and ok5
-end
-
-local a_fsSupported = a_hasFileSystem()
-
-local function a_ensureFolders()
-    if not a_fsSupported then return false end
-    pcall(function()
-        if not isfolder(A_FolderName) then makefolder(A_FolderName) end
-        if not isfolder(A_FolderName .. "/" .. A_IconsFolder) then makefolder(A_FolderName .. "/" .. A_IconsFolder) end
-    end)
-    return true
-end
-
-local function a_getIconPath(name)
-    return A_FolderName .. "/" .. A_IconsFolder .. "/" .. A_IconFiles[name]
-end
-
-local function a_isIconCached(name)
-    if not a_fsSupported then return false end
-    local ok, res = pcall(function() return isfile(a_getIconPath(name)) end)
-    return ok and res
-end
-
-local function a_downloadIcon(name)
-    if not a_fsSupported then
-        A_CachedIcons[name] = A_FallbackIcons[name]
-        return false
+    -- ── helper ──
+    local function new(class, props, parent)
+        local o = Instance.new(class)
+        for k, v in pairs(props or {}) do o[k] = v end
+        o.Parent = parent
+        return o
     end
-    local path = a_getIconPath(name)
-    if a_isIconCached(name) then
-        local ok = pcall(function() A_CachedIcons[name] = getcustomasset(path) end)
-        if ok then return true end
+    local function corner(p, r)
+        return new("UICorner", { CornerRadius = UDim.new(0, r) }, p)
     end
-    local ok = pcall(function()
-        local res = game:HttpGet(A_IconBaseURL .. A_IconFiles[name])
-        if #res < 100 then error("Invalid") end
-        writefile(path, res)
-        A_CachedIcons[name] = getcustomasset(path)
-    end)
-    if not ok then A_CachedIcons[name] = A_FallbackIcons[name] end
-    return ok
-end
-
-local function a_getIcon(name)
-    return A_CachedIcons[name] or A_FallbackIcons[name]
-end
-
-local function a_getLogoIcon()
-    if A_Appearance.Icon == A_DefaultLogoAsset then return a_getIcon("logo") end
-    return A_Appearance.Icon
-end
-
-local function a_shouldDownloadLogo()
-    return A_Appearance.Icon == A_DefaultLogoAsset
-end
-
-local function a_allIconsCached()
-    if not a_fsSupported then return false end
-    local list = {"key","shield","check","copy","discord","alert","lock","loading","close","changelog","user","clock","cart","nogetkey"}
-    if a_shouldDownloadLogo() then table.insert(list, "logo") end
-    for _, n in ipairs(list) do
-        if not a_isIconCached(n) then return false end
+    local function stroke(p, col, th, tr)
+        return new("UIStroke", {
+            Color = col, Thickness = th, Transparency = tr,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, p)
     end
-    return true
-end
-
-local function a_loadAllIcons()
-    a_ensureFolders()
-    local list = {"key","shield","check","copy","discord","alert","lock","loading","close","changelog","user","clock","cart","nogetkey"}
-    if a_shouldDownloadLogo() then table.insert(list, "logo") end
-    for _, n in ipairs(list) do a_downloadIcon(n) end
-end
-
-local function a_ensureIconsReady(cb)
-    if a_allIconsCached() then
-        a_loadAllIcons()
-        if cb then cb() end
-    else
-        a_ensureFolders()
-        a_loadAllIcons()
-        if cb then cb() end
+    local function grad(p, c0, c1, rot)
+        return new("UIGradient", { Color = ColorSequence.new(c0, c1), Rotation = rot or 90 }, p)
     end
-end
-
-local function a_getExecutorName()
-    local ok, name = pcall(identifyexecutor)
-    if ok and name then return tostring(name) end
-    return "Unknown"
-end
-
-local function a_getDeviceType()
-    local t = A_UIS.TouchEnabled
-    local k = A_UIS.KeyboardEnabled
-    local g = A_UIS.GamepadEnabled
-    if g and not k and not t then return "Console"
-    elseif t and not k then return "Mobile"
-    elseif k and t then return "PC & Touch"
-    elseif k then return "PC"
-    else return "Unknown" end
-end
-
-local function a_getHWID()
-    local hwid = nil
-    pcall(function() if gethwid then hwid = gethwid() end end)
-    if not hwid then pcall(function() if getgenv().HWID then hwid = getgenv().HWID end end) end
-    if not hwid then pcall(function() if game.RobloxHWID then hwid = tostring(game.RobloxHWID) end end) end
-    if not hwid then
-        hwid = A_Http:GenerateGUID(false):gsub("-", ""):sub(1, 32)
-        if A_LP then hwid = tostring(A_LP.UserId) .. hwid:sub(1, 20) end
+    local function label(parent, props)
+        props.BackgroundTransparency = 1
+        props.BorderSizePixel = 0
+        return new("TextLabel", props, parent)
     end
-    return hwid or "N/A"
-end
+    local function tween(obj, t, goal, style, dir)
+        local tw = TweenService:Create(obj,
+            TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal)
+        tw:Play()
+        return tw
+    end
 
-local function a_generateHiddenDots(w, cw)
-    cw = cw or 5
-    local n = math.max(math.floor(w / cw), 8)
-    return string.rep("•", n)
-end
+    -- ── deteksi executor & device ──
+    local function detectExecutor()
+        local ok, name = pcall(function() return identifyexecutor() end)
+        if ok and name and tostring(name) ~= "" then return tostring(name) end
+        return "Unknown"
+    end
+    local function detectDevice()
+        local touch = UserInputService.TouchEnabled
+        local kb    = UserInputService.KeyboardEnabled
+        local pad   = UserInputService.GamepadEnabled
+        local short = math.min(vp.X, vp.Y)
+        if pad and not kb and not touch then return "Console", "console", "🎮" end
+        if touch and not kb then
+            if short >= 600 then return "Tablet", "tablet", "📲" end
+            return "Phone", "phone", "📱"
+        end
+        if touch and kb then return "PC Touch", "pc", "💻" end
+        return "PC", "pc", "💻"
+    end
+    local execName = detectExecutor()
+    local devName, devKey, devEmoji = detectDevice()
 
-local function a_formatTime12()
-    local h = tonumber(os.date("%H"))
-    local m = os.date("%M")
-    local s = os.date("%S")
-    local p = "AM"
-    if h >= 12 then p = "PM" end
-    if h > 12 then h = h - 12 end
-    if h == 0 then h = 12 end
-    return string.format("%d:%s:%s %s", h, m, s, p)
-end
-
-local function a_formatDate()
-    return os.date("%b %d, %Y")
-end
-
--- ===== BLUR =====
-local function a_enableBlur()
-    local existing = A_Light:FindFirstChild("VH_KS_Blur")
-    if existing then existing:Destroy() end
-    A_Internal.BlurEffect = Instance.new("BlurEffect")
-    A_Internal.BlurEffect.Name = "VH_KS_Blur"
-    A_Internal.BlurEffect.Size = 0
-    A_Internal.BlurEffect.Parent = A_Light
-    A_Tween:Create(A_Internal.BlurEffect, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = 24}):Play()
-end
-
-local function a_disableBlur()
-    if A_Internal.BlurEffect and A_Internal.BlurEffect.Parent then
-        A_Tween:Create(A_Internal.BlurEffect, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {Size = 0}):Play()
-        task.delay(0.3, function()
-            if A_Internal.BlurEffect and A_Internal.BlurEffect.Parent then
-                A_Internal.BlurEffect:Destroy()
-                A_Internal.BlurEffect = nil
+    -- ════════════════════════════════════════════
+    -- LOADER GAMBAR (download sekali → cache file)
+    -- ════════════════════════════════════════════
+    local assets, waiting = {}, {}
+    local function onImage(key, cb)
+        if assets[key] then cb(assets[key]) return end
+        waiting[key] = waiting[key] or {}
+        table.insert(waiting[key], cb)
+    end
+    local function requestImage(key, url)
+        if type(url) ~= "string" or url == "" then return end
+        if not (writefile and isfile and getcustomasset) then return end
+        task.spawn(function()
+            local h = 0
+            for i = 1, #url do h = (h * 31 + url:byte(i)) % 1000003 end
+            local ext = url:match("%.(%w+)$") or "png"
+            local fname = "vh_ks_" .. key .. "_" .. h .. "." .. ext
+            local okE, exists = pcall(isfile, fname)
+            if not (okE and exists) then
+                local okG, content = pcall(function() return game:HttpGet(url) end)
+                if not okG or type(content) ~= "string" or #content < 100 then return end
+                pcall(writefile, fname, content)
+            end
+            local okA, asset = pcall(getcustomasset, fname)
+            if okA and asset then
+                assets[key] = asset
+                for _, cb in ipairs(waiting[key] or {}) do pcall(cb, asset) end
+                waiting[key] = nil
             end
         end)
-    else
-        local ex = A_Light:FindFirstChild("VH_KS_Blur")
-        if ex then ex:Destroy() end
-        A_Internal.BlurEffect = nil
     end
-end
+    for k, u in pairs(IMG) do
+        local isDev = (k == "phone" or k == "tablet" or k == "pc" or k == "console")
+        if (not isDev) or k == devKey then requestImage(k, u) end
+    end
 
--- ===== DRAG =====
-local function a_setupDragging(header, main)
-    local dragging, dragStart, startPos, dragInput
-    header.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = main.Position
-            dragInput = input
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    if dragInput == input then dragging = false dragInput = nil end
+    -- ── blur ──
+    local oldBlur = Lighting:FindFirstChild("VH_KS_Blur")
+    if oldBlur then oldBlur:Destroy() end
+    local blur = new("BlurEffect", { Name = "VH_KS_Blur", Size = 0 }, Lighting)
+    tween(blur, 0.5, { Size = 16 }, Enum.EasingStyle.Quart)
+    local function disableBlur()
+        if blur and blur.Parent then
+            tween(blur, 0.3, { Size = 0 }, Enum.EasingStyle.Quart)
+            task.delay(0.35, function()
+                if blur and blur.Parent then blur:Destroy() end
+            end)
+        end
+    end
+
+    -- ── ukuran + skala otomatis ──
+    local W, H = 520, 292
+    local scale = math.clamp(math.min(vp.X / (W + 30), vp.Y / (H + 30)), 0.5, 1.05)
+
+    local alive = true
+    local conns = {}
+    local stars = {}
+    local U = {}   -- referensi elemen yang dipakai loop animasi
+
+    local gui = new("ScreenGui", {
+        Name = "VH_KeySystem",
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        DisplayOrder = 1000,
+    }, hui)
+
+    local dim = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+    }, gui)
+    tween(dim, 0.5, { BackgroundTransparency = 0.5 })
+
+    local holder = new("Frame", {
+        Name = "Holder",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(W, H),
+        BackgroundTransparency = 1,
+        ZIndex = 2,
+    }, gui)
+    local uiScale = new("UIScale", { Scale = 0 }, holder)
+
+    -- ── helper: slot gambar (gambar kalau ada, cadangan teks kalau belum) ──
+    local function iconSlot(parent, x, y, size, key, fb, tint, fbSize, round)
+        local f = new("Frame", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(size, size),
+            BackgroundTransparency = 1,
+            ZIndex = 9,
+        }, parent)
+        local fbl = label(f, {
+            Size = UDim2.fromScale(1, 1),
+            Text = fb or "",
+            TextColor3 = tint or T.Text,
+            Font = Enum.Font.GothamBlack,
+            TextSize = fbSize or math.floor(size * 0.55),
+            ZIndex = 9,
+        })
+        local img = new("ImageLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Image = "",
+            ImageColor3 = tint or WHITE,
+            ScaleType = round and Enum.ScaleType.Crop or Enum.ScaleType.Fit,
+            Visible = false,
+            ZIndex = 10,
+        }, f)
+        if round then corner(img, size / 2) end
+        local token = 0
+        local slot = { frame = f }
+        function slot.set(k, fbText, tintCol)
+            token = token + 1
+            local my = token
+            if fbText then fbl.Text = fbText end
+            if tintCol then
+                fbl.TextColor3 = tintCol
+                img.ImageColor3 = tintCol
+            end
+            img.Visible = false
+            fbl.Visible = true
+            onImage(k, function(asset)
+                if my == token and img.Parent then
+                    img.Image = asset
+                    img.Visible = true
+                    fbl.Visible = false
                 end
             end)
         end
+        slot.set(key, fb, tint)
+        return slot
+    end
+
+    -- ── helper: efek ngetik  V → Vr → Vri ... lalu  . .. ...  lalu ulang ──
+    local function typer(lbl, text)
+        local stopped = false
+        task.spawn(function()
+            while alive and not stopped do
+                for i = 1, #text do
+                    if stopped or not alive then return end
+                    lbl.Text = text:sub(1, i)
+                    task.wait(0.09)
+                end
+                task.wait(0.5)
+                for _ = 1, 2 do
+                    for d = 1, 3 do
+                        if stopped or not alive then return end
+                        lbl.Text = text .. string.rep(".", d)
+                        task.wait(0.26)
+                    end
+                end
+                for i = #text, 0, -1 do
+                    if stopped or not alive then return end
+                    lbl.Text = text:sub(1, i)
+                    task.wait(0.035)
+                end
+                task.wait(0.2)
+            end
+        end)
+        return function() stopped = true end
+    end
+
+    -- ════════════ CARD ════════════
+    local card = new("Frame", {
+        Name = "Card",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 3,
+    }, holder)
+    corner(card, 18)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 9, 14)),
+            ColorSequenceKeypoint.new(0.6, Color3.fromRGB(13, 5, 8)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 3, 5)),
+        }),
+        Rotation = 125,
+    }, card)
+
+    -- border berputar (merah + sentuhan emas)
+    do
+        local border = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 30,
+        }, holder)
+        corner(border, 18)
+        local bs = new("UIStroke", {
+            Thickness = 2,
+            Transparency = 0,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = WHITE,
+        }, border)
+        U.borderGrad = new("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+                ColorSequenceKeypoint.new(0.3, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(0.7, Color3.fromRGB(70, 8, 16)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+            }),
+        }, bs)
+    end
+
+    -- ember halus di seluruh card
+    do
+        local emberLayer = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 4,
+        }, card)
+        for _ = 1, 9 do
+            task.spawn(function()
+                task.wait(math.random() * 4)
+                while alive do
+                    local sz = math.random(2, 3)
+                    local x = math.random(38, 100) / 100
+                    local e = new("Frame", {
+                        Size = UDim2.fromOffset(sz, sz),
+                        Position = UDim2.new(x, 0, 1, 6),
+                        BackgroundColor3 = (math.random() < 0.5) and T.RedGlow or T.Gold,
+                        BackgroundTransparency = math.random(35, 65) / 100,
+                        BorderSizePixel = 0,
+                        ZIndex = 4,
+                    }, emberLayer)
+                    corner(e, 3)
+                    local dur = math.random(40, 75) / 10
+                    tween(e, dur, {
+                        Position = UDim2.new(math.clamp(x + math.random(-10, 10) / 100, 0, 1), 0, 0, -6),
+                        BackgroundTransparency = 1,
+                    }, Enum.EasingStyle.Sine)
+                    task.wait(dur)
+                    e:Destroy()
+                end
+            end)
+        end
+    end
+
+    -- ════════════ PANEL KIRI (BRAND) ════════════
+    local LW = 188
+    local leftPanel = new("Frame", {
+        Position = UDim2.fromOffset(8, 8),
+        Size = UDim2.fromOffset(LW, H - 16),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Active = true,
+        ZIndex = 5,
+    }, card)
+    corner(leftPanel, 13)
+    stroke(leftPanel, T.Red, 1, 0.78)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(78, 11, 22)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(30, 6, 12)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 3, 6)),
+        }),
+        Rotation = 150,
+    }, leftPanel)
+
+    do
+        -- bintang kelap-kelip
+        for _ = 1, 14 do
+            local sz = math.random(1, 2)
+            local s = new("Frame", {
+                Position = UDim2.new(math.random(4, 96) / 100, 0, math.random(3, 97) / 100, 0),
+                Size = UDim2.fromOffset(sz, sz),
+                BackgroundColor3 = (math.random() < 0.5) and WHITE or T.Gold,
+                BorderSizePixel = 0,
+                ZIndex = 6,
+            }, leftPanel)
+            corner(s, 2)
+            table.insert(stars, { f = s, ph = math.random() * 6.28 })
+        end
+
+        -- kilau (sheen) lewat di panel
+        U.sheen = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0, -100, 0.5, 0),
+            Size = UDim2.fromOffset(34, 360),
+            Rotation = 20,
+            BackgroundColor3 = WHITE,
+            BackgroundTransparency = 0.93,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, leftPanel)
+
+        -- glow + ring + logo
+        U.logoGlow = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(LW / 2, 66),
+            Size = UDim2.fromOffset(112, 112),
+            BackgroundColor3 = T.Red,
+            BackgroundTransparency = 0.85,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, leftPanel)
+        corner(U.logoGlow, 56)
+
+        local ring = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(LW / 2, 66),
+            Size = UDim2.fromOffset(92, 92),
+            BackgroundTransparency = 1,
+            ZIndex = 8,
+        }, leftPanel)
+        corner(ring, 46)
+        local ringStroke = new("UIStroke", {
+            Thickness = 2.5, Transparency = 0, Color = WHITE,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, ring)
+        U.ringGrad = new("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
+            }),
+        }, ringStroke)
+
+        iconSlot(leftPanel, LW / 2 - 38, 66 - 38, 76, "vh", "VH", nil, 34, true)
+
+        label(leftPanel, {
+            Position = UDim2.fromOffset(0, 118),
+            Size = UDim2.new(1, 0, 0, 24),
+            Text = "VRILZHUB",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 20,
+            ZIndex = 8,
+        })
+        label(leftPanel, {
+            Position = UDim2.fromOffset(0, 142),
+            Size = UDim2.new(1, 0, 0, 12),
+            Text = "PREMIUM  SCRIPT  HUB",
+            TextColor3 = T.Gold,
+            Font = Enum.Font.GothamBold,
+            TextSize = 8,
+            ZIndex = 8,
+        })
+
+        -- baris info (executor / device) + teks ngetik
+        local function infoRow(y, title, key, fb, value)
+            local f = new("Frame", {
+                Position = UDim2.fromOffset(10, y),
+                Size = UDim2.fromOffset(LW - 20, 44),
+                BackgroundColor3 = Color3.fromRGB(10, 3, 6),
+                BackgroundTransparency = 0.3,
+                BorderSizePixel = 0,
+                ZIndex = 8,
+            }, leftPanel)
+            corner(f, 10)
+            stroke(f, T.Red, 1, 0.7)
+
+            local ib = new("Frame", {
+                Position = UDim2.fromOffset(8, 8),
+                Size = UDim2.fromOffset(28, 28),
+                BackgroundColor3 = T.RedDeep,
+                BorderSizePixel = 0,
+                ZIndex = 9,
+            }, f)
+            corner(ib, 8)
+            stroke(ib, T.Red, 1, 0.55)
+            iconSlot(ib, 3, 3, 22, key, fb, nil, 12)
+
+            label(f, {
+                Position = UDim2.fromOffset(44, 6),
+                Size = UDim2.new(1, -50, 0, 10),
+                Text = title,
+                TextColor3 = T.RedGlow,
+                Font = Enum.Font.GothamBold,
+                TextSize = 8,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 9,
+            })
+            local v = label(f, {
+                Position = UDim2.fromOffset(44, 18),
+                Size = UDim2.new(1, -50, 0, 18),
+                Text = "",
+                TextColor3 = T.Text,
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                ZIndex = 9,
+            })
+            typer(v, value)
+        end
+
+        infoRow(164, "EXECUTOR", "executor", "</>", execName)
+        infoRow(214, string.format("DEVICE  %dx%d", vp.X, vp.Y), devKey, devEmoji, devName)
+    end
+
+    -- ════════════ PANEL KANAN (AKTIVASI) ════════════
+    local RX = LW + 22
+    local RW = W - RX - 18
+
+    label(card, {
+        Position = UDim2.fromOffset(RX, 20),
+        Size = UDim2.fromOffset(RW - 30, 24),
+        Text = "Activate License",
+        TextColor3 = T.Text,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 18,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+    })
+    label(card, {
+        Position = UDim2.fromOffset(RX, 44),
+        Size = UDim2.fromOffset(RW - 30, 14),
+        Text = "Enter your key to unlock VRILZHUB",
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+    })
+
+    -- drag strip (kanan atas)
+    local dragStrip = new("Frame", {
+        Position = UDim2.fromOffset(LW + 12, 0),
+        Size = UDim2.fromOffset(W - LW - 12, 62),
+        BackgroundTransparency = 1,
+        Active = true,
+        ZIndex = 5,
+    }, card)
+
+    local closeBtn = new("TextButton", {
+        Position = UDim2.fromOffset(W - 18 - 24, 14),
+        Size = UDim2.fromOffset(24, 24),
+        BackgroundColor3 = T.Panel,
+        Text = "×",
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamBold,
+        TextSize = 18,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 9,
+    }, card)
+    corner(closeBtn, 8)
+    local closeStroke = stroke(closeBtn, T.Red, 1, 0.75)
+    closeBtn.MouseEnter:Connect(function()
+        tween(closeBtn, 0.15, { BackgroundColor3 = T.Red, TextColor3 = WHITE })
+        tween(closeStroke, 0.15, { Transparency = 0.2 })
     end)
-    A_UIS.InputChanged:Connect(function(input)
-        if not dragging or not dragInput then return end
-        if input.UserInputType == Enum.UserInputType.MouseMovement then
-            local d = input.Position - dragStart
-            main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-        elseif input.UserInputType == Enum.UserInputType.Touch then
-            if input == dragInput then
-                local d = input.Position - dragStart
-                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-            end
-        end
-    end)
-end
-
--- ===== NOTIFY (Arqel style — bottom-right, progress bar, stacking) =====
-local function a_Notify(title, message, duration, iconType)
-    duration = duration or 5
-    iconType = iconType or "info"
-    local scale = a_getScale()
-    local width = math.clamp(320 * scale, 260, 380)
-    local height = math.clamp(80 * scale, 75, 105)
-
-    local notifGui = Instance.new("ScreenGui")
-    notifGui.ResetOnSpawn = false
-    notifGui.DisplayOrder = 999999
-    notifGui.Parent = A_hui
-
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, width, 0, height)
-    frame.Position = UDim2.new(1, width + 20, 1, -15)
-    frame.AnchorPoint = Vector2.new(1, 1)
-    frame.BackgroundColor3 = A_Theme.Header
-    frame.BorderSizePixel = 0
-    frame.Parent = notifGui
-    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 4)
-
-    local stroke = Instance.new("UIStroke", frame)
-    stroke.Color = A_Theme.Accent
-    stroke.Thickness = 1
-    stroke.Transparency = 0.7
-
-    local progressBg = Instance.new("Frame")
-    progressBg.Size = UDim2.new(1, 0, 0, 2)
-    progressBg.Position = UDim2.new(0, 0, 1, -2)
-    progressBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-    progressBg.BorderSizePixel = 0
-    progressBg.Parent = frame
-
-    local progressBar = Instance.new("Frame")
-    progressBar.Size = UDim2.new(1, 0, 1, 0)
-    progressBar.BackgroundColor3 = A_Theme.Accent
-    progressBar.BorderSizePixel = 0
-    progressBar.Parent = progressBg
-
-    local iconSize = height - 35
-    local icon = Instance.new("ImageLabel")
-    icon.Size = UDim2.new(0, iconSize, 0, iconSize)
-    icon.Position = UDim2.new(0, 14, 0.5, -2)
-    icon.AnchorPoint = Vector2.new(0, 0.5)
-    icon.BackgroundTransparency = 1
-    icon.ScaleType = Enum.ScaleType.Fit
-    icon.Parent = frame
-
-    local iconMap = {
-        success = {"check", A_Theme.Success}, error = {"alert", A_Theme.Error},
-        warning = {"alert", A_Theme.Warning}, shield = {"shield", A_Theme.Accent},
-        info = {"shield", A_Theme.Accent}, key = {"key", A_Theme.Accent},
-        copy = {"copy", A_Theme.Success}, discord = {"discord", A_Theme.Discord},
-        close = {"close", A_Theme.Error}, nogetkey = {"nogetkey", A_Theme.TextDim}
-    }
-
-    if iconMap[iconType] then
-        icon.Image = a_getIcon(iconMap[iconType][1])
-        icon.ImageColor3 = iconMap[iconType][2]
-    else
-        icon.Image = a_getLogoIcon()
-        icon.ImageColor3 = A_Theme.Text
-    end
-
-    local textX = 14 + iconSize + 14
-    local titleLabel = Instance.new("TextLabel")
-    titleLabel.Size = UDim2.new(1, -(textX + 14), 0, 24)
-    titleLabel.Position = UDim2.new(0, textX, 0, 12)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Font = Enum.Font.ArimoBold
-    titleLabel.TextSize = math.clamp(15 * scale, 13, 18)
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    titleLabel.TextColor3 = A_Theme.Text
-    titleLabel.Text = title
-    titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    titleLabel.Parent = frame
-
-    local messageLabel = Instance.new("TextLabel")
-    messageLabel.Size = UDim2.new(1, -(textX + 14), 0, 22)
-    messageLabel.Position = UDim2.new(0, textX, 0, 38)
-    messageLabel.BackgroundTransparency = 1
-    messageLabel.Font = Enum.Font.ArimoBold
-    messageLabel.TextSize = math.clamp(13 * scale, 11, 15)
-    messageLabel.TextXAlignment = Enum.TextXAlignment.Left
-    messageLabel.TextColor3 = A_Theme.TextDim
-    messageLabel.Text = message
-    messageLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    messageLabel.Parent = frame
-
-    local id = tick() .. A_Http:GenerateGUID(false)
-    table.insert(A_Internal.NotificationList, {id = id, frame = frame, gui = notifGui, height = height})
-
-    local function restack()
-        local yOff = 0
-        for i = #A_Internal.NotificationList, 1, -1 do
-            local n = A_Internal.NotificationList[i]
-            if n and n.frame and n.frame.Parent then
-                A_Tween:Create(n.frame, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {Position = UDim2.new(1, -15, 1, -15 - yOff)}):Play()
-                yOff = yOff + n.height + 12
-            end
-        end
-    end
-
-    A_Tween:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Position = UDim2.new(1, -15, 1, -15)}):Play()
-    task.wait(0.1)
-    restack()
-
-    local function dismiss()
-        for i, n in ipairs(A_Internal.NotificationList) do
-            if n.id == id then table.remove(A_Internal.NotificationList, i) break end
-        end
-        A_Tween:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {Position = UDim2.new(1, width + 20, frame.Position.Y.Scale, frame.Position.Y.Offset)}):Play()
-        task.wait(0.3)
-        notifGui:Destroy()
-        restack()
-    end
-
-    A_Tween:Create(progressBar, TweenInfo.new(duration, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 1, 0)}):Play()
-    task.delay(duration, dismiss)
-
-    local clickBtn = Instance.new("TextButton")
-    clickBtn.Size = UDim2.new(1, 0, 1, 0)
-    clickBtn.BackgroundTransparency = 1
-    clickBtn.Text = ""
-    clickBtn.Parent = frame
-    clickBtn.MouseButton1Click:Connect(dismiss)
-end
-
--- ===== DOOR OVERLAY =====
-local function a_CreateDoorOverlay(parentFrame, width, height)
-    local overlay = Instance.new("Frame")
-    overlay.Name = "DoorOverlay"
-    overlay.Size = UDim2.new(1, 0, 1, 0)
-    overlay.BackgroundTransparency = 1
-    overlay.ClipsDescendants = true
-    overlay.ZIndex = 50
-    overlay.Parent = parentFrame
-
-    local leftDoor = Instance.new("Frame")
-    leftDoor.Name = "LeftDoor"
-    leftDoor.Size = UDim2.new(0.5, 0, 1, 0)
-    leftDoor.BackgroundColor3 = A_Theme.Header
-    leftDoor.BorderSizePixel = 0
-    leftDoor.ZIndex = 51
-    leftDoor.Parent = overlay
-
-    local rightDoor = Instance.new("Frame")
-    rightDoor.Name = "RightDoor"
-    rightDoor.Size = UDim2.new(0.5, 0, 1, 0)
-    rightDoor.Position = UDim2.new(0.5, 0, 0, 0)
-    rightDoor.BackgroundColor3 = A_Theme.Header
-    rightDoor.BorderSizePixel = 0
-    rightDoor.ZIndex = 51
-    rightDoor.Parent = overlay
-
-       -- ===== VH LOGO (3D text + lightning) — door overlay =====
-    local logoSize = math.min(width, height) * 0.28
-    local logoHolder = Instance.new("Frame")
-    logoHolder.Name = "DoorLogo"
-    logoHolder.Size = UDim2.new(0, logoSize, 0, logoSize)
-    logoHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
-    logoHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-    logoHolder.BackgroundColor3 = A_Theme.Background
-    logoHolder.BackgroundTransparency = 0.1
-    logoHolder.BorderSizePixel = 0
-    logoHolder.ClipsDescendants = true
-    logoHolder.ZIndex = 54
-    logoHolder.Parent = overlay
-
-    local dlCorner = Instance.new("UICorner")
-    dlCorner.CornerRadius = UDim.new(0, 10)
-    dlCorner.Parent = logoHolder
-
-    local dlStroke = Instance.new("UIStroke")
-    dlStroke.Color = A_Theme.Accent
-    dlStroke.Thickness = 2
-    dlStroke.Transparency = 0.15
-    dlStroke.Parent = logoHolder
-
-    local dlTextSize = math.floor(logoSize * 0.42)
-
-    local dlShadow = Instance.new("TextLabel")
-    dlShadow.Size = UDim2.fromScale(1, 1)
-    dlShadow.Position = UDim2.fromOffset(2, 3)
-    dlShadow.BackgroundTransparency = 1
-    dlShadow.Text = "VH"
-    dlShadow.TextColor3 = Color3.fromRGB(0, 0, 0)
-    dlShadow.TextTransparency = 0.05
-    dlShadow.Font = Enum.Font.GothamBlack
-    dlShadow.TextSize = dlTextSize
-    dlShadow.ZIndex = 55
-    dlShadow.Parent = logoHolder
-
-    local dlDepth = Instance.new("TextLabel")
-    dlDepth.Size = UDim2.fromScale(1, 1)
-    dlDepth.Position = UDim2.fromOffset(1, 1)
-    dlDepth.BackgroundTransparency = 1
-    dlDepth.Text = "VH"
-    dlDepth.TextColor3 = A_Theme.Accent
-    dlDepth.Font = Enum.Font.GothamBlack
-    dlDepth.TextSize = dlTextSize
-    dlDepth.ZIndex = 56
-    dlDepth.Parent = logoHolder
-
-    local dlFace = Instance.new("TextLabel")
-    dlFace.Size = UDim2.fromScale(1, 1)
-    dlFace.BackgroundTransparency = 1
-    dlFace.Text = "VH"
-    dlFace.TextColor3 = A_Theme.Text
-    dlFace.Font = Enum.Font.GothamBlack
-    dlFace.TextSize = dlTextSize
-    dlFace.TextStrokeColor3 = A_Theme.Accent
-    dlFace.TextStrokeTransparency = 0
-    dlFace.ZIndex = 57
-    dlFace.Parent = logoHolder
-
-    local dlLightningHolder = Instance.new("Frame")
-    dlLightningHolder.Size = UDim2.fromScale(1, 1)
-    dlLightningHolder.BackgroundTransparency = 1
-    dlLightningHolder.ClipsDescendants = true
-    dlLightningHolder.ZIndex = 58
-    dlLightningHolder.Parent = logoHolder
-
-    local doorSegments = {
-        {0.18, 0.15, logoSize * 0.35, -30},
-        {0.80, 0.30, logoSize * 0.30, 35},
-        {0.15, 0.55, logoSize * 0.38, -25},
-        {0.85, 0.72, logoSize * 0.28, 30},
-        {0.50, 0.10, logoSize * 0.22, 0},
-    }
-
-    local dlBolts = {}
-    for _, seg in ipairs(doorSegments) do
-        local bolt = Instance.new("Frame")
-        bolt.AnchorPoint = Vector2.new(0.5, 0.5)
-        bolt.Size = UDim2.fromOffset(2, seg[3])
-        bolt.Position = UDim2.fromScale(seg[1], seg[2])
-        bolt.Rotation = seg[4]
-        bolt.BackgroundColor3 = Color3.fromRGB(170, 220, 255)
-        bolt.BackgroundTransparency = 1
-        bolt.BorderSizePixel = 0
-        bolt.ZIndex = 59
-        bolt.Parent = dlLightningHolder
-        local bc = Instance.new("UICorner")
-        bc.CornerRadius = UDim.new(1, 0)
-        bc.Parent = bolt
-        table.insert(dlBolts, bolt)
-    end
-
-    -- Lightning loop
-    task.spawn(function()
-        while logoHolder.Parent do
-            task.wait(math.random(12, 30) / 10)
-            if not logoHolder.Parent then break end
-            for _, bolt in ipairs(dlBolts) do
-                bolt.BackgroundTransparency = 0
-                task.wait(0.05)
-                bolt.BackgroundTransparency = 1
-            end
-            task.wait(0.08)
-            for _, bolt in ipairs(dlBolts) do
-                bolt.BackgroundTransparency = 0
-                task.wait(0.03)
-                bolt.BackgroundTransparency = 1
-            end
-        end
+    closeBtn.MouseLeave:Connect(function()
+        tween(closeBtn, 0.15, { BackgroundColor3 = T.Panel, TextColor3 = T.Dim })
+        tween(closeStroke, 0.15, { Transparency = 0.75 })
     end)
 
-    local halfWidth = math.ceil(width / 2)
+    -- ════════════ STATUS (gambar + teks ngetik) ════════════
+    local statusSlot, setStatus, flash
+    local busy = false
+    do
+        local box = new("Frame", {
+            Position = UDim2.fromOffset(RX, 70),
+            Size = UDim2.fromOffset(RW, 44),
+            BackgroundColor3 = T.Panel,
+            BackgroundTransparency = 0.1,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, card)
+        corner(box, 11)
+        local st = stroke(box, T.Red, 1, 0.65)
 
-          local function openDoors(cb)
-        -- Fade out VH logo (pakai BackgroundTransparency + TextTransparency)
-        A_Tween:Create(logoHolder, TweenInfo.new(0.2, Enum.EasingStyle.Quart), {BackgroundTransparency = 1}):Play()
-        for _, child in ipairs(logoHolder:GetChildren()) do
-            if child:IsA("TextLabel") then
-                A_Tween:Create(child, TweenInfo.new(0.2, Enum.EasingStyle.Quart), {TextTransparency = 1}):Play()
+        local badge = new("Frame", {
+            Position = UDim2.fromOffset(9, 6),
+            Size = UDim2.fromOffset(32, 32),
+            BackgroundColor3 = T.Red,
+            BackgroundTransparency = 0.82,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, box)
+        corner(badge, 16)
+        statusSlot = iconSlot(badge, 7, 7, 18, "awaiting", "🔒", T.RedGlow, 13)
+
+        U.spinRing = new("Frame", {
+            Position = UDim2.fromOffset(9, 6),
+            Size = UDim2.fromOffset(32, 32),
+            BackgroundTransparency = 1,
+            Visible = false,
+            ZIndex = 11,
+        }, box)
+        corner(U.spinRing, 16)
+        local ss = new("UIStroke", {
+            Color = T.Red, Thickness = 2.5, Transparency = 0,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        }, U.spinRing)
+        U.spinGrad = new("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(0.4, 0.15),
+                NumberSequenceKeypoint.new(0.5, 1),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        }, ss)
+
+        local title = label(box, {
+            Position = UDim2.fromOffset(52, 6),
+            Size = UDim2.new(1, -60, 0, 16),
+            Text = "",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 7,
+        })
+        local sub = label(box, {
+            Position = UDim2.fromOffset(52, 24),
+            Size = UDim2.new(1, -60, 0, 13),
+            Text = "",
+            TextColor3 = T.Dim,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 7,
+        })
+
+        local stopTyper = nil
+        U.spinning = false
+
+        setStatus = function(state, text, subText)
+            U.spinning = (state == "verifying")
+            U.spinRing.Visible = U.spinning
+            if stopTyper then stopTyper() stopTyper = nil end
+
+            local col, key, fb, titleCol = T.RedGlow, "awaiting", "🔒", T.Text
+            if state == "verifying" then
+                col, key, fb = T.Red, "key", "🔑"
+            elseif state == "success" then
+                col, key, fb, titleCol = T.Success, "success", "✓", T.Success
+            elseif state == "error" then
+                col, key, fb, titleCol = T.Error, "error", "✕", T.Error
+            elseif state == "warning" then
+                col, key, fb, titleCol = T.Warn, "error", "!", T.Warn
+            end
+
+            statusSlot.set(key, fb, col)
+            tween(badge, 0.25, { BackgroundColor3 = col })
+            tween(st, 0.25, {
+                Color = (state == "idle") and T.Red or col,
+                Transparency = (state == "idle") and 0.65 or 0.3,
+            })
+            tween(title, 0.25, { TextColor3 = titleCol })
+
+            if state == "idle" then
+                title.Text = ""
+                sub.Text = "Paste your key below, then press Redeem"
+                stopTyper = typer(title, "Awaiting key")
+            else
+                title.Text = text or ""
+                sub.Text = subText or ""
             end
         end
-        task.wait(0.25)
-        A_Tween:Create(leftDoor, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Position = UDim2.new(0, -halfWidth, 0, 0)}):Play()
-        A_Tween:Create(rightDoor, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Position = UDim2.new(1, 0, 0, 0)}):Play()
-        task.wait(0.45)
-        overlay.Visible = false
-        if cb then cb() end
+
+        local flashToken = 0
+        flash = function(state, text, subText)
+            setStatus(state, text, subText)
+            flashToken = flashToken + 1
+            local my = flashToken
+            task.delay(2.5, function()
+                if my == flashToken and alive and not busy then
+                    setStatus("idle")
+                end
+            end)
+        end
+        U.bumpFlash = function() flashToken = flashToken + 1 end
     end
 
-            local function closeDoors(cb)
-        overlay.Visible = true
-        leftDoor.Position = UDim2.new(0, -halfWidth, 0, 0)
-        rightDoor.Position = UDim2.new(1, 0, 0, 0)
-        -- Reset VH logo ke kondisi transparan dulu
-        logoHolder.BackgroundTransparency = 1
-        for _, child in ipairs(logoHolder:GetChildren()) do
-            if child:IsA("TextLabel") then
-                child.TextTransparency = 1
-            end
-        end
-        A_Tween:Create(leftDoor, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(0, 0, 0, 0)}):Play()
-        A_Tween:Create(rightDoor, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, 0, 0, 0)}):Play()
-        task.wait(0.38)
-        -- Fade in VH logo
-        A_Tween:Create(logoHolder, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {BackgroundTransparency = 0.1}):Play()
-        for _, child in ipairs(logoHolder:GetChildren()) do
-            if child:IsA("TextLabel") then
-                A_Tween:Create(child, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {TextTransparency = 0}):Play()
-            end
-        end
-        task.wait(0.3)
-        if cb then cb() end
+    -- ════════════ INPUT KEY ════════════
+    local textBox
+    do
+        local inputFrame = new("Frame", {
+            Position = UDim2.fromOffset(RX, 124),
+            Size = UDim2.fromOffset(RW, 42),
+            BackgroundColor3 = Color3.fromRGB(12, 4, 7),
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, card)
+        corner(inputFrame, 11)
+        local inputStroke = stroke(inputFrame, T.Red, 1.5, 0.6)
+
+        local keyTag = new("Frame", {
+            Position = UDim2.fromOffset(8, 8),
+            Size = UDim2.fromOffset(26, 26),
+            BackgroundColor3 = WHITE,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, inputFrame)
+        corner(keyTag, 8)
+        grad(keyTag, Color3.fromRGB(255, 70, 85), Color3.fromRGB(140, 10, 24), 90)
+        iconSlot(keyTag, 4, 4, 18, "key", "🔑", WHITE, 12)
+
+        textBox = new("TextBox", {
+            Position = UDim2.fromOffset(44, 0),
+            Size = UDim2.new(1, -54, 1, 0),
+            BackgroundTransparency = 1,
+            Text = "",
+            PlaceholderText = "VRILZ-XXXX-XXXX-XXXX",
+            PlaceholderColor3 = Color3.fromRGB(120, 92, 98),
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ClearTextOnFocus = false,
+            ZIndex = 8,
+        }, inputFrame)
+
+        textBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local t = textBox.Text
+            local clean = t:gsub("%s+", ""):upper()
+            if clean ~= t then textBox.Text = clean end
+        end)
+        textBox.Focused:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.05 }) end)
+        textBox.FocusLost:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.6 }) end)
     end
 
-    return {overlay = overlay, open = openDoors, close = closeDoors}
-end
-
--- ===== CHANGELOG PANEL =====
-local function a_CreateChangelogPanel(parent, windowWidth, panelHeight, panelWidth, mainFrame, gap)
-    panelWidth = panelWidth or 220
-    local isOpen = false
-
-    local panel = Instance.new("Frame")
-    panel.Name = "ChangelogPanel"
-    panel.Size = UDim2.new(0, 0, 0, panelHeight)
-    panel.Position = UDim2.new(1, gap, 0, 0)
-    panel.BackgroundColor3 = A_Theme.Background
-    panel.BorderSizePixel = 0
-    panel.ClipsDescendants = true
-    panel.Parent = mainFrame
-    Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 4)
-
-    local panelStroke = Instance.new("UIStroke", panel)
-    panelStroke.Color = A_Theme.Accent
-    panelStroke.Thickness = 2
-    panelStroke.Transparency = 1
-
-    local panelHeader = Instance.new("Frame")
-    panelHeader.Size = UDim2.new(1, 0, 0, 50)
-    panelHeader.BackgroundColor3 = A_Theme.Header
-    panelHeader.BorderSizePixel = 0
-    panelHeader.Parent = panel
-    Instance.new("UICorner", panelHeader).CornerRadius = UDim.new(0, 4)
-
-    local panelHeaderFix = Instance.new("Frame")
-    panelHeaderFix.Size = UDim2.new(1, 0, 0, 8)
-    panelHeaderFix.Position = UDim2.new(0, 0, 1, -8)
-    panelHeaderFix.BackgroundColor3 = A_Theme.Header
-    panelHeaderFix.BorderSizePixel = 0
-    panelHeaderFix.Parent = panelHeader
-
-    local panelHeaderLine = Instance.new("Frame")
-    panelHeaderLine.Size = UDim2.new(1, 0, 0, 1)
-    panelHeaderLine.Position = UDim2.new(0, 0, 1, 0)
-    panelHeaderLine.BackgroundColor3 = A_Theme.Accent
-    panelHeaderLine.BackgroundTransparency = 0.6
-    panelHeaderLine.BorderSizePixel = 0
-    panelHeaderLine.Parent = panelHeader
-
-    local panelHeaderIcon = Instance.new("ImageLabel")
-    panelHeaderIcon.Size = UDim2.new(0, 16, 0, 16)
-    panelHeaderIcon.Position = UDim2.new(0, 12, 0.5, 0)
-    panelHeaderIcon.AnchorPoint = Vector2.new(0, 0.5)
-    panelHeaderIcon.BackgroundTransparency = 1
-    panelHeaderIcon.Image = a_getIcon("changelog")
-    panelHeaderIcon.ImageColor3 = A_Theme.Accent
-    panelHeaderIcon.ScaleType = Enum.ScaleType.Fit
-    panelHeaderIcon.Parent = panelHeader
-
-    local panelTitle = Instance.new("TextLabel")
-    panelTitle.Size = UDim2.new(1, -65, 1, 0)
-    panelTitle.Position = UDim2.new(0, 34, 0, 0)
-    panelTitle.BackgroundTransparency = 1
-    panelTitle.Text = "Changelog"
-    panelTitle.TextColor3 = A_Theme.Text
-    panelTitle.TextSize = 16
-    panelTitle.Font = Enum.Font.ArimoBold
-    panelTitle.TextXAlignment = Enum.TextXAlignment.Left
-    panelTitle.Parent = panelHeader
-
-    local panelClose = Instance.new("ImageButton")
-    panelClose.Size = UDim2.new(0, 20, 0, 20)
-    panelClose.Position = UDim2.new(1, -14, 0.5, 0)
-    panelClose.AnchorPoint = Vector2.new(1, 0.5)
-    panelClose.BackgroundTransparency = 1
-    panelClose.Image = a_getIcon("close")
-    panelClose.ImageColor3 = A_Theme.TextDim
-    panelClose.ScaleType = Enum.ScaleType.Fit
-    panelClose.Parent = panelHeader
-    panelClose.MouseEnter:Connect(function() A_Tween:Create(panelClose, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Error}):Play() end)
-    panelClose.MouseLeave:Connect(function() A_Tween:Create(panelClose, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-
-    local scrollFrame = Instance.new("ScrollingFrame")
-    scrollFrame.Size = UDim2.new(1, 0, 1, -55)
-    scrollFrame.Position = UDim2.new(0, 0, 0, 55)
-    scrollFrame.BackgroundTransparency = 1
-    scrollFrame.BorderSizePixel = 0
-    scrollFrame.ScrollBarThickness = 4
-    scrollFrame.ScrollBarImageColor3 = A_Theme.Accent
-    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
-    scrollFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    scrollFrame.Parent = panel
-
-       local isMobCL = a_isMobile()
-local clPadSide  = isMobCL and 14 or 10
-local clPadTopBot = isMobCL and 8  or 5
-local clGap      = isMobCL and 14 or 10
-
-local sp = Instance.new("UIPadding", scrollFrame)
-sp.PaddingLeft   = UDim.new(0, clPadSide)
-sp.PaddingRight  = UDim.new(0, clPadSide)
-sp.PaddingTop    = UDim.new(0, clPadTopBot)
-sp.PaddingBottom = UDim.new(0, clPadTopBot)
-
-local cl = Instance.new("UIListLayout", scrollFrame)
-cl.Padding = UDim.new(0, clGap)
-cl.SortOrder = Enum.SortOrder.LayoutOrder
-        for i, update in ipairs(A_Changelog) do
-        local entry = Instance.new("Frame")
-        entry.Size = UDim2.new(1, 0, 0, 0)
-        entry.AutomaticSize = Enum.AutomaticSize.Y
-        entry.BackgroundTransparency = 1
-        entry.LayoutOrder = i * 2
-        entry.Parent = scrollFrame
-
-        local el = Instance.new("UIListLayout", entry)
-        el.Padding = UDim.new(0, isMobCL and 8 or 5)
-
-        local vLbl = Instance.new("TextLabel")
-        vLbl.Size = UDim2.new(1, 0, 0, isMobCL and 28 or 22)
-        vLbl.BackgroundTransparency = 1
-        vLbl.Text = update.Version .. "  •  " .. update.Date
-        vLbl.TextColor3 = A_Theme.Accent
-        vLbl.TextSize = 14
-        vLbl.Font = Enum.Font.ArimoBold
-        vLbl.TextXAlignment = Enum.TextXAlignment.Left
-        vLbl.LayoutOrder = 1
-        vLbl.Parent = entry
-
-        for j, change in ipairs(update.Changes) do
-            local cLbl = Instance.new("TextLabel")
-            cLbl.Size = UDim2.new(1, 0, 0, 0)
-            cLbl.AutomaticSize = Enum.AutomaticSize.Y
-            cLbl.BackgroundTransparency = 1
-            cLbl.Text = "  •  " .. change
-            cLbl.TextColor3 = A_Theme.TextDim
-            cLbl.TextSize = 12
-            cLbl.Font = Enum.Font.ArimoBold
-            cLbl.TextXAlignment = Enum.TextXAlignment.Left
-            cLbl.TextWrapped = true
-            cLbl.LayoutOrder = j + 1
-            cLbl.Parent = entry
-        end
-
-        if i < #A_Changelog then
-            local divW = Instance.new("Frame")
-            divW.Size = UDim2.new(1, 0, 0, 2)
-            divW.BackgroundTransparency = 1
-            divW.LayoutOrder = i * 2 + 1
-            divW.Parent = scrollFrame
-            local div = Instance.new("Frame")
-            div.Size = UDim2.new(1, 0, 0, 2)
-            div.BackgroundColor3 = A_Theme.Divider
-            div.BorderSizePixel = 0
-            div.Parent = divW
-        end
-    end
-
-    local function toggle(changelogIcon, container, currentContainerWidth)
-        isOpen = not isOpen
-        if isOpen then
-            A_Tween:Create(panelStroke, TweenInfo.new(0.2), {Transparency = 0.4}):Play()
-            A_Tween:Create(panel, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, panelWidth, 0, panelHeight)}):Play()
-            A_Tween:Create(container, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, currentContainerWidth + gap + panelWidth, 0, panelHeight)}):Play()
-            if changelogIcon then A_Tween:Create(changelogIcon, TweenInfo.new(0.3), {Rotation = 180}):Play() end
+    -- ════════════ TOMBOL ════════════
+    local function makeBtn(x, y, w, h, text, primary)
+        local b = new("TextButton", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h),
+            BackgroundColor3 = WHITE,
+            Text = "",
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            ZIndex = 6,
+        }, card)
+        corner(b, 11)
+        local st = stroke(b, primary and T.RedGlow or T.Red, 1.5, primary and 0.25 or 0.3)
+        if primary then
+            grad(b, Color3.fromRGB(255, 75, 90), Color3.fromRGB(135, 8, 22), 90)
         else
-            A_Tween:Create(panelStroke, TweenInfo.new(0.2), {Transparency = 1}):Play()
-            A_Tween:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(0, 0, 0, panelHeight)}):Play()
-            A_Tween:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(0, currentContainerWidth, 0, panelHeight)}):Play()
-            if changelogIcon then A_Tween:Create(changelogIcon, TweenInfo.new(0.3), {Rotation = 0}):Play() end
+            grad(b, Color3.fromRGB(52, 15, 22), Color3.fromRGB(22, 7, 11), 90)
         end
+        local hl = new("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = WHITE,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, b)
+        local lbl = label(b, {
+            Size = UDim2.fromScale(1, 1),
+            Text = text,
+            TextColor3 = WHITE,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 12,
+            ZIndex = 9,
+        })
+        b.MouseEnter:Connect(function()
+            tween(hl, 0.15, { BackgroundTransparency = 0.9 })
+            tween(st, 0.15, { Transparency = 0.05 })
+        end)
+        b.MouseLeave:Connect(function()
+            tween(hl, 0.15, { BackgroundTransparency = 1 })
+            tween(st, 0.15, { Transparency = primary and 0.25 or 0.3 })
+        end)
+        b.MouseButton1Down:Connect(function() tween(hl, 0.08, { BackgroundTransparency = 0.8 }) end)
+        b.MouseButton1Up:Connect(function() tween(hl, 0.12, { BackgroundTransparency = 0.9 }) end)
+        return b, lbl
     end
 
-    panelClose.MouseButton1Click:Connect(function() if isOpen then toggle(nil, parent, windowWidth) end end)
-    return panel, toggle, function() return isOpen end, panelWidth
-end
+    local GET_W = 96
+    local getBtn, getLbl = makeBtn(RX, 176, GET_W, 42, "GET KEY", false)
+    local redeemBtn, redeemLbl = makeBtn(RX + GET_W + 8, 176, RW - GET_W - 8, 42, "REDEEM KEY", true)
 
--- ===== USER INFO PANEL =====
-local function a_CreateUserInfoPanel(parent, windowWidth, panelHeight, panelWidth, mainFrame, gap, startOpen)
-    panelWidth = panelWidth or 180
-    local isOpen = startOpen or false
-    local isCompact = panelHeight < 300
-local isMobPanel = a_isMobile()
+    U.redeemW = RW - GET_W - 8
+    U.shine = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, -60, 0.5, 0),
+        Size = UDim2.fromOffset(28, 90),
+        Rotation = 20,
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 0.82,
+        BorderSizePixel = 0,
+        ZIndex = 8,
+    }, redeemBtn)
 
--- ⭐ Mobile: paksa ukuran PC-style, gak peduli compact atau nggak
-local avatarSize  = (isMobPanel or not isCompact) and 52 or 42
-local fieldHeight = (isMobPanel or not isCompact) and 27 or 24
-local titleSize   = (isMobPanel or not isCompact) and 9  or 8
-local valueSize   = (isMobPanel or not isCompact) and 11 or 10
-local welcomeSize = (isMobPanel or not isCompact) and 12 or 11
-local spacing     = (isMobPanel or not isCompact) and 5  or 3
+    -- Discord (pakai gambar)
+    local dcBtn, dcLbl
+    do
+        dcBtn = new("TextButton", {
+            Position = UDim2.fromOffset(RX, 226),
+            Size = UDim2.fromOffset(RW, 36),
+            BackgroundColor3 = T.Panel,
+            BackgroundTransparency = 0.1,
+            Text = "",
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            ZIndex = 6,
+        }, card)
+        corner(dcBtn, 11)
+        local dcStroke = stroke(dcBtn, T.Discord, 1, 0.65)
 
-    local panel = Instance.new("Frame")
-    panel.Name = "UserInfoPanel"
-    panel.Size = UDim2.new(0, isOpen and panelWidth or 0, 0, panelHeight)
-    panel.Position = UDim2.new(0, -(gap), 0, 0)
-    panel.AnchorPoint = Vector2.new(1, 0)
-    panel.BackgroundColor3 = A_Theme.Background
-    panel.BorderSizePixel = 0
-    panel.ClipsDescendants = true
-    panel.Parent = mainFrame
-    Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 4)
+        local ib = new("Frame", {
+            Position = UDim2.fromOffset(8, 6),
+            Size = UDim2.fromOffset(24, 24),
+            BackgroundColor3 = T.Discord,
+            BackgroundTransparency = 0.8,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, dcBtn)
+        corner(ib, 7)
+        iconSlot(ib, 3, 3, 18, "discord", "D", T.Discord, 12)
 
-    local panelStroke = Instance.new("UIStroke", panel)
-    panelStroke.Color = A_Theme.Accent
-    panelStroke.Thickness = 2
-    panelStroke.Transparency = isOpen and 0.4 or 1
+        dcLbl = label(dcBtn, {
+            Position = UDim2.fromOffset(40, 0),
+            Size = UDim2.new(0.5, -40, 1, 0),
+            Text = "Join our Discord",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 8,
+        })
+        label(dcBtn, {
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -12, 0, 0),
+            Size = UDim2.new(0.5, -16, 1, 0),
+            Text = "discord.gg/psWhrYWbq",
+            TextColor3 = T.Discord,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 8,
+        })
+        dcBtn.MouseEnter:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.15 }) end)
+        dcBtn.MouseLeave:Connect(function() tween(dcStroke, 0.15, { Transparency = 0.65 }) end)
+    end
 
-    local panelHeader = Instance.new("Frame")
-    panelHeader.Size = UDim2.new(1, 0, 0, 50)
-    panelHeader.BackgroundColor3 = A_Theme.Header
-    panelHeader.BorderSizePixel = 0
-    panelHeader.Parent = panel
-    Instance.new("UICorner", panelHeader).CornerRadius = UDim.new(0, 4)
+    label(card, {
+        Position = UDim2.fromOffset(RX, 270),
+        Size = UDim2.fromOffset(RW, 12),
+        Text = "VRILZHUB  •  Mount Soreya  •  v1.2",
+        TextColor3 = Color3.fromRGB(120, 92, 98),
+        Font = Enum.Font.GothamMedium,
+        TextSize = 9,
+        ZIndex = 6,
+    })
 
-    local panelHeaderFix = Instance.new("Frame")
-    panelHeaderFix.Size = UDim2.new(1, 0, 0, 8)
-    panelHeaderFix.Position = UDim2.new(0, 0, 1, -8)
-    panelHeaderFix.BackgroundColor3 = A_Theme.Header
-    panelHeaderFix.BorderSizePixel = 0
-    panelHeaderFix.Parent = panelHeader
+    -- ── shake ──
+    local function shake()
+        task.spawn(function()
+            local base = holder.Position
+            for i = 1, 6 do
+                holder.Position = UDim2.new(base.X.Scale, base.X.Offset + ((i % 2 == 0) and 8 or -8), base.Y.Scale, base.Y.Offset)
+                task.wait(0.04)
+            end
+            holder.Position = base
+        end)
+    end
 
-    local panelHeaderLine = Instance.new("Frame")
-    panelHeaderLine.Size = UDim2.new(1, 0, 0, 1)
-    panelHeaderLine.Position = UDim2.new(0, 0, 1, 0)
-    panelHeaderLine.BackgroundColor3 = A_Theme.Accent
-    panelHeaderLine.BackgroundTransparency = 0.6
-    panelHeaderLine.BorderSizePixel = 0
-    panelHeaderLine.Parent = panelHeader
+    -- ── loop animasi (1 koneksi): border, ring, glow, bintang, kilau, spinner ──
+    table.insert(conns, RunService.Heartbeat:Connect(function()
+        local t = os.clock()
+        U.borderGrad.Rotation = (t * 80) % 360
+        U.ringGrad.Rotation = (t * 110) % 360
+        U.logoGlow.BackgroundTransparency = 0.84 + 0.07 * math.sin(t * 2)
+        if U.spinning then U.spinGrad.Rotation = (t * 420) % 360 end
 
-    local panelHeaderIcon = Instance.new("ImageLabel")
-    panelHeaderIcon.Size = UDim2.new(0, 16, 0, 16)
-    panelHeaderIcon.Position = UDim2.new(0, 12, 0.5, 0)
-    panelHeaderIcon.AnchorPoint = Vector2.new(0, 0.5)
-    panelHeaderIcon.BackgroundTransparency = 1
-    panelHeaderIcon.Image = a_getIcon("user")
-    panelHeaderIcon.ImageColor3 = A_Theme.Accent
-    panelHeaderIcon.ScaleType = Enum.ScaleType.Fit
-    panelHeaderIcon.Parent = panelHeader
-
-    local panelTitle = Instance.new("TextLabel")
-    panelTitle.Size = UDim2.new(1, -65, 1, 0)
-    panelTitle.Position = UDim2.new(0, 34, 0, 0)
-    panelTitle.BackgroundTransparency = 1
-    panelTitle.Text = "User Info"
-    panelTitle.TextColor3 = A_Theme.Text
-    panelTitle.TextSize = 16
-    panelTitle.Font = Enum.Font.ArimoBold
-    panelTitle.TextXAlignment = Enum.TextXAlignment.Left
-    panelTitle.Parent = panelHeader
-
-    local panelClose = Instance.new("ImageButton")
-    panelClose.Size = UDim2.new(0, 20, 0, 20)
-    panelClose.Position = UDim2.new(1, -14, 0.5, 0)
-    panelClose.AnchorPoint = Vector2.new(1, 0.5)
-    panelClose.BackgroundTransparency = 1
-    panelClose.Image = a_getIcon("close")
-    panelClose.ImageColor3 = A_Theme.TextDim
-    panelClose.ScaleType = Enum.ScaleType.Fit
-    panelClose.Parent = panelHeader
-    panelClose.MouseEnter:Connect(function() A_Tween:Create(panelClose, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Error}):Play() end)
-    panelClose.MouseLeave:Connect(function() A_Tween:Create(panelClose, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-
-    local contentFrame = Instance.new("Frame")
-    contentFrame.Size = UDim2.new(1, 0, 1, -55)
-    contentFrame.Position = UDim2.new(0, 0, 0, 55)
-    contentFrame.BackgroundTransparency = 1
-    contentFrame.Parent = panel
-
-    local cp = Instance.new("UIPadding", contentFrame)
-    cp.PaddingLeft = UDim.new(0, 8)
-    cp.PaddingRight = UDim.new(0, 8)
-
-    local cLayout = Instance.new("UIListLayout", contentFrame)
-    cLayout.Padding = UDim.new(0, spacing)
-    cLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    cLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    cLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-
-    local player = A_LP
-
-    local avatarWrapper = Instance.new("Frame")
-    avatarWrapper.Size = UDim2.new(0, avatarSize + 6, 0, avatarSize + 6)
-    avatarWrapper.BackgroundTransparency = 1
-    avatarWrapper.LayoutOrder = 1
-    avatarWrapper.Parent = contentFrame
-
-    local avatarGlow = Instance.new("Frame")
-    avatarGlow.Size = UDim2.new(1, 0, 1, 0)
-    avatarGlow.Position = UDim2.new(0.5, 0, 0.5, 0)
-    avatarGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-    avatarGlow.BackgroundColor3 = A_Theme.Accent
-    avatarGlow.BackgroundTransparency = 0.5
-    avatarGlow.BorderSizePixel = 0
-    avatarGlow.Parent = avatarWrapper
-    Instance.new("UICorner", avatarGlow).CornerRadius = UDim.new(0, 4)
-
-    local avatarGlowStroke = Instance.new("UIStroke", avatarGlow)
-    avatarGlowStroke.Color = A_Theme.Accent
-    avatarGlowStroke.Thickness = 1.5
-    avatarGlowStroke.Transparency = 0.3
-
-    local avatarContainer = Instance.new("Frame")
-    avatarContainer.Size = UDim2.new(0, avatarSize, 0, avatarSize)
-    avatarContainer.Position = UDim2.new(0.5, 0, 0.5, 0)
-    avatarContainer.AnchorPoint = Vector2.new(0.5, 0.5)
-    avatarContainer.BackgroundColor3 = A_Theme.Input
-    avatarContainer.BorderSizePixel = 0
-    avatarContainer.ClipsDescendants = true
-    avatarContainer.Parent = avatarWrapper
-    Instance.new("UICorner", avatarContainer).CornerRadius = UDim.new(0, 4)
-
-    local avatarImage = Instance.new("ImageLabel")
-    avatarImage.Size = UDim2.new(1, 0, 1, 0)
-    avatarImage.Position = UDim2.new(0.5, 0, 0.5, 0)
-    avatarImage.AnchorPoint = Vector2.new(0.5, 0.5)
-    avatarImage.BackgroundTransparency = 1
-    avatarImage.ScaleType = Enum.ScaleType.Crop
-    avatarImage.Parent = avatarContainer
-    pcall(function()
-        local content = A_Players:GetUserThumbnailAsync(player and player.UserId or 0, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-        avatarImage.Image = content
-    end)
-
-    local welcomeLabel = Instance.new("TextLabel")
-    welcomeLabel.Size = UDim2.new(1, 0, 0, isCompact and 14 or 18)
-    welcomeLabel.BackgroundTransparency = 1
-    welcomeLabel.Text = "Welcome, " .. (player and player.DisplayName or "User")
-    welcomeLabel.TextColor3 = A_Theme.Text
-    welcomeLabel.TextSize = welcomeSize
-    welcomeLabel.Font = Enum.Font.ArimoBold
-    welcomeLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    welcomeLabel.LayoutOrder = 2
-    welcomeLabel.Parent = contentFrame
-
-    local divider1 = Instance.new("Frame")
-    divider1.Size = UDim2.new(1, 16, 0, 2)
-    divider1.Position = UDim2.new(0.5, 0, 0, 0)
-    divider1.AnchorPoint = Vector2.new(0.5, 0)
-    divider1.BackgroundColor3 = A_Theme.Divider
-    divider1.BorderSizePixel = 0
-    divider1.LayoutOrder = 3
-    divider1.Parent = contentFrame
-
-    local executorContainer = Instance.new("Frame")
-    executorContainer.Size = UDim2.new(1, 0, 0, fieldHeight)
-    executorContainer.BackgroundTransparency = 1
-    executorContainer.LayoutOrder = 4
-    executorContainer.Parent = contentFrame
-
-    local executorTitle = Instance.new("TextLabel")
-    executorTitle.Size = UDim2.new(1, 0, 0, 11)
-    executorTitle.BackgroundTransparency = 1
-    executorTitle.Text = "Executor"
-    executorTitle.TextColor3 = A_Theme.TextDim
-    executorTitle.TextSize = titleSize
-    executorTitle.Font = Enum.Font.ArimoBold
-    executorTitle.TextXAlignment = Enum.TextXAlignment.Left
-    executorTitle.Parent = executorContainer
-
-    local executorValue = Instance.new("TextLabel")
-    executorValue.Size = UDim2.new(1, 0, 0, 14)
-    executorValue.Position = UDim2.new(0, 0, 0, 11)
-    executorValue.BackgroundTransparency = 1
-    executorValue.Text = a_getExecutorName()
-    executorValue.TextColor3 = A_Theme.Accent
-    executorValue.TextSize = valueSize
-    executorValue.Font = Enum.Font.ArimoBold
-    executorValue.TextXAlignment = Enum.TextXAlignment.Left
-    executorValue.TextTruncate = Enum.TextTruncate.AtEnd
-    executorValue.Parent = executorContainer
-
-    local deviceContainer = Instance.new("Frame")
-    deviceContainer.Size = UDim2.new(1, 0, 0, fieldHeight)
-    deviceContainer.BackgroundTransparency = 1
-    deviceContainer.LayoutOrder = 5
-    deviceContainer.Parent = contentFrame
-
-    local deviceTitle = Instance.new("TextLabel")
-    deviceTitle.Size = UDim2.new(1, 0, 0, 11)
-    deviceTitle.BackgroundTransparency = 1
-    deviceTitle.Text = "Device"
-    deviceTitle.TextColor3 = A_Theme.TextDim
-    deviceTitle.TextSize = titleSize
-    deviceTitle.Font = Enum.Font.ArimoBold
-    deviceTitle.TextXAlignment = Enum.TextXAlignment.Left
-    deviceTitle.Parent = deviceContainer
-
-    local deviceValue = Instance.new("TextLabel")
-    deviceValue.Size = UDim2.new(1, 0, 0, 14)
-    deviceValue.Position = UDim2.new(0, 0, 0, 11)
-    deviceValue.BackgroundTransparency = 1
-    deviceValue.Text = a_getDeviceType()
-    deviceValue.TextColor3 = A_Theme.Accent
-    deviceValue.TextSize = valueSize
-    deviceValue.Font = Enum.Font.ArimoBold
-    deviceValue.TextXAlignment = Enum.TextXAlignment.Left
-    deviceValue.TextTruncate = Enum.TextTruncate.AtEnd
-    deviceValue.Parent = deviceContainer
-
-    local divider2 = Instance.new("Frame")
-    divider2.Size = UDim2.new(1, 16, 0, 2)
-    divider2.Position = UDim2.new(0.5, 0, 0, 0)
-    divider2.AnchorPoint = Vector2.new(0.5, 0)
-    divider2.BackgroundColor3 = A_Theme.Divider
-    divider2.BorderSizePixel = 0
-    divider2.LayoutOrder = 6
-    divider2.Parent = contentFrame
-
-    local hwidContainer = Instance.new("Frame")
-    hwidContainer.Size = UDim2.new(1, 0, 0, fieldHeight)
-    hwidContainer.BackgroundTransparency = 1
-    hwidContainer.LayoutOrder = 7
-    hwidContainer.Parent = contentFrame
-
-    local hwidTitle = Instance.new("TextLabel")
-    hwidTitle.Size = UDim2.new(1, 0, 0, 11)
-    hwidTitle.BackgroundTransparency = 1
-    hwidTitle.Text = "HWID"
-    hwidTitle.TextColor3 = A_Theme.TextDim
-    hwidTitle.TextSize = titleSize
-    hwidTitle.Font = Enum.Font.ArimoBold
-    hwidTitle.TextXAlignment = Enum.TextXAlignment.Left
-    hwidTitle.Parent = hwidContainer
-
-    local fullHWID = a_getHWID()
-    local copyBtnSize = 18
-    local dotAreaWidth = panelWidth - 16 - copyBtnSize - 6
-    local hiddenDots = a_generateHiddenDots(dotAreaWidth, 5)
-
-    local hwidValue = Instance.new("TextLabel")
-    hwidValue.Size = UDim2.new(1, -(copyBtnSize + 6), 0, 14)
-    hwidValue.Position = UDim2.new(0, 0, 0, 11)
-    hwidValue.BackgroundTransparency = 1
-    hwidValue.Text = hiddenDots
-    hwidValue.TextColor3 = A_Theme.TextDim
-    hwidValue.TextSize = isCompact and 9 or 10
-    hwidValue.Font = Enum.Font.ArimoBold
-    hwidValue.TextXAlignment = Enum.TextXAlignment.Left
-    hwidValue.TextTruncate = Enum.TextTruncate.AtEnd
-    hwidValue.Parent = hwidContainer
-
-    local copyBtn = Instance.new("ImageButton")
-    copyBtn.Size = UDim2.new(0, copyBtnSize, 0, copyBtnSize)
-    copyBtn.Position = UDim2.new(1, 0, 0.5, 1)
-    copyBtn.AnchorPoint = Vector2.new(1, 0.5)
-    copyBtn.BackgroundTransparency = 1
-    copyBtn.Image = a_getIcon("copy")
-    copyBtn.ImageColor3 = A_Theme.TextDim
-    copyBtn.ScaleType = Enum.ScaleType.Fit
-    copyBtn.Parent = hwidContainer
-    copyBtn.MouseEnter:Connect(function() A_Tween:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Accent}):Play() end)
-    copyBtn.MouseLeave:Connect(function() A_Tween:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-    copyBtn.MouseButton1Click:Connect(function()
-        pcall(function() setclipboard(fullHWID) end)
-        A_Tween:Create(copyBtn, TweenInfo.new(0.1), {ImageColor3 = A_Theme.Success}):Play()
-        task.delay(0.3, function() A_Tween:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-        a_Notify("Copied", "HWID copied to clipboard", 2, "copy")
-    end)
-
-    local divider3 = Instance.new("Frame")
-    divider3.Size = UDim2.new(1, 16, 0, 2)
-    divider3.Position = UDim2.new(0.5, 0, 0, 0)
-    divider3.AnchorPoint = Vector2.new(0.5, 0)
-    divider3.BackgroundColor3 = A_Theme.Divider
-    divider3.BorderSizePixel = 0
-    divider3.LayoutOrder = 8
-    divider3.Parent = contentFrame
-
-    local clockContainer = Instance.new("Frame")
-    clockContainer.Size = UDim2.new(1, 0, 0, isCompact and 30 or 38)
-    clockContainer.BackgroundTransparency = 1
-    clockContainer.LayoutOrder = 9
-    clockContainer.Parent = contentFrame
-
-    local clockRow = Instance.new("Frame")
-    clockRow.Size = UDim2.new(1, 0, 0, isCompact and 18 or 22)
-    clockRow.Position = UDim2.new(0.5, -8, 0, 0)
-    clockRow.AnchorPoint = Vector2.new(0.5, 0)
-    clockRow.BackgroundTransparency = 1
-    clockRow.Parent = clockContainer
-
-    local clockRowLayout = Instance.new("UIListLayout", clockRow)
-    clockRowLayout.FillDirection = Enum.FillDirection.Horizontal
-    clockRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    clockRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    clockRowLayout.Padding = UDim.new(0, isCompact and 4 or 6)
-
-    local clockIcon = Instance.new("ImageLabel")
-    clockIcon.Size = UDim2.new(0, isCompact and 14 or 16, 0, isCompact and 14 or 16)
-    clockIcon.BackgroundTransparency = 1
-    clockIcon.Image = a_getIcon("clock")
-    clockIcon.ImageColor3 = A_Theme.Accent
-    clockIcon.ScaleType = Enum.ScaleType.Fit
-    clockIcon.LayoutOrder = 1
-    clockIcon.Parent = clockRow
-
-    local clockTimeLabel = Instance.new("TextLabel")
-    clockTimeLabel.Size = UDim2.new(0, 0, 1, 0)
-    clockTimeLabel.AutomaticSize = Enum.AutomaticSize.X
-    clockTimeLabel.BackgroundTransparency = 1
-    clockTimeLabel.Text = a_formatTime12()
-    clockTimeLabel.TextColor3 = A_Theme.Accent
-    clockTimeLabel.TextSize = isCompact and 14 or 16
-    clockTimeLabel.Font = Enum.Font.ArimoBold
-    clockTimeLabel.LayoutOrder = 2
-    clockTimeLabel.Parent = clockRow
-
-    local clockDateLabel = Instance.new("TextLabel")
-    clockDateLabel.Size = UDim2.new(1, 0, 0, isCompact and 12 or 14)
-    clockDateLabel.Position = UDim2.new(0, -8, 0, isCompact and 18 or 22)
-    clockDateLabel.BackgroundTransparency = 1
-    clockDateLabel.Text = a_formatDate()
-    clockDateLabel.TextColor3 = A_Theme.TextDim
-    clockDateLabel.TextSize = isCompact and 9 or 11
-    clockDateLabel.Font = Enum.Font.ArimoBold
-    clockDateLabel.TextXAlignment = Enum.TextXAlignment.Center
-    clockDateLabel.Parent = clockContainer
-
-    local clockRunning = true
-    task.spawn(function()
-        while clockRunning do
-            if not clockTimeLabel or not clockTimeLabel.Parent then clockRunning = false break end
-            clockTimeLabel.Text = a_formatTime12()
-            clockDateLabel.Text = a_formatDate()
-            task.wait(1)
+        for _, s in ipairs(stars) do
+            s.f.BackgroundTransparency = 0.25 + 0.65 * (0.5 + 0.5 * math.sin(t * 2.2 + s.ph))
         end
-    end)
-    panel.Destroying:Connect(function() clockRunning = false end)
 
-    local function toggle(userIcon, container, baseWidth)
-        isOpen = not isOpen
-        if isOpen then
-            A_Tween:Create(panelStroke, TweenInfo.new(0.2), {Transparency = 0.4}):Play()
-            A_Tween:Create(panel, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, panelWidth, 0, panelHeight)}):Play()
-            A_Tween:Create(container, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, baseWidth + gap + panelWidth, 0, panelHeight)}):Play()
+        local p = (t % 3) / 3
+        if p < 0.4 then
+            U.shine.Position = UDim2.new(0, -40 + (p / 0.4) * (U.redeemW + 80), 0.5, 0)
         else
-            A_Tween:Create(panelStroke, TweenInfo.new(0.2), {Transparency = 1}):Play()
-            A_Tween:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(0, 0, 0, panelHeight)}):Play()
-            A_Tween:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(0, baseWidth, 0, panelHeight)}):Play()
+            U.shine.Position = UDim2.new(0, -80, 0.5, 0)
         end
-    end
 
-    panelClose.MouseButton1Click:Connect(function() if isOpen then toggle(nil, parent, windowWidth) end end)
-    return panel, toggle, function() return isOpen end, panelWidth
-end
-
--- ===== BUILD CENTERED UI =====
-local function a_BuildCenteredUI(windowWidth, windowHeight, panelHeight, userPanelWidth, changelogPanelWidth, gap, buildContent)
-    local gui = buildContent.gui
-
-    local container = Instance.new("Frame")
-    container.Name = "Container"
-    container.Size = UDim2.new(0, windowWidth, 0, panelHeight)
-    container.Position = UDim2.new(0.5, 0, 1.5, 0)
-    container.AnchorPoint = Vector2.new(0.5, 0.5)
-    container.BackgroundTransparency = 1
-    container.Parent = gui
-
-    local mainFrame = Instance.new("Frame")
-    mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.new(0, windowWidth, 0, windowHeight)
-    mainFrame.Position = UDim2.new(0.5, 0, 0, 0)
-    mainFrame.AnchorPoint = Vector2.new(0.5, 0)
-    mainFrame.BackgroundColor3 = A_Theme.Background
-    mainFrame.BorderSizePixel = 0
-    mainFrame.Parent = container
-    Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 4)
-
-    local mainStroke = Instance.new("UIStroke", mainFrame)
-    mainStroke.Color = A_Theme.Accent
-    mainStroke.Thickness = 2
-    mainStroke.Transparency = 0.4
-
-    local userPanel, toggleUserPanel, isUserOpen, userPanelActualWidth = a_CreateUserInfoPanel(container, windowWidth, panelHeight, userPanelWidth, mainFrame, gap, false)
-    local changelogPanel, toggleChangelog, isChangelogOpen, changelogPanelActualWidth = a_CreateChangelogPanel(container, windowWidth, panelHeight, changelogPanelWidth, mainFrame, gap)
-
-    local function getContainerWidth()
-        local w = windowWidth
-        if isUserOpen() then w = w + gap + userPanelActualWidth end
-        if isChangelogOpen() then w = w + gap + changelogPanelActualWidth end
-        return w
-    end
-
-    local function toggleUser(userIcon)
-        local currentW = getContainerWidth()
-        if isUserOpen() then
-            toggleUserPanel(userIcon, container, currentW - gap - userPanelActualWidth)
+        local p2 = (t % 6) / 6
+        if p2 < 0.35 then
+            U.sheen.Position = UDim2.new(0, -60 + (p2 / 0.35) * (LW + 120), 0.5, 0)
         else
-            toggleUserPanel(userIcon, container, currentW)
+            U.sheen.Position = UDim2.new(0, -120, 0.5, 0)
         end
+    end))
+
+    -- ── drag (lewat panel kiri / strip atas kanan) ──
+    do
+        local dragging, dragStart, startPos = false, nil, nil
+        local function bind(f)
+            f.InputBegan:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1
+                    or i.UserInputType == Enum.UserInputType.Touch then
+                    dragging = true
+                    dragStart = i.Position
+                    startPos = holder.Position
+                end
+            end)
+        end
+        bind(leftPanel)
+        bind(dragStrip)
+        table.insert(conns, UserInputService.InputChanged:Connect(function(i)
+            if not dragging then return end
+            if i.UserInputType == Enum.UserInputType.MouseMovement
+                or i.UserInputType == Enum.UserInputType.Touch then
+                local d = i.Position - dragStart
+                holder.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                    startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end))
+        table.insert(conns, UserInputService.InputEnded:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1
+                or i.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end))
     end
 
-    local function toggleCL(changelogIcon)
-        local currentW = getContainerWidth()
-        if isChangelogOpen() then
-            toggleChangelog(changelogIcon, container, currentW - gap - changelogPanelActualWidth)
-        else
-            toggleChangelog(changelogIcon, container, currentW)
-        end
-    end
-
-    local function closeAllPanels(userIcon, changelogIcon, callback)
-        if isChangelogOpen() then toggleCL(changelogIcon) task.wait(0.35) end
-        if isUserOpen() then toggleUser(userIcon) task.wait(0.35) end
+    -- ── close ──
+    local closing = false
+    local function closeUI(callback)
+        if closing then return end
+        closing = true
+        alive = false
+        U.spinning = false
+        for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+        disableBlur()
+        tween(uiScale, 0.35, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+        tween(dim, 0.35, { BackgroundTransparency = 1 })
+        task.wait(0.4)
+        gui:Destroy()
         if callback then callback() end
     end
+    closeBtn.MouseButton1Click:Connect(function() closeUI() end)
 
-    return {
-        container = container,
-        mainFrame = mainFrame,
-        mainStroke = mainStroke,
-        toggleUser = toggleUser,
-        toggleCL = toggleCL,
-        isUserOpen = isUserOpen,
-        isChangelogOpen = isChangelogOpen,
-        closeAllPanels = closeAllPanels
-    }
-end
-
--- ===== BUILD KEY UI (Arqel persis) =====
-local function a_BuildKeyUI(onSuccess)
-    local existing = A_hui:FindFirstChild("VH_KeySystem")
-    if existing then existing:Destroy() end
-    local existing2 = A_hui:FindFirstChild("VH_KeylessSystem")
-    if existing2 then existing2:Destroy() end
-
-    a_enableBlur()
-
-    local mobile = a_isMobile()
-    local vp = A_WS.CurrentCamera and A_WS.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-
-        -- ⭐ UKURAN KECIL — khusus HP. PC tetap sama.
-    local padding = mobile and 8 or 14
-    local baseWindowHeight, windowWidth, windowHeight
-    local elementHeight, buttonHeight, statusHeight
-    local userPanelWidth, changelogPanelWidth, gap
-
-    if mobile then
-        -- HP: window lebih kecil lagi
-        windowWidth  = math.floor(math.clamp(vp.X * 0.64, 220, 270))
-        windowHeight = math.floor(math.clamp(vp.Y * 0.50, 240, 310))
-        baseWindowHeight = windowHeight
-        elementHeight = math.clamp(math.floor(vp.Y * 0.052), 32, 40)   -- input tipis
-        buttonHeight  = math.clamp(math.floor(vp.Y * 0.043), 28, 34)   -- tombol tipis
-        statusHeight  = math.clamp(math.floor(vp.Y * 0.056), 34, 44)   -- status tipis
-        userPanelWidth      = math.clamp(math.floor(vp.X * 0.32), 100, 130)
-        changelogPanelWidth = math.clamp(math.floor(vp.X * 0.38), 110, 150)
-        gap = 6
-    else
-        -- PC: SAMA PERSIS seperti sebelumnya (tidak diubah)
-        baseWindowHeight = 360
-        windowWidth  = 400
-        windowHeight = 360
-        elementHeight = 56
-        buttonHeight  = 42
-        statusHeight  = 60
-        userPanelWidth      = 180
-        changelogPanelWidth = 220
-        gap = 12
-    end
-
-    -- ⭐ Panel samping auto-hide kalau ruang sempit
-    local function getAvailableSideSpace()
-        return math.max(0, (vp.X - windowWidth) / 2 - 6)
-    end
-    if mobile then
-    local sideSpace = getAvailableSideSpace()
-    -- ⭐ Mobile: perkecil window utama dulu biar panel samping dapat ruang lebih lebar
-    if sideSpace < 60 then
-        -- Sempit banget → matikan panel samping (biar gak dempet)
-        userPanelWidth = 0
-        changelogPanelWidth = 0
-    elseif sideSpace < 140 then
-        -- Sedang → panel kiri saja (user info), lebih lebar dari sebelumnya
-        userPanelWidth      = math.clamp(sideSpace - 8, 110, 160)
-        changelogPanelWidth = 0
-    else
-        -- Lega → dua panel, proporsi lebih seimbang
-        userPanelWidth      = math.clamp(sideSpace * 0.46, 130, 180)
-        changelogPanelWidth = math.clamp(sideSpace * 0.54, 150, 200)
-    end
-end
-    
-    local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = "VH_KeySystem"
-    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    screenGui.ResetOnSpawn = false
-    screenGui.IgnoreGuiInset = true
-    screenGui.Parent = A_hui
-
-    local ui = a_BuildCenteredUI(windowWidth, windowHeight, baseWindowHeight, userPanelWidth, changelogPanelWidth, gap, {gui = screenGui})
-    local container = ui.container
-    local mainFrame = ui.mainFrame
-    local mainStroke = ui.mainStroke
-
-    local header = Instance.new("Frame")
-    header.Size = UDim2.new(1, 0, 0, 50)
-    header.BackgroundColor3 = A_Theme.Header
-    header.BorderSizePixel = 0
-    header.Active = true
-    header.Parent = mainFrame
-    Instance.new("UICorner", header).CornerRadius = UDim.new(0, 4)
-
-    local headerFix = Instance.new("Frame")
-    headerFix.Size = UDim2.new(1, 0, 0, 6)
-    headerFix.Position = UDim2.new(0, 0, 1, -6)
-    headerFix.BackgroundColor3 = A_Theme.Header
-    headerFix.BorderSizePixel = 0
-    headerFix.Parent = header
-
-    local headerLine = Instance.new("Frame")
-    headerLine.Size = UDim2.new(1, 0, 0, 1)
-    headerLine.Position = UDim2.new(0, 0, 1, 0)
-    headerLine.BackgroundColor3 = A_Theme.Accent
-    headerLine.BackgroundTransparency = 0.6
-    headerLine.BorderSizePixel = 0
-    headerLine.Parent = header
-
-       -- ===== VH LOGO (3D text + lightning) — header =====
-    local logoHolder = Instance.new("Frame")
-    logoHolder.Name = "VHLogoHeader"
-    local _logoHdr = mobile and math.clamp(math.floor(windowWidth * 0.078), 22, 28) or 30
-    logoHolder.Size = UDim2.fromOffset(_logoHdr, _logoHdr)
-    logoHolder.Position = UDim2.new(0, padding, 0.5, 0)
-    logoHolder.AnchorPoint = Vector2.new(0, 0.5)
-    logoHolder.BackgroundColor3 = A_Theme.Background
-    logoHolder.BackgroundTransparency = 0.15
-    logoHolder.BorderSizePixel = 0
-    logoHolder.ClipsDescendants = true
-    logoHolder.Parent = header
-
-    local lhCorner = Instance.new("UICorner")
-    lhCorner.CornerRadius = UDim.new(0, 6)
-    lhCorner.Parent = logoHolder
-
-    local lhStroke = Instance.new("UIStroke")
-    lhStroke.Color = A_Theme.Accent
-    lhStroke.Thickness = 1.5
-    lhStroke.Transparency = 0.2
-    lhStroke.Parent = logoHolder
-
-    -- Shadow (depth)
-    local lhShadow = Instance.new("TextLabel")
-    lhShadow.Size = UDim2.fromScale(1, 1)
-    lhShadow.Position = UDim2.fromOffset(1, 2)
-    lhShadow.BackgroundTransparency = 1
-    lhShadow.Text = "VH"
-    lhShadow.TextColor3 = Color3.fromRGB(0, 0, 0)
-    lhShadow.TextTransparency = 0.05
-    lhShadow.Font = Enum.Font.GothamBlack
-    lhShadow.TextSize = 14
-    lhShadow.ZIndex = 12
-    lhShadow.Parent = logoHolder
-
-    -- Depth accent (VH accent color)
-    local lhDepth = Instance.new("TextLabel")
-    lhDepth.Size = UDim2.fromScale(1, 1)
-    lhDepth.Position = UDim2.fromOffset(1, 1)
-    lhDepth.BackgroundTransparency = 1
-    lhDepth.Text = "VH"
-    lhDepth.TextColor3 = A_Theme.Accent
-    lhDepth.Font = Enum.Font.GothamBlack
-    lhDepth.TextSize = 14
-    lhDepth.ZIndex = 13
-    lhDepth.Parent = logoHolder
-
-    -- Face (white + accent stroke)
-    local lhFace = Instance.new("TextLabel")
-    lhFace.Size = UDim2.fromScale(1, 1)
-    lhFace.BackgroundTransparency = 1
-    lhFace.Text = "VH"
-    lhFace.TextColor3 = A_Theme.Text
-    lhFace.Font = Enum.Font.GothamBlack
-    lhFace.TextSize = 14
-    lhFace.TextStrokeColor3 = A_Theme.Accent
-    lhFace.TextStrokeTransparency = 0
-    lhFace.ZIndex = 14
-    lhFace.Parent = logoHolder
-
-    -- Lightning segments
-    local lhLightningHolder = Instance.new("Frame")
-    lhLightningHolder.Size = UDim2.fromScale(1, 1)
-    lhLightningHolder.BackgroundTransparency = 1
-    lhLightningHolder.ClipsDescendants = true
-    lhLightningHolder.ZIndex = 15
-    lhLightningHolder.Parent = logoHolder
-
-    local lightningSegments = {
-        {0.20, 0.15, 10, -30},
-        {0.78, 0.30, 9, 35},
-        {0.15, 0.55, 11, -25},
-        {0.82, 0.70, 8, 30},
-    }
-
-    local lhBolts = {}
-    for _, seg in ipairs(lightningSegments) do
-        local bolt = Instance.new("Frame")
-        bolt.AnchorPoint = Vector2.new(0.5, 0.5)
-        bolt.Size = UDim2.fromOffset(1.5, seg[3])
-        bolt.Position = UDim2.fromScale(seg[1], seg[2])
-        bolt.Rotation = seg[4]
-        bolt.BackgroundColor3 = Color3.fromRGB(170, 220, 255)
-        bolt.BackgroundTransparency = 1
-        bolt.BorderSizePixel = 0
-        bolt.ZIndex = 16
-        bolt.Parent = lhLightningHolder
-        local bc = Instance.new("UICorner")
-        bc.CornerRadius = UDim.new(1, 0)
-        bc.Parent = bolt
-        table.insert(lhBolts, bolt)
-    end
-
-    -- Lightning loop
-    task.spawn(function()
-        while logoHolder.Parent do
-            task.wait(math.random(15, 35) / 10)
-            if not logoHolder.Parent then break end
-            for _, bolt in ipairs(lhBolts) do
-                bolt.BackgroundTransparency = 0
-                task.wait(0.05)
-                bolt.BackgroundTransparency = 1
-            end
-            task.wait(0.08)
-            for _, bolt in ipairs(lhBolts) do
-                bolt.BackgroundTransparency = 0
-                task.wait(0.03)
-                bolt.BackgroundTransparency = 1
-            end
-        end
-    end)
-
-    local titleLabel = Instance.new("TextLabel")
-    titleLabel.Size = UDim2.new(1, -70, 1, 0)
-    titleLabel.Position = UDim2.new(0, padding + A_Appearance.IconSize.X.Offset + 10, 0, 0)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = A_Appearance.Title
-    titleLabel.TextColor3 = A_Theme.Text
-    titleLabel.TextSize = mobile and math.clamp(math.floor(windowWidth * 0.048), 14, 17) or 26
-    titleLabel.Font = Enum.Font.ArimoBold
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    titleLabel.Parent = header
-
-    local closeBtn = Instance.new("ImageButton")
-    local _clSz = mobile and math.clamp(math.floor(windowWidth * 0.06), 16, 22) or 22
-    closeBtn.Size = UDim2.fromOffset(_clSz, _clSz)
-    closeBtn.Position = UDim2.new(1, -padding, 0.5, 0)
-    closeBtn.AnchorPoint = Vector2.new(1, 0.5)
-    closeBtn.BackgroundTransparency = 1
-    closeBtn.Image = a_getIcon("close")
-    closeBtn.ImageColor3 = A_Theme.TextDim
-    closeBtn.ScaleType = Enum.ScaleType.Fit
-    closeBtn.Parent = header
-    closeBtn.MouseEnter:Connect(function() A_Tween:Create(closeBtn, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Error}):Play() end)
-    closeBtn.MouseLeave:Connect(function() A_Tween:Create(closeBtn, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-
-    local contentStartY = mobile and math.clamp(math.floor(windowWidth * 0.16), 42, 52) or 60
-
-    local statusFrame = Instance.new("Frame")
-    statusFrame.Size = UDim2.new(0.94, 0, 0, statusHeight)
-    statusFrame.Position = UDim2.new(0.5, 0, 0, contentStartY)
-    statusFrame.AnchorPoint = Vector2.new(0.5, 0)
-    statusFrame.BackgroundColor3 = A_Theme.Input
-    statusFrame.BorderSizePixel = 0
-    statusFrame.ClipsDescendants = true
-    statusFrame.Parent = mainFrame
-    Instance.new("UICorner", statusFrame).CornerRadius = UDim.new(0, 4)
-
-    local statusStroke = Instance.new("UIStroke", statusFrame)
-    statusStroke.Color = A_Theme.Accent
-    statusStroke.Thickness = 1
-    statusStroke.Transparency = 0.8
-
-    local statusIcon = Instance.new("ImageLabel")
-    local _stIco = mobile and math.clamp(math.floor(windowWidth * 0.065), 16, 22) or 24
-    statusIcon.Size = UDim2.fromOffset(_stIco, _stIco)
-    statusIcon.Position = UDim2.new(0, mobile and 10 or 16, 0.5, 0)
-    statusIcon.AnchorPoint = Vector2.new(0, 0.5)
-    statusIcon.BackgroundTransparency = 1
-    statusIcon.Image = a_getIcon("lock")
-    statusIcon.ImageColor3 = A_Theme.StatusIdle
-    statusIcon.ScaleType = Enum.ScaleType.Fit
-    statusIcon.Parent = statusFrame
-
-    local statusLabel = Instance.new("TextLabel")
-    statusLabel.Size = UDim2.new(1, -60, 1, 0)
-    statusLabel.Position = UDim2.new(0, mobile and (_stIco + 16) or 52, 0, 0)
-    statusLabel.BackgroundTransparency = 1
-    statusLabel.Text = A_Appearance.Subtitle
-    statusLabel.TextColor3 = A_Theme.StatusIdle
-    statusLabel.TextSize = mobile and math.clamp(math.floor(windowWidth * 0.034), 10, 13) or 18
-    statusLabel.Font = Enum.Font.ArimoBold
-    statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-    statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    statusLabel.Parent = statusFrame
-
-    local inputStartY = contentStartY + statusHeight + 10
-
-    local inputFrame = Instance.new("Frame")
-    inputFrame.Size = UDim2.new(0.94, 0, 0, elementHeight)
-    inputFrame.Position = UDim2.new(0.5, 0, 0, inputStartY)
-    inputFrame.AnchorPoint = Vector2.new(0.5, 0)
-    inputFrame.BackgroundColor3 = A_Theme.Input
-    inputFrame.BorderSizePixel = 0
-    inputFrame.ClipsDescendants = true
-    inputFrame.Parent = mainFrame
-    Instance.new("UICorner", inputFrame).CornerRadius = UDim.new(0, 4)
-
-    local inputStroke = Instance.new("UIStroke", inputFrame)
-    inputStroke.Color = A_Theme.Accent
-    inputStroke.Thickness = 1
-    inputStroke.Transparency = 0.7
-
-    local textBox = Instance.new("TextBox")
-    textBox.Size = UDim2.new(1, -24, 1, 0)
-    textBox.Position = UDim2.new(0, 12, 0.5, 0)
-    textBox.AnchorPoint = Vector2.new(0, 0.5)
-    textBox.BackgroundTransparency = 1
-    textBox.Text = ""
-    textBox.TextColor3 = A_Theme.Text
-    textBox.PlaceholderText = "Enter your key..."
-    textBox.PlaceholderColor3 = A_Theme.TextDim
-    textBox.TextSize = mobile and math.clamp(math.floor(windowWidth * 0.036), 10, 13) or 18
-    textBox.Font = Enum.Font.ArimoBold
-    textBox.ClearTextOnFocus = false
-    textBox.TextTruncate = Enum.TextTruncate.AtEnd
-    textBox.TextXAlignment = Enum.TextXAlignment.Left
-    textBox.Parent = inputFrame
-    textBox.Focused:Connect(function() A_Tween:Create(inputStroke, TweenInfo.new(0.15), {Transparency = 0.3}):Play() end)
-    textBox.FocusLost:Connect(function() A_Tween:Create(inputStroke, TweenInfo.new(0.15), {Transparency = 0.7}):Play() end)
-
-    local dividerY = inputStartY + elementHeight + 12
-
-    local dividerLine = Instance.new("Frame")
-    dividerLine.Size = UDim2.new(1, 0, 0, 3)
-    dividerLine.Position = UDim2.new(0, 0, 0, dividerY)
-    dividerLine.BackgroundColor3 = A_Theme.Divider
-    dividerLine.BorderSizePixel = 0
-    dividerLine.Parent = mainFrame
-
-    local acquireStartY = dividerY + 15
-
-    local function createButton(text, iconKey, isPrimary, yPos)
-        local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(0.75, 0, 0, buttonHeight)
-        btn.Position = UDim2.new(0.5, 0, 0, yPos)
-        btn.AnchorPoint = Vector2.new(0.5, 0)
-        btn.BackgroundColor3 = isPrimary and A_Theme.Accent or A_Theme.Input
-        btn.BorderSizePixel = 0
-        btn.Text = ""
-        btn.AutoButtonColor = false
-        btn.Parent = mainFrame
-        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 4)
-
-        local btnStroke = Instance.new("UIStroke", btn)
-        btnStroke.Color = isPrimary and A_Theme.AccentHover or A_Theme.Accent
-        btnStroke.Thickness = 1
-        btnStroke.Transparency = isPrimary and 0.5 or 0.7
-
-        local content = Instance.new("Frame")
-        content.Size = UDim2.new(1, 0, 1, 0)
-        content.BackgroundTransparency = 1
-        content.Parent = btn
-
-        local layout = Instance.new("UIListLayout", content)
-        layout.FillDirection = Enum.FillDirection.Horizontal
-        layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-        layout.VerticalAlignment = Enum.VerticalAlignment.Center
-        layout.Padding = UDim.new(0, 8)
-
-        local iconImg = Instance.new("ImageLabel")
-        local _btnIco = mobile and math.clamp(math.floor(windowWidth * 0.038), 11, 15) or 18
-        iconImg.Size = UDim2.fromOffset(_btnIco, _btnIco)
-        iconImg.BackgroundTransparency = 1
-        iconImg.Image = a_getIcon(iconKey)
-        iconImg.ImageColor3 = A_Theme.Text
-        iconImg.ScaleType = Enum.ScaleType.Fit
-        iconImg.LayoutOrder = 1
-        iconImg.Parent = content
-
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(0, 0, 0, 20)
-        label.AutomaticSize = Enum.AutomaticSize.X
-        label.BackgroundTransparency = 1
-        label.Text = text
-        label.TextColor3 = A_Theme.Text
-        label.TextSize = mobile and math.clamp(math.floor(windowWidth * 0.032), 10, 12) or 15
-        label.Font = Enum.Font.ArimoBold
-        label.LayoutOrder = 2
-        label.Parent = content
-
-        local origColor = btn.BackgroundColor3
-        local hoverColor = isPrimary and A_Theme.AccentHover or A_Theme.Accent
-        btn.MouseEnter:Connect(function() A_Tween:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = hoverColor}):Play() end)
-        btn.MouseLeave:Connect(function() A_Tween:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = origColor}):Play() end)
-        return btn
-    end
-
-    local acquireBtn = createButton("Get Key", "key", false, acquireStartY)
-    local redeemBtn = createButton("Redeem Key", "shield", true, acquireStartY + buttonHeight + 5)
-    local bottomY = acquireStartY + buttonHeight * 2 + 10
-
-    local iconBtnSize = mobile and math.clamp(math.floor(windowWidth * 0.075), 22, 28) or 36
-    local iconBtnGap  = mobile and math.clamp(math.floor(windowWidth * 0.022), 5, 9) or 8
-
-    local userBtn = Instance.new("TextButton")
-    userBtn.Size = UDim2.fromOffset(iconBtnSize, iconBtnSize)
-    userBtn.Position = UDim2.new(0.5, -(iconBtnSize + iconBtnGap), 0, bottomY)
-    userBtn.AnchorPoint = Vector2.new(0.5, 0)
-    userBtn.BackgroundColor3 = A_Theme.Background
-    userBtn.BorderSizePixel = 0
-    userBtn.Text = ""
-    userBtn.AutoButtonColor = false
-    userBtn.Parent = mainFrame
-    Instance.new("UICorner", userBtn).CornerRadius = UDim.new(0, 4)
-
-    local userIcon = Instance.new("ImageLabel")
-    userIcon.Size = UDim2.fromOffset(iconBtnSize * 0.5, iconBtnSize * 0.5)
-    userIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-    userIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    userIcon.BackgroundTransparency = 1
-    userIcon.Image = a_getIcon("user")
-    userIcon.ImageColor3 = A_Theme.TextDim
-    userIcon.ScaleType = Enum.ScaleType.Fit
-    userIcon.Parent = userBtn
-    userBtn.MouseEnter:Connect(function() A_Tween:Create(userIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Accent}):Play() end)
-    userBtn.MouseLeave:Connect(function() A_Tween:Create(userIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-
-    local discordBtn = Instance.new("TextButton")
-    discordBtn.Size = UDim2.fromOffset(iconBtnSize, iconBtnSize)
-    discordBtn.Position = UDim2.new(0.5, 0, 0, bottomY)
-    discordBtn.AnchorPoint = Vector2.new(0.5, 0)
-    discordBtn.BackgroundColor3 = A_Theme.Background
-    discordBtn.BorderSizePixel = 0
-    discordBtn.Text = ""
-    discordBtn.AutoButtonColor = false
-    discordBtn.Parent = mainFrame
-    Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0, 4)
-
-    local discordIcon = Instance.new("ImageLabel")
-    discordIcon.Size = UDim2.fromOffset(iconBtnSize * 0.5, iconBtnSize * 0.5)
-    discordIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-    discordIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    discordIcon.BackgroundTransparency = 1
-    discordIcon.Image = a_getIcon("discord")
-    discordIcon.ImageColor3 = A_Theme.Discord
-    discordIcon.ScaleType = Enum.ScaleType.Fit
-    discordIcon.Parent = discordBtn
-    discordBtn.MouseEnter:Connect(function() A_Tween:Create(discordIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.DiscordHover}):Play() end)
-    discordBtn.MouseLeave:Connect(function() A_Tween:Create(discordIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Discord}):Play() end)
-
-    local changelogBtn = Instance.new("TextButton")
-    changelogBtn.Size = UDim2.fromOffset(iconBtnSize, iconBtnSize)
-    changelogBtn.Position = UDim2.new(0.5, iconBtnSize + iconBtnGap, 0, bottomY)
-    changelogBtn.AnchorPoint = Vector2.new(0.5, 0)
-    changelogBtn.BackgroundColor3 = A_Theme.Background
-    changelogBtn.BorderSizePixel = 0
-    changelogBtn.Text = ""
-    changelogBtn.AutoButtonColor = false
-    changelogBtn.Parent = mainFrame
-    Instance.new("UICorner", changelogBtn).CornerRadius = UDim.new(0, 4)
-
-    local changelogIcon = Instance.new("ImageLabel")
-    changelogIcon.Size = UDim2.fromOffset(iconBtnSize * 0.5, iconBtnSize * 0.5)
-    changelogIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-    changelogIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    changelogIcon.BackgroundTransparency = 1
-    changelogIcon.Image = a_getIcon("changelog")
-    changelogIcon.ImageColor3 = A_Theme.TextDim
-    changelogIcon.ScaleType = Enum.ScaleType.Fit
-    changelogIcon.Parent = changelogBtn
-    changelogBtn.MouseEnter:Connect(function() A_Tween:Create(changelogIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.Text}):Play() end)
-    changelogBtn.MouseLeave:Connect(function() A_Tween:Create(changelogIcon, TweenInfo.new(0.15), {ImageColor3 = A_Theme.TextDim}):Play() end)
-
-    if #A_Changelog == 0 then
-        changelogBtn.Visible = false
-        userBtn.Position = UDim2.new(0.5, -22, 0, bottomY)
-        discordBtn.Position = UDim2.new(0.5, 22, 0, bottomY)
-    end
-
-    local doors = a_CreateDoorOverlay(mainFrame, windowWidth, windowHeight)
-
-    userBtn.MouseButton1Click:Connect(function() ui.toggleUser(userIcon) end)
-    changelogBtn.MouseButton1Click:Connect(function() ui.toggleCL(changelogIcon) end)
-
-    local spinConnection, dotsThread
-
-    local function setStatus(state, customText)
-        if spinConnection then spinConnection:Disconnect() spinConnection = nil statusIcon.Rotation = 0 end
-        if dotsThread then task.cancel(dotsThread) dotsThread = nil end
-        local color, icon, text = A_Theme.StatusIdle, a_getIcon("lock"), customText or "No key detected"
-        if state == "verifying" then
-            color, icon, text = A_Theme.Accent, a_getIcon("loading"), "Verifying key"
-            spinConnection = A_Run.Heartbeat:Connect(function(dt)
-                if statusIcon and statusIcon.Parent then statusIcon.Rotation = (statusIcon.Rotation + dt * 360) % 360
-                else if spinConnection then spinConnection:Disconnect() end end
-            end)
-            local dots, i = {".", "..", "...", ""}, 1
-            dotsThread = task.spawn(function()
-                while statusLabel and statusLabel.Parent and statusLabel.Text:find("Verifying", 1, true) do
-                    statusLabel.Text = text .. dots[i] i = (i % #dots) + 1 task.wait(0.4)
-                end
-            end)
-        elseif state == "success" then color, icon, text = A_Theme.Success, a_getIcon("check"), customText or "Access Granted"
-        elseif state == "error" then color, icon, text = A_Theme.Error, a_getIcon("alert"), customText or "Invalid Key" end
-        A_Tween:Create(statusLabel, TweenInfo.new(0.3), {TextColor3 = color}):Play()
-        A_Tween:Create(statusIcon, TweenInfo.new(0.3), {ImageColor3 = color}):Play()
-        statusLabel.Text = text statusIcon.Image = icon
-    end
-
-    local function closeDoorsThenExit(callback)
-        ui.closeAllPanels(userIcon, changelogIcon, function()
-            doors.close(function() task.wait(0.3) if callback then callback() end end)
-        end)
-    end
-
-    closeBtn.MouseButton1Click:Connect(function()
-        a_Notify("Goodbye", "See you next time!", 2, "close")
-        closeDoorsThenExit(function()
-            a_disableBlur()
-            A_Tween:Create(container, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Position = UDim2.new(0.5, 0, -0.5, 0)}):Play()
-            A_Tween:Create(mainFrame, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
-            task.wait(0.4)
-            screenGui:Destroy()
-        end)
-    end)
-
-    -- ============================================================
-    -- HANDLE REDEEM — LOGIC VRILZHUB (verifyKeyWithServer)
-    -- ============================================================
+    -- ════════════ REDEEM (LOGIC VRILZHUB — TIDAK DIUBAH) ════════════
     local function handleRedeem()
-        local key = textBox.Text:gsub("%s+", "")
-        if key == "" then a_Notify("Error", "Please enter your key", 3, "warning") return end
+        if busy or closing then return end
 
-        setStatus("verifying")
-        redeemBtn.Active = false
+        local key = textBox.Text:gsub("%s+", "")
+        if key == "" then
+            flash("warning", "No key entered", "Please paste your license key first")
+            shake()
+            return
+        end
+
+        busy = true
+        U.bumpFlash()
+        redeemLbl.Text = "VERIFYING..."
+        setStatus("verifying", "Verifying key...", "Contacting key server")
         task.wait(0.3)
 
-        -- ⭐ LOGIC VRILZHUB (bukan Arqel)
         local valid, message, data = verifyKeyWithServer(key)
 
-        redeemBtn.Active = true
+        busy = false
+        redeemLbl.Text = "REDEEM KEY"
 
         if valid then
             applyKeyInfo(data, key)
-            saveKey(key)  -- simpan vrilz_key.txt + _G.VRILZ_KEY
-            setStatus("success", "Access Granted")
-            a_Notify("Success", "Key validated successfully!", 2, "success")
-            task.wait(1)
-
-            closeDoorsThenExit(function()
-                a_disableBlur()
-                A_Tween:Create(container, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Position = UDim2.new(0.5, 0, -0.5, 0)}):Play()
-                A_Tween:Create(mainFrame, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
-                task.wait(0.4)
-                screenGui:Destroy()
+            saveKey(key)
+            setStatus("success", "Access Granted", "Welcome, " .. LocalPlayer.DisplayName)
+            task.wait(1.1)
+            closeUI(function()
                 if onSuccess then onSuccess() end
             end)
         else
-            setStatus("error", message or "Invalid key")
-            a_Notify("Invalid", message or "Invalid key", 4, "error")
+            flash("error", tostring(message or "Invalid key"), "Check your key and try again")
+            shake()
         end
     end
 
     redeemBtn.MouseButton1Click:Connect(handleRedeem)
+    textBox.FocusLost:Connect(function(enter)
+        if enter then handleRedeem() end
+    end)
 
-    acquireBtn.MouseButton1Click:Connect(function()
-        if A_Links.GetKey ~= "" then
-            a_Notify("Copied", "Key link copied!", 3, "copy")
-            pcall(function() setclipboard(A_Links.GetKey) end)
+    -- ════════════ GET KEY + DISCORD (LINK SAMA) ════════════
+    local getToken = 0
+    getBtn.MouseButton1Click:Connect(function()
+        if LINKS.GetKey and LINKS.GetKey ~= "" then
+            pcall(function() setclipboard(LINKS.GetKey) end)
+            flash("success", "Key link copied", "Open it in your browser to get a key")
+            getToken = getToken + 1
+            local my = getToken
+            getLbl.Text = "COPIED!"
+            task.delay(2, function()
+                if my == getToken and getLbl and getLbl.Parent then getLbl.Text = "GET KEY" end
+            end)
         else
-            a_Notify("Error", "No key link set", 3, "warning")
+            flash("warning", "No key link set", "Ask the owner for the key link")
         end
     end)
 
-    discordBtn.MouseButton1Click:Connect(function()
-        if A_Links.Discord ~= "" then
-            a_Notify("Discord", "Invite link copied!", 2, "discord")
-            pcall(function() setclipboard(A_Links.Discord) end)
-        end
+    local dcToken = 0
+    dcBtn.MouseButton1Click:Connect(function()
+        pcall(function() setclipboard(LINKS.Discord) end)
+        flash("success", "Discord invite copied", "Paste it in your browser or Discord app")
+        dcToken = dcToken + 1
+        local my = dcToken
+        dcLbl.Text = "Link copied!"
+        task.delay(2, function()
+            if my == dcToken and dcLbl and dcLbl.Parent then dcLbl.Text = "Join our Discord" end
+        end)
     end)
 
-    textBox.FocusLost:Connect(function(enter) if enter then handleRedeem() end end)
-
-    a_setupDragging(header, container)
-    A_Tween:Create(container, TweenInfo.new(0.5, Enum.EasingStyle.Quart), {Position = UDim2.new(0.5, 0, 0.45, 0)}):Play()
-    task.wait(0.6)
-    doors.open(function()
-        task.wait(0.2)
-        ui.toggleUser(userIcon)
-        if #A_Changelog > 0 then task.wait(0.3) ui.toggleCL(changelogIcon) end
-    end)
-end
-
--- ===== PUBLIC ENTRY =====
-function ArqelUI.ShowKeyWindow(onSuccess)
-    a_ensureIconsReady(function()
-        a_BuildKeyUI(onSuccess)
-    end)
+    -- ── animasi masuk ──
+    tween(uiScale, 0.55, { Scale = scale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    setStatus("idle")
 end
 
 _G.VRILZ_ArqelUI = ArqelUI
