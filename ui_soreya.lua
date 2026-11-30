@@ -4946,77 +4946,175 @@ if isAsset then
         end
 
                     local function switchTo()
-        if not pages or not navs then return end
+    if not pages or not navs then return end
 
-        -- Hide semua page
-        for n, p in pairs(pages) do
-            if p and p.Parent then p.Visible = false end
-        end
-        if pages[id] and pages[id].Parent then
-            pages[id].Visible = true
-        end
+    -- Hide semua page, tampilkan yang aktif
+    for n, p in pairs(pages) do
+        if p and p.Parent then p.Visible = false end
+    end
+    if pages[id] and pages[id].Parent then
+        pages[id].Visible = true
+    end
 
-        local PURPLE      = Color3.fromRGB(140, 70, 255)
-        local PURPLE_GLOW = Color3.fromRGB(190, 130, 255)
-        local ORANGE      = Color3.fromRGB(255, 126, 20)
-        local tInfo = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        local tSoft = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    -- ═══ PALET MEWAH: CRIMSON + GOLD ═══
+    local RED       = Color3.fromRGB(235, 40, 55)
+    local RED_DEEP  = Color3.fromRGB(110, 10, 24)
+    local RED_DARK  = Color3.fromRGB(60, 6, 14)
+    local RED_GLOW  = Color3.fromRGB(255, 95, 110)
+    local GOLD      = Color3.fromRGB(255, 205, 120)
+    local ORANGE    = Color3.fromRGB(255, 126, 20)
+    local WHITE     = Color3.new(1, 1, 1)
 
-        for n, x in pairs(navs) do
-            if not x or not x.btn or not x.btn.Parent then continue end
+    local tBack = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    local tSoft = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-            local isActive = (n == id)
-            local btnStroke = x.btn:FindFirstChildOfClass("UIStroke")
-            local boxStroke = x.box and x.box:FindFirstChild("BoxStroke")
-            local boxScale  = x.box and x.box:FindFirstChild("BoxScale")
+    for n, x in pairs(navs) do
+        if not x or not x.btn or not x.btn.Parent then continue end
+        local isActive = (n == id)
 
-            -- ⭐ Tombol tab TETAP ORANYE (aktif/nggak), cuma beda dikit terangnya
-            TweenService:Create(x.btn, tSoft, {
-                BackgroundColor3 = ORANGE,
-                BackgroundTransparency = isActive and 0.35 or 0.55,
-            }):Play()
+        -- ═══ BUAT EFEK SEKALI SAJA (lazy) ═══
+        if not x.fx then
+            local fx = {}
+            x.btn.ClipsDescendants = true
 
-            if btnStroke then
-                TweenService:Create(btnStroke, tSoft, {
-                    Color = ORANGE,
-                    Transparency = isActive and 0.15 or 0.4,
-                }):Play()
-            end
+            -- Gradient crimson (cuma nyala pas aktif)
+            fx.grad = Instance.new("UIGradient")
+            fx.grad.Rotation = 90
+            fx.grad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, RED),
+                ColorSequenceKeypoint.new(0.5, RED_DEEP),
+                ColorSequenceKeypoint.new(1, RED_DARK),
+            })
+            fx.grad.Enabled = false
+            fx.grad.Parent = x.btn
 
-            -- ⭐ KOTAK ICON: ungu + membesar + glow (hanya yang aktif)
-            if x.box then
-                TweenService:Create(x.box, tSoft, {
-                    BackgroundColor3 = isActive and PURPLE or ORANGE,
-                    BackgroundTransparency = isActive and 0.05 or 0.25,
-                }):Play()
-            end
-            if boxScale then
-                TweenService:Create(boxScale, tInfo, {
-                    Scale = isActive and 1.18 or 1,
-                }):Play()
-            end
-            if boxStroke then
-                TweenService:Create(boxStroke, tSoft, {
-                    Transparency = isActive and 0.1 or 1,
-                }):Play()
-            end
+            -- Garis emas di kiri
+            fx.bar = Instance.new("Frame")
+            fx.bar.AnchorPoint = Vector2.new(0, 0.5)
+            fx.bar.Position = UDim2.new(0, 3, 0.5, 0)
+            fx.bar.Size = UDim2.fromOffset(3, 0)
+            fx.bar.BackgroundColor3 = GOLD
+            fx.bar.BorderSizePixel = 0
+            fx.bar.ZIndex = 8
+            fx.bar.Parent = x.btn
+            local bc = Instance.new("UICorner")
+            bc.CornerRadius = UDim.new(1, 0)
+            bc.Parent = fx.bar
 
-            -- Icon (gambar) tetap putih
-            if x.isAsset then
-                x.ic.ImageColor3 = Color3.fromRGB(255, 255, 255)
-                x.ic.ImageTransparency = 0
+            -- Glow merah di belakang icon
+            fx.glow = Instance.new("Frame")
+            fx.glow.AnchorPoint = Vector2.new(0.5, 0.5)
+            if CFG.TAB_SHOW_LABEL then
+                fx.glow.Position = UDim2.new(0, 21, 0.5, 0)
             else
-                x.ic.TextColor3 = Color3.fromRGB(255, 255, 255)
+                fx.glow.Position = UDim2.new(0.5, 0, 0.5, 0)
             end
+            fx.glow.Size = UDim2.fromOffset(38, 38)
+            fx.glow.BackgroundColor3 = RED_GLOW
+            fx.glow.BackgroundTransparency = 1
+            fx.glow.BorderSizePixel = 0
+            fx.glow.ZIndex = 4
+            fx.glow.Parent = x.btn
+            local gc = Instance.new("UICorner")
+            gc.CornerRadius = UDim.new(1, 0)
+            gc.Parent = fx.glow
 
-            -- Label teks (PC)
-            if x.lbl then
-                TweenService:Create(x.lbl, tSoft, {
-                    TextColor3 = isActive and Color3.new(1, 1, 1) or Color3.fromRGB(255, 240, 220),
-                }):Play()
-            end
+            -- Kilau (sheen) yang lewat pas tab diklik
+            fx.sheen = Instance.new("Frame")
+            fx.sheen.AnchorPoint = Vector2.new(0.5, 0.5)
+            fx.sheen.Position = UDim2.new(-0.3, 0, 0.5, 0)
+            fx.sheen.Size = UDim2.fromOffset(14, 120)
+            fx.sheen.Rotation = 20
+            fx.sheen.BackgroundColor3 = WHITE
+            fx.sheen.BackgroundTransparency = 1
+            fx.sheen.BorderSizePixel = 0
+            fx.sheen.ZIndex = 9
+            fx.sheen.Parent = x.btn
+
+            x.fx = fx
+        end
+        local fx = x.fx
+
+        local btnStroke = x.btn:FindFirstChildOfClass("UIStroke")
+        local boxStroke = x.box and x.box:FindFirstChild("BoxStroke")
+        local boxScale  = x.box and x.box:FindFirstChild("BoxScale")
+
+        -- ═══ TOMBOL TAB ═══
+        fx.grad.Enabled = isActive
+        TweenService:Create(x.btn, tSoft, {
+            BackgroundColor3 = isActive and WHITE or ORANGE,
+            BackgroundTransparency = isActive and 0.08 or 0.55,
+        }):Play()
+
+        if btnStroke then
+            TweenService:Create(btnStroke, tSoft, {
+                Color = isActive and GOLD or ORANGE,
+                Thickness = isActive and 1.8 or 1,
+                Transparency = isActive and 0.05 or 0.4,
+            }):Play()
+        end
+
+        -- Garis emas kiri
+        TweenService:Create(fx.bar, tBack, {
+            Size = UDim2.fromOffset(3, isActive and math.floor(CFG.TAB_H * 0.55) or 0),
+        }):Play()
+
+        -- Glow merah
+        TweenService:Create(fx.glow, tSoft, {
+            BackgroundTransparency = isActive and 0.62 or 1,
+        }):Play()
+
+        -- ═══ KOTAK ICON: MERAH + MEMBESAR + GLOW EMAS ═══
+        if x.box then
+            TweenService:Create(x.box, tSoft, {
+                BackgroundColor3 = isActive and RED or ORANGE,
+                BackgroundTransparency = isActive and 0 or 0.25,
+            }):Play()
+        end
+        if boxScale then
+            TweenService:Create(boxScale, tBack, {
+                Scale = isActive and 1.22 or 1,
+            }):Play()
+        end
+        if boxStroke then
+            boxStroke.Color = GOLD
+            TweenService:Create(boxStroke, tSoft, {
+                Thickness = isActive and 2 or 1.5,
+                Transparency = isActive and 0.05 or 1,
+            }):Play()
+        end
+
+        -- Icon tetap putih
+        if x.isAsset then
+            x.ic.ImageColor3 = WHITE
+            x.ic.ImageTransparency = 0
+        else
+            x.ic.TextColor3 = WHITE
+        end
+
+        -- ═══ TEKS (PC): IKUT MEMBESAR + EMAS ═══
+        if x.lbl then
+            x.lbl.TextStrokeColor3 = RED_GLOW
+            TweenService:Create(x.lbl, tBack, {
+                TextSize = isActive and (CFG.FONT_LABEL + 2) or CFG.FONT_LABEL,
+            }):Play()
+            TweenService:Create(x.lbl, tSoft, {
+                TextColor3 = isActive and GOLD or Color3.fromRGB(255, 240, 220),
+                TextStrokeTransparency = isActive and 0.55 or 1,
+            }):Play()
+        end
+
+        -- ═══ KILAU LEWAT (cuma di tab yang baru diklik) ═══
+        if isActive then
+            fx.sheen.Position = UDim2.new(-0.3, 0, 0.5, 0)
+            fx.sheen.BackgroundTransparency = 0.82
+            TweenService:Create(fx.sheen, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Position = UDim2.new(1.3, 0, 0.5, 0),
+                BackgroundTransparency = 1,
+            }):Play()
         end
     end
+end
 
                 btn.MouseButton1Click:Connect(function()
             local ok, err = pcall(switchTo)
