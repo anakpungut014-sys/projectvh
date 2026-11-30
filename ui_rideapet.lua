@@ -10570,7 +10570,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     label(card, {
         Position = UDim2.fromOffset(RX, 270),
         Size = UDim2.fromOffset(RW, 12),
-        Text = "VRILZHUB  •  Mount Soreya  •  v1.2",
+        Text = "VRILZHUB  •  Ride A Pet  •  v3.1",
         TextColor3 = Color3.fromRGB(120, 92, 98),
         Font = Enum.Font.GothamMedium,
         TextSize = 9,
