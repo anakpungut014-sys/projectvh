@@ -5062,7 +5062,7 @@ TweenService:Create(x.btn, tSoft, {
 
 if btnStroke then
     TweenService:Create(btnStroke, tSoft, {
-        Color = isActive and GOLD or Color3.fromRGB(255, 200, 100),  -- tepi emas
+        Color = isActive and GOLD or Color3.fromRGB(255, 165, 55),
         Thickness = isActive and 1.8 or 1.5,
         Transparency = isActive and 0.05 or 0.1,
     }):Play()
@@ -5108,7 +5108,7 @@ end
 
         -- ═══ TEKS (PC): IKUT MEMBESAR + EMAS ═══
 if x.lbl then
-    x.lbl.TextStrokeColor3 = isActive and RED_GLOW or Color3.fromRGB(120, 45, 0)
+    x.lbl.TextStrokeColor3 = isActive and RED_GLOW or Color3.fromRGB(140, 60, 0)
 
     -- ⭐ UIScale dari tengah biar gak geser posisi
     if not x.lblScale then
@@ -5123,7 +5123,7 @@ if x.lbl then
     }):Play()
 
     TweenService:Create(x.lbl, tSoft, {
-        TextColor3 = isActive and GOLD or Color3.fromRGB(255, 255, 255),
+        TextColor3 = isActive and GOLD or Color3.fromRGB(255, 225, 180),
         TextStrokeTransparency = isActive and 0.55 or 0.6,
     }):Play()
 end
