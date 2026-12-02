@@ -26,7 +26,7 @@ function Features.startAntiAFK()
 
     -- Anti-AFK jangan ganggu Auto Fish yang lagi jalan
     local function isAnyFeatureBusy()
-        return Shared.AutoFish_Enabled == true
+        return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
     end
 
     local function doAntiAFKAction()
@@ -329,15 +329,331 @@ function Features.startAutoFish()
 end
 
 -- ============================================================
+-- AUTO SUMMIT (CP1-21, CP21 = Summit)
+-- Kontrol: Shared.AutoSummit_Enabled
+-- Status : Shared.AutoSummit_Status / CurrentCP / SummitCount / LeaderCP
+-- Manual : Shared.AutoSummit_ManualCP (dari dropdown, dipakai sekali lalu di-nil-kan)
+-- ============================================================
+function Features.startAutoSummit()
+    if Features._autoSummitStarted then return end
+    Features._autoSummitStarted = true
+
+    local RS = game:GetService("ReplicatedStorage")
+
+    local CPS = {
+        {number=1,  position=Vector3.new(5.05, -4.92, -521.93)},
+        {number=2,  position=Vector3.new(20.60, -3.58, -1297.31)},
+        {number=3,  position=Vector3.new(639.94, 121.88, -1645.38)},
+        {number=4,  position=Vector3.new(1580.31, 74.44, -1635.54)},
+        {number=5,  position=Vector3.new(1286.38, 249.22, -2317.66)},
+        {number=6,  position=Vector3.new(511.13, 249.22, -3002.58)},
+        {number=7,  position=Vector3.new(78.09, 620.14, -3109.27)},
+        {number=8,  position=Vector3.new(-663.81, 620.22, -3287.10)},
+        {number=9,  position=Vector3.new(-1388.03, 720.22, -3579.00)},
+        {number=10, position=Vector3.new(-1145.31, 976.22, -4482.47)},
+        {number=11, position=Vector3.new(-891.00, 976.22, -5248.00)},
+        {number=12, position=Vector3.new(-897.26, 1379.23, -5584.32)},
+        {number=13, position=Vector3.new(-1392.26, 1379.23, -6144.84)},
+        {number=14, position=Vector3.new(-2365.83, 1460.60, -6593.05)},
+        {number=15, position=Vector3.new(-3057.88, 1197.45, -6939.48)},
+        {number=16, position=Vector3.new(-3803.11, 1179.01, -7183.72)},
+        {number=17, position=Vector3.new(-4621.34, 1187.86, -7617.76)},
+        {number=18, position=Vector3.new(-5137.37, 1043.22, -7120.19)},
+        {number=19, position=Vector3.new(-5915.61, 1044.22, -7189.11)},
+        {number=20, position=Vector3.new(-6654.00, 1044.22, -7219.00)},
+        {number=21, position=Vector3.new(-7048.89, 1372.00, -7211.74)},
+    }
+    local SUMMIT_N = #CPS
+    local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
+
+    local Cfg = {
+        StepDistance     = 30,
+        TPHeight         = 5,
+        WaitBetweenStep  = 0.08,
+        WaitBetweenCP    = 2.5,
+        CPTolerance      = 30,
+        MaxRetryPerCP    = 5,
+        StartRenderDelay = 2,
+    }
+
+    local saved = {}
+    local summitCount = 0
+    local runId = 0
+
+    Shared.AutoSummit_Status = "Idle"
+    Shared.AutoSummit_CurrentCP = 0
+    Shared.AutoSummit_SummitCount = 0
+    Shared.AutoSummit_LeaderCP = nil
+
+    local function on() return Shared and Shared.AutoSummit_Enabled == true end
+    local function setStatus(s) if Shared then Shared.AutoSummit_Status = s end end
+
+    local function getHRP()
+        local c = LocalPlayer.Character
+        return c and c:FindFirstChild("HumanoidRootPart")
+    end
+
+    local function getLeaderstatCP()
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        local cp = ls and ls:FindFirstChild("Checkpoint")
+        if not cp then return nil end
+        local n = tonumber(cp.Value)
+        if not n or n < 0 then return nil end
+        return n
+    end
+
+    local function lockChar()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hum then
+            if saved.walk == nil then saved.walk = hum.WalkSpeed end
+            if saved.jump == nil then saved.jump = hum.JumpPower end
+            hum.WalkSpeed = 0
+            hum.JumpPower = 0
+            hum.PlatformStand = true
+        end
+        if hrp then
+            hrp.Anchored = true
+            hrp.AssemblyLinearVelocity = Vector3.zero
+        end
+    end
+
+    local function unlockChar()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hum then
+            if saved.walk ~= nil then hum.WalkSpeed = saved.walk end
+            if saved.jump ~= nil then hum.JumpPower = saved.jump end
+            hum.PlatformStand = false
+        end
+        if hrp then hrp.Anchored = false end
+        saved = {}
+    end
+
+    local function tpByStuds(targetPos, label)
+        local hrp = getHRP()
+        if not hrp then return false end
+
+        local target = targetPos + Vector3.new(0, Cfg.TPHeight, 0)
+        local startPos = hrp.Position
+        local totalDist = (target - startPos).Magnitude
+        local steps = math.max(1, math.ceil(totalDist / Cfg.StepDistance))
+
+        local dir = target - startPos
+        dir = Vector3.new(dir.X, 0, dir.Z)
+        if dir.Magnitude < 1 then dir = Vector3.new(0, 0, -1) else dir = dir.Unit end
+
+        hrp.Anchored = true
+        hrp.AssemblyLinearVelocity = Vector3.zero
+
+        for i = 1, steps do
+            if not on() then return false end
+            local r = getHRP()
+            if not r then return false end
+            local dist = math.min(Cfg.StepDistance * i, totalDist)
+            local pos = startPos + dir * dist
+            r.CFrame = CFrame.new(Vector3.new(pos.X, target.Y, pos.Z))
+            r.AssemblyLinearVelocity = Vector3.zero
+            setStatus(string.format("%s [%d/%d]", label or "TP", i, steps))
+            task.wait(Cfg.WaitBetweenStep)
+        end
+
+        local r = getHRP()
+        if r then
+            r.CFrame = CFrame.new(target)
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.Anchored = false
+            local dropStartY = r.Position.Y
+            local dropElapsed = 0
+            while dropElapsed < 2.0 do
+                if not on() then break end
+                local rr = getHRP()
+                if not rr then break end
+                if (dropStartY - rr.Position.Y) >= 12 then break end
+                if rr.AssemblyLinearVelocity.Magnitude < 0.5 and dropElapsed > 0.3 then break end
+                task.wait(0.05)
+                dropElapsed += 0.05
+            end
+            local rFinal = getHRP()
+            if rFinal and on() then
+                rFinal.Anchored = true
+                rFinal.AssemblyLinearVelocity = Vector3.zero
+            end
+        end
+        return true
+    end
+
+    local function tpToCP(cp, label, maxRetry)
+        maxRetry = maxRetry or Cfg.MaxRetryPerCP
+        local goal = cp.position + Vector3.new(0, Cfg.TPHeight, 0)
+        for attempt = 1, maxRetry do
+            if not on() then return false end
+            tpByStuds(cp.position, label .. " (try " .. attempt .. ")")
+            task.wait(0.15)
+            local hrp = getHRP()
+            if hrp then
+                local dist = (hrp.Position - goal).Magnitude
+                if dist <= Cfg.CPTolerance then
+                    setStatus(string.format("%s ✅ (dist: %d)", label, math.floor(dist)))
+                    return true
+                end
+                setStatus(string.format("%s ❌ missed (%d), retry %d/%d", label, math.floor(dist), attempt, maxRetry))
+                task.wait(0.3)
+            end
+        end
+        local hrp = getHRP()
+        if hrp then
+            hrp.CFrame = CFrame.new(goal)
+            task.wait(0.3)
+        end
+        return true
+    end
+
+    local function resetToBC()
+        local cpe = RS:FindFirstChild("CPEvents")
+        local r1 = cpe and cpe:FindFirstChild("ResetToBC")
+        if r1 and pcall(function() r1:FireServer() end) then return true end
+        local r2 = RS:FindFirstChild("ResetCPEvent")
+        if r2 and pcall(function() r2:FireServer() end) then return true end
+        return false
+    end
+
+    local function resolveStartCP()
+        local lsCP = getLeaderstatCP()
+        if not lsCP then return 1, "no leaderstats" end
+        if lsCP >= SUMMIT_N then return 1, "leaderstats CP " .. lsCP .. " → loop baru CP 1" end
+        return lsCP + 1, "leaderstats CP " .. lsCP .. " → mulai CP " .. (lsCP + 1)
+    end
+
+    local function mainLoop(myId)
+        local function alive() return on() and runId == myId end
+
+        for i = Cfg.StartRenderDelay, 1, -1 do
+            if not alive() then return end
+            setStatus("⏳ Render... (" .. i .. "s)")
+            task.wait(1)
+        end
+
+        local loopCount = 0
+        while alive() do
+            loopCount += 1
+
+            local manual = Shared.AutoSummit_ManualCP
+            local startNum, reason
+            if manual then
+                startNum = math.clamp(manual, 1, SUMMIT_N)
+                reason = "manual → mulai CP " .. startNum
+                Shared.AutoSummit_ManualCP = nil
+            else
+                startNum, reason = resolveStartCP()
+            end
+            startNum = math.clamp(startNum, 1, SUMMIT_N)
+
+            setStatus("🚀 Loop #" .. loopCount .. " — " .. reason)
+            task.wait(1)
+
+            for i = startNum, SUMMIT_N do
+                if not alive() then return end
+                local cp = CPS[i]
+                Shared.AutoSummit_CurrentCP = cp.number
+
+                local lsCP = getLeaderstatCP()
+                if not manual and lsCP and cp.number <= lsCP and cp.number ~= SUMMIT_N then
+                    setStatus("⏭️ Skip CP " .. cp.number .. " (udah lewat)")
+                    task.wait(0.3)
+                    continue
+                end
+
+                if i == SUMMIT_N then
+                    setStatus("⭐ Loop #" .. loopCount .. " — SUMMIT")
+                    if tpToCP(cp, "SUMMIT", 3) then
+                        summitCount += 1
+                        Shared.AutoSummit_SummitCount = summitCount
+                        for s = 5, 1, -1 do
+                            if not alive() then return end
+                            setStatus("⭐ Summit! Diam " .. s .. "s...")
+                            task.wait(1)
+                        end
+                    end
+                else
+                    setStatus("🏔️ Loop #" .. loopCount .. " — CP " .. cp.number)
+                    tpToCP(cp, "CP " .. cp.number, Cfg.MaxRetryPerCP)
+                    task.wait(Cfg.WaitBetweenCP)
+                end
+            end
+
+            if not alive() then return end
+
+            setStatus("🏠 Reset ke BC...")
+            if not resetToBC() then
+                setStatus("⚠️ Remote gagal, TP manual...")
+                tpByStuds(BackBCPos, "🏠 BackBC")
+            end
+
+            for s = 5, 1, -1 do
+                if not alive() then return end
+                setStatus("🏠 Di BC, diam " .. s .. "s...")
+                task.wait(1)
+            end
+
+            Shared.AutoSummit_CurrentCP = 0
+        end
+    end
+
+    -- Watcher: baca toggle dari UI + update leaderstats ke Shared (buat dropdown)
+    task.spawn(function()
+        local wasOn = false
+        local acc = 0
+        while true do
+            task.wait(0.2)
+
+            acc += 0.2
+            if acc >= 0.4 then
+                acc = 0
+                Shared.AutoSummit_LeaderCP = getLeaderstatCP()
+            end
+
+            local isOn = on()
+            if isOn and not wasOn then
+                wasOn = true
+                runId += 1
+                lockChar()
+                local id = runId
+                task.spawn(mainLoop, id)
+            elseif not isOn and wasOn then
+                wasOn = false
+                runId += 1
+                unlockChar()
+                setStatus("Idle")
+            end
+        end
+    end)
+
+    LocalPlayer.CharacterAdded:Connect(function()
+        saved = {}
+        if on() then
+            task.wait(2)
+            if on() then lockChar() end
+        end
+    end)
+end
+
+-- ============================================================
 -- FEATURES.INIT
 -- ============================================================
 function Features.Init(sharedState)
     Shared = sharedState
 
     if Shared.AutoFish_Enabled == nil then Shared.AutoFish_Enabled = false end
+    if Shared.AutoSummit_Enabled == nil then Shared.AutoSummit_Enabled = false end
 
     Features.startAntiAFK()
     Features.startAutoFish()
+    Features.startAutoSummit()
 end
 
 _G.VRILZ_Features = Features
