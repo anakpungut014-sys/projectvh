@@ -1255,6 +1255,8 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         end
     end)
 
+local optRefs = {}
+    
         for i, item in ipairs(items) do
         local opt = Instance.new("TextButton")
         opt.Size = UDim2.new(1, -8, 0, itemHeight)
@@ -1328,6 +1330,8 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
             end
         end)
 
+        optRefs[item] = {opt = opt, nameLbl = nameLbl, optStroke = optStroke, nameGradient = nameGradient}
+
         if item == selectedValue then
             opt.BackgroundColor3 = C.Accent
             nameLbl.TextColor3 = Color3.new(1, 1, 1)
@@ -1363,7 +1367,30 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         end)
     end
     
-    return container
+    -- Setter: ganti pilihan dari luar (auto-follow)
+    local function setValue(v)
+        if v == selectedValue then return end
+        selectedValue = v
+        selectedLbl.Text = v
+        for name, r in pairs(optRefs) do
+            if name == v then
+                r.opt.BackgroundColor3 = C.Accent
+                r.nameLbl.TextColor3 = Color3.new(1, 1, 1)
+                r.nameLbl.TextStrokeColor3 = C.Accent2
+                r.nameLbl.TextStrokeTransparency = 0.3
+                r.optStroke.Transparency = 0.15
+                r.nameGradient.Enabled = false
+            else
+                r.opt.BackgroundColor3 = C.Surface3
+                r.nameLbl.TextColor3 = C.Text
+                r.nameLbl.TextStrokeTransparency = 1
+                r.optStroke.Transparency = 1
+                r.nameGradient.Enabled = true
+            end
+        end
+    end
+
+    return container, setValue
 end
 
 -- ====== DROPDOWN MULTI-SELECT (NONE LOGIC) ======
@@ -4847,6 +4874,104 @@ do
     end)
 end
 
+-- TAB AUTO SUMMIT
+do
+    local sumPage, sumLeft = createTwoColumnPage("AutoSummit")
+    pages.AutoSummit = sumPage
+
+    local sumCard, sumContent = makeCard(sumLeft, "🏔️ AUTO SUMMIT", 1)
+
+    local sumDesc = Instance.new("TextLabel")
+    sumDesc.Size = UDim2.new(1, 0, 0, 16)
+    sumDesc.BackgroundTransparency = 1
+    sumDesc.Text = "CP1-21 → Summit → Reset BC → loop:"
+    sumDesc.TextColor3 = C.Muted
+    sumDesc.Font = Enum.Font.GothamSemibold
+    sumDesc.TextSize = CFG.FONT_MUTED
+    sumDesc.TextXAlignment = Enum.TextXAlignment.Left
+    sumDesc.ZIndex = 3
+    sumDesc.Parent = sumContent
+    registerTheme(sumDesc, "Muted", "TextColor3")
+
+    makeToggle(sumContent, "Auto Summit", false, function(v)
+        Shared.AutoSummit_Enabled = v
+        if v then notify("🏔️ Auto Summit: ON", "success")
+        else notify("🏔️ Auto Summit: OFF", "info") end
+    end, "AutoSummit_Enabled")
+
+    local cpLbl = Instance.new("TextLabel")
+    cpLbl.Size = UDim2.new(1, 0, 0, 16)
+    cpLbl.BackgroundTransparency = 1
+    cpLbl.Text = "Checkpoint (auto ikut leaderstats):"
+    cpLbl.TextColor3 = C.Muted
+    cpLbl.Font = Enum.Font.GothamSemibold
+    cpLbl.TextSize = CFG.FONT_MUTED
+    cpLbl.TextXAlignment = Enum.TextXAlignment.Left
+    cpLbl.ZIndex = 3
+    cpLbl.Parent = sumContent
+    registerTheme(cpLbl, "Muted", "TextColor3")
+
+    local cpItems = {}
+    for n = 1, 21 do
+        cpItems[n] = (n == 21) and "CP 21 • Summit" or ("CP " .. n)
+    end
+
+    local _, setCPDropdown = makeDropdownGlobal(sumContent, cpItems, cpItems[1], function(item)
+        local n = tonumber(item:match("%d+"))
+        Shared.AutoSummit_ManualCP = n
+        notify("📍 Mulai dari CP " .. n, "info")
+    end)
+
+    local sumStatus = Instance.new("TextLabel")
+    sumStatus.Size = UDim2.new(1, 0, 0, 18)
+    sumStatus.BackgroundTransparency = 1
+    sumStatus.Text = "Status: Idle"
+    sumStatus.TextColor3 = C.Accent2
+    sumStatus.Font = Enum.Font.GothamBold
+    sumStatus.TextSize = CFG.FONT_LABEL
+    sumStatus.TextXAlignment = Enum.TextXAlignment.Left
+    sumStatus.TextTruncate = Enum.TextTruncate.AtEnd
+    sumStatus.ZIndex = 3
+    sumStatus.Parent = sumContent
+    registerTheme(sumStatus, "Accent2", "TextColor3")
+
+    local sumStats = Instance.new("TextLabel")
+    sumStats.Size = UDim2.new(1, 0, 0, 14)
+    sumStats.BackgroundTransparency = 1
+    sumStats.Text = "CP: 0/21 | Summit: 0 | Leaderstats: ?"
+    sumStats.TextColor3 = C.Muted
+    sumStats.Font = Enum.Font.GothamSemibold
+    sumStats.TextSize = CFG.FONT_MUTED
+    sumStats.TextXAlignment = Enum.TextXAlignment.Left
+    sumStats.ZIndex = 3
+    sumStats.Parent = sumContent
+    registerTheme(sumStats, "Muted", "TextColor3")
+
+    task.spawn(function()
+        while sumStatus.Parent do
+            task.wait(0.3)
+            sumStatus.Text = "Status: " .. tostring(Shared.AutoSummit_Status or "Idle")
+
+            local ls = Shared.AutoSummit_LeaderCP
+            local cur = Shared.AutoSummit_CurrentCP or 0
+            sumStats.Text = string.format("CP: %d/21 | Summit: %d | Leaderstats: %s",
+                cur, Shared.AutoSummit_SummitCount or 0, tostring(ls or "?"))
+
+            -- auto ganti dropdown kalau gak ada pilihan manual yang nunggu
+            if Shared.AutoSummit_ManualCP == nil then
+                local n
+                if Shared.AutoSummit_Enabled and cur > 0 then
+                    n = cur
+                else
+                    n = ls or 1
+                end
+                n = math.clamp(math.floor(n), 1, 21)
+                setCPDropdown(cpItems[n])
+            end
+        end
+    end)
+end
+
 -- TAB AUTO FISH
 do
     local fishPage, fishLeft = createTwoColumnPage("AutoFish")
@@ -5976,6 +6101,7 @@ local function renderMessage(msg)
         end
 
 registerTab("Info", "129516985087314", "Info", true)
+registerTab("AutoSummit", "85209430814229", "Auto Summit", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
@@ -8227,9 +8353,13 @@ function UI.Init(sharedState)
     Shared.FPSBoost_Enabled = false
     Shared.LightsEffect_Enabled = true
     Shared.HD4K_Enabled = false
+    Shared.AutoSummit_Enabled = false
+    Shared.AutoSummit_Status = "Idle"
+    Shared.AutoSummit_CurrentCP = 0
+    Shared.AutoSummit_SummitCount = 0
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Status = "Idle"
-    Shared.ShowTitle = true 
+    Shared.ShowTitle = true
 
     -- Live Chat state
     Shared.LiveChat_Messages = {}
