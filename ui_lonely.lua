@@ -3744,7 +3744,7 @@ end)
     subtitle.Size = UDim2.new(0, 300, 0, 14)
     subtitle.Position = UDim2.fromOffset(IS_MOBILE and 48 or 58, IS_MOBILE and 26 or 28)
     subtitle.BackgroundTransparency = 1
-    subtitle.Text = "Name Game · v1.0"
+    subtitle.Text = "Mount Lonely · v1.0"
     subtitle.TextColor3 = C.Muted
     subtitle.Font = Enum.Font.GothamSemibold
     subtitle.TextSize = IS_MOBILE and 9 or 10
@@ -6755,7 +6755,7 @@ local function buildLoadingScreen(parent)
     label(content, {
         Position = UDim2.fromOffset(RX, 84),
         Size = UDim2.fromOffset(RW, 12),
-        Text = "Isi Game   •   VrilzHub",
+        Text = "Mount Lonely  •   VrilzHub",
         TextColor3 = T.Gold,
         Font = Enum.Font.GothamBold, TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10,
@@ -7982,7 +7982,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     label(card, {
         Position = UDim2.fromOffset(RX, 270),
         Size = UDim2.fromOffset(RW, 12),
-        Text = "VRILZHUB  •  Game Name  •  v1.0",
+        Text = "VRILZHUB  •  Mount Lonely  •  v1.0",
         TextColor3 = Color3.fromRGB(120, 92, 98),
         Font = Enum.Font.GothamMedium,
         TextSize = 9,
