@@ -4882,52 +4882,16 @@ do
 
     local sumCard, sumContent = makeCard(sumLeft, "🏔️ AUTO SUMMIT", 1)
 
-    local sumDesc = Instance.new("TextLabel")
-    sumDesc.Size = UDim2.new(1, 0, 0, 16)
-    sumDesc.BackgroundTransparency = 1
-    sumDesc.Text = "CP1-21 → Summit → Reset BC → loop:"
-    sumDesc.TextColor3 = C.Muted
-    sumDesc.Font = Enum.Font.GothamSemibold
-    sumDesc.TextSize = CFG.FONT_MUTED
-    sumDesc.TextXAlignment = Enum.TextXAlignment.Left
-    sumDesc.ZIndex = 3
-    sumDesc.Parent = sumContent
-    registerTheme(sumDesc, "Muted", "TextColor3")
-
     makeToggle(sumContent, "Auto Summit", false, function(v)
         Shared.AutoSummit_Enabled = v
         if v then notify("🏔️ Auto Summit: ON", "success")
         else notify("🏔️ Auto Summit: OFF", "info") end
     end, "AutoSummit_Enabled")
 
-    local speedLbl = Instance.new("TextLabel")
-    speedLbl.Size = UDim2.new(1, 0, 0, 16)
-    speedLbl.BackgroundTransparency = 1
-    speedLbl.Text = "Speed (Low = pelan, High = ngebut):"
-    speedLbl.TextColor3 = C.Muted
-    speedLbl.Font = Enum.Font.GothamSemibold
-    speedLbl.TextSize = CFG.FONT_MUTED
-    speedLbl.TextXAlignment = Enum.TextXAlignment.Left
-    speedLbl.ZIndex = 3
-    speedLbl.Parent = sumContent
-    registerTheme(speedLbl, "Muted", "TextColor3")
-
     makeDropdownGlobal(sumContent, {"Low", "Medium", "High"}, Shared.AutoSummit_Speed or "Medium", function(item)
         Shared.AutoSummit_Speed = item
         notify("⚡ Summit Speed: " .. item, "info")
     end)
-
-    local cpLbl = Instance.new("TextLabel")
-    cpLbl.Size = UDim2.new(1, 0, 0, 16)
-    cpLbl.BackgroundTransparency = 1
-    cpLbl.Text = "Checkpoint (auto ikut leaderstats):"
-    cpLbl.TextColor3 = C.Muted
-    cpLbl.Font = Enum.Font.GothamSemibold
-    cpLbl.TextSize = CFG.FONT_MUTED
-    cpLbl.TextXAlignment = Enum.TextXAlignment.Left
-    cpLbl.ZIndex = 3
-    cpLbl.Parent = sumContent
-    registerTheme(cpLbl, "Muted", "TextColor3")
 
     local cpItems = {}
     for n = 1, 21 do
