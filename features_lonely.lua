@@ -391,11 +391,11 @@ function Features.startAutoSummit()
     -- ⭐ PRESET KECEPATAN (Medium = settingan lama kamu)
     local SPEED_PRESETS = {
         Low = {
-            StepDistance    = 10,    -- loncat kecil-kecil
-            WaitBetweenStep = 0.25,  -- jeda antar loncat lama
-            WaitBetweenCP   = 6,     -- diem lama di tiap CP
-            SummitHold      = 10,    -- diem di summit
-            BCHold          = 10,    -- diem di BC
+            StepDistance    = 15,    -- loncat kecil-kecil
+            WaitBetweenStep = 0.15,  -- jeda antar loncat lama
+            WaitBetweenCP   = 5,     -- diem lama di tiap CP
+            SummitHold      = 5,    -- diem di summit
+            BCHold          = 5,    -- diem di BC
         },
         Medium = {
             StepDistance    = 30,
