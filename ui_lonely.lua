@@ -4997,19 +4997,6 @@ do
 
     local fishCard, fishContent = makeCard(fishLeft, "🎣 AUTO FISH", 1)
 
-    local fishDesc = Instance.new("TextLabel")
-    fishDesc.Size = UDim2.new(1, 0, 0, 16)
-    fishDesc.BackgroundTransparency = 1
-    fishDesc.Text = "Auto bawaan game + minigame instan:"
-    fishDesc.TextColor3 = C.Muted
-    fishDesc.Font = Enum.Font.GothamSemibold
-    fishDesc.TextSize = CFG.FONT_MUTED
-    fishDesc.TextXAlignment = Enum.TextXAlignment.Left
-    fishDesc.LayoutOrder = 1
-    fishDesc.ZIndex = 3
-    fishDesc.Parent = fishContent
-    registerTheme(fishDesc, "Muted", "TextColor3")
-
     -- Holder toggle (overlay kunci nutup di atasnya, toggle tetap kelihatan)
     local fishToggleHolder = Instance.new("Frame")
     fishToggleHolder.Size = UDim2.new(1, 0, 0, CFG.TOGGLE_H)
