@@ -267,6 +267,28 @@ function Features.startAutoFish()
         return false
     end
 
+    -- ===== deteksi rod (jalan terus, walau Auto Fish OFF) =====
+    Shared.AutoFish_RodEquipped = false
+    task.spawn(function()
+        local miss = 0
+        while true do
+            task.wait(0.2)
+            if equippedRod() then
+                miss = 0
+                Shared.AutoFish_RodEquipped = true
+            else
+                miss = miss + 0.2
+                -- jeda 1 detik biar gak kedip-kedip pas animasi game
+                if miss >= 1 then
+                    Shared.AutoFish_RodEquipped = false
+                    if Shared.AutoFish_Enabled == true then
+                        Shared.AutoFish_Enabled = false
+                    end
+                end
+            end
+        end
+    end)
+    
     -- ===== nyalakan / matikan Auto bawaan game =====
     local function setAuto(want)
         if not fish or fish.isAutoFishing == want then return end
