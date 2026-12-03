@@ -4899,6 +4899,23 @@ do
         else notify("🏔️ Auto Summit: OFF", "info") end
     end, "AutoSummit_Enabled")
 
+    local speedLbl = Instance.new("TextLabel")
+    speedLbl.Size = UDim2.new(1, 0, 0, 16)
+    speedLbl.BackgroundTransparency = 1
+    speedLbl.Text = "Speed (Low = pelan, High = ngebut):"
+    speedLbl.TextColor3 = C.Muted
+    speedLbl.Font = Enum.Font.GothamSemibold
+    speedLbl.TextSize = CFG.FONT_MUTED
+    speedLbl.TextXAlignment = Enum.TextXAlignment.Left
+    speedLbl.ZIndex = 3
+    speedLbl.Parent = sumContent
+    registerTheme(speedLbl, "Muted", "TextColor3")
+
+    makeDropdownGlobal(sumContent, {"Low", "Medium", "High"}, Shared.AutoSummit_Speed or "Medium", function(item)
+        Shared.AutoSummit_Speed = item
+        notify("⚡ Summit Speed: " .. item, "info")
+    end)
+
     local cpLbl = Instance.new("TextLabel")
     cpLbl.Size = UDim2.new(1, 0, 0, 16)
     cpLbl.BackgroundTransparency = 1
@@ -8357,6 +8374,7 @@ function UI.Init(sharedState)
     Shared.AutoSummit_Status = "Idle"
     Shared.AutoSummit_CurrentCP = 0
     Shared.AutoSummit_SummitCount = 0
+    Shared.AutoSummit_Speed = "Medium"
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Status = "Idle"
     Shared.ShowTitle = true
