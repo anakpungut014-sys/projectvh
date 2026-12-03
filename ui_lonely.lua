@@ -951,6 +951,11 @@ local function makeToggle(parent, text, default, callback, sharedKey)
             end
         end)
     end
+
+    return {
+        set = function(v) updateVisual(v, true) end,
+        get = function() return state end,
+    }
 end
 
 -- ====== DROPDOWN GLOBAL ======
@@ -3583,10 +3588,6 @@ local animeBgCorner = Instance.new("UICorner")
 animeBgCorner.CornerRadius = UDim.new(0, 0)
 animeBgCorner.Parent = animeBg
 
-    local shadowCorner = Instance.new("UICorner")
-    shadowCorner.CornerRadius = UDim.new(0, 0)
-    shadowCorner.Parent = shadow
-
     local bevel = Instance.new("Frame")
     bevel.Name = "WindowBevel"
     bevel.Size = UDim2.new(1, -2, 1, -2)
@@ -5009,6 +5010,7 @@ do
     fishDesc.Parent = fishContent
     registerTheme(fishDesc, "Muted", "TextColor3")
 
+    -- Holder toggle (toggle ada di dalamnya, overlay kunci nutup di atasnya)
     local fishToggleHolder = Instance.new("Frame")
     fishToggleHolder.Size = UDim2.new(1, 0, 0, CFG.TOGGLE_H)
     fishToggleHolder.BackgroundTransparency = 1
@@ -5016,16 +5018,247 @@ do
     fishToggleHolder.ZIndex = 3
     fishToggleHolder.Parent = fishContent
 
-    makeToggle(fishContent, "Auto Fish", false, function(v)
+    local fishToggle = makeToggle(fishToggleHolder, "Auto Fish", false, function(v)
         Shared.AutoFish_Enabled = v
         if v then notify("🎣 Auto Fish: ON", "success")
         else notify("🎣 Auto Fish: OFF", "info") end
     end, "AutoFish_Enabled")
 
+    -- Overlay penutup toggle (nahan klik waktu terkunci)
+    local lockOverlay = Instance.new("TextButton")
+    lockOverlay.Size = UDim2.new(1, 0, 1, 0)
+    lockOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    lockOverlay.BackgroundTransparency = 0.45
+    lockOverlay.BorderSizePixel = 0
+    lockOverlay.Text = ""
+    lockOverlay.AutoButtonColor = false
+    lockOverlay.ZIndex = 30
+    lockOverlay.Parent = fishToggleHolder
+    local loCorner = Instance.new("UICorner")
+    loCorner.CornerRadius = UDim.new(0, 8)
+    loCorner.Parent = lockOverlay
+
+    -- ═══════════ PANEL KUNCI (mewah) ═══════════
+    local GOLD = Color3.fromRGB(255, 205, 120)
+    local CRIMSON = Color3.fromRGB(235, 40, 55)
+
+    local lockPanel = Instance.new("Frame")
+    lockPanel.Name = "RodLockPanel"
+    lockPanel.Size = UDim2.new(1, 0, 0, 0)
+    lockPanel.AutomaticSize = Enum.AutomaticSize.Y
+    lockPanel.BackgroundColor3 = Color3.new(1, 1, 1)
+    lockPanel.BorderSizePixel = 0
+    lockPanel.ClipsDescendants = true
+    lockPanel.LayoutOrder = 3
+    lockPanel.ZIndex = 3
+    lockPanel.Parent = fishContent
+
+    local lpCorner = Instance.new("UICorner")
+    lpCorner.CornerRadius = UDim.new(0, 12)
+    lpCorner.Parent = lockPanel
+
+    local lpGrad = Instance.new("UIGradient")
+    lpGrad.Rotation = 125
+    lpGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 12, 24)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(26, 7, 13)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 3, 6)),
+    })
+    lpGrad.Parent = lockPanel
+
+    local lpStroke = Instance.new("UIStroke")
+    lpStroke.Color = GOLD
+    lpStroke.Thickness = 1.4
+    lpStroke.Transparency = 0.35
+    lpStroke.Parent = lockPanel
+
+    local lpPad = Instance.new("UIPadding")
+    lpPad.PaddingTop = UDim.new(0, 14)
+    lpPad.PaddingBottom = UDim.new(0, 14)
+    lpPad.PaddingLeft = UDim.new(0, 10)
+    lpPad.PaddingRight = UDim.new(0, 10)
+    lpPad.Parent = lockPanel
+
+    local lpLayout = Instance.new("UIListLayout")
+    lpLayout.Padding = UDim.new(0, 7)
+    lpLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    lpLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    lpLayout.Parent = lockPanel
+
+    -- kilau yang lewat
+    local lpShine = Instance.new("Frame")
+    lpShine.Size = UDim2.new(0, 34, 2, 0)
+    lpShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+    lpShine.Rotation = 22
+    lpShine.BackgroundColor3 = Color3.new(1, 1, 1)
+    lpShine.BackgroundTransparency = 0.92
+    lpShine.BorderSizePixel = 0
+    lpShine.ZIndex = 4
+    lpShine.Parent = lockPanel
+    local lpShineLayout = Instance.new("UIListLayout") -- dummy biar gak ikut layout
+    lpShineLayout:Destroy()
+    lpShine.LayoutOrder = 99
+
+    -- ikon gembok (digambar dari frame, gak bakal jadi kotak/tofu)
+    local iconHolder = Instance.new("Frame")
+    iconHolder.Size = UDim2.fromOffset(44, 44)
+    iconHolder.BackgroundColor3 = Color3.new(1, 1, 1)
+    iconHolder.BorderSizePixel = 0
+    iconHolder.LayoutOrder = 1
+    iconHolder.ZIndex = 6
+    iconHolder.Parent = lockPanel
+    local ihCorner = Instance.new("UICorner")
+    ihCorner.CornerRadius = UDim.new(1, 0)
+    ihCorner.Parent = iconHolder
+    local ihGrad = Instance.new("UIGradient")
+    ihGrad.Rotation = 135
+    ihGrad.Color = ColorSequence.new(Color3.fromRGB(255, 80, 95), Color3.fromRGB(120, 10, 24))
+    ihGrad.Parent = iconHolder
+    local ihStroke = Instance.new("UIStroke")
+    ihStroke.Color = GOLD
+    ihStroke.Thickness = 1.5
+    ihStroke.Transparency = 0.2
+    ihStroke.Parent = iconHolder
+
+    local iconGlow = Instance.new("Frame")
+    iconGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+    iconGlow.Position = UDim2.fromScale(0.5, 0.5)
+    iconGlow.Size = UDim2.new(1, 14, 1, 14)
+    iconGlow.BackgroundColor3 = CRIMSON
+    iconGlow.BackgroundTransparency = 0.8
+    iconGlow.BorderSizePixel = 0
+    iconGlow.ZIndex = 5
+    iconGlow.Parent = iconHolder
+    local igCorner = Instance.new("UICorner")
+    igCorner.CornerRadius = UDim.new(1, 0)
+    igCorner.Parent = iconGlow
+
+    local shackle = Instance.new("Frame")
+    shackle.Size = UDim2.fromOffset(14, 16)
+    shackle.Position = UDim2.fromOffset(15, 9)
+    shackle.BackgroundTransparency = 1
+    shackle.ZIndex = 7
+    shackle.Parent = iconHolder
+    local shCorner = Instance.new("UICorner")
+    shCorner.CornerRadius = UDim.new(0, 7)
+    shCorner.Parent = shackle
+    local shStroke = Instance.new("UIStroke")
+    shStroke.Color = Color3.fromRGB(255, 244, 245)
+    shStroke.Thickness = 3
+    shStroke.Parent = shackle
+
+    local lockBody = Instance.new("Frame")
+    lockBody.Size = UDim2.fromOffset(22, 15)
+    lockBody.Position = UDim2.fromOffset(11, 21)
+    lockBody.BackgroundColor3 = Color3.new(1, 1, 1)
+    lockBody.BorderSizePixel = 0
+    lockBody.ZIndex = 8
+    lockBody.Parent = iconHolder
+    local lbCorner = Instance.new("UICorner")
+    lbCorner.CornerRadius = UDim.new(0, 4)
+    lbCorner.Parent = lockBody
+    local lbGrad = Instance.new("UIGradient")
+    lbGrad.Rotation = 90
+    lbGrad.Color = ColorSequence.new(Color3.fromRGB(255, 232, 170), Color3.fromRGB(230, 160, 60))
+    lbGrad.Parent = lockBody
+
+    local keyhole = Instance.new("Frame")
+    keyhole.Size = UDim2.fromOffset(5, 5)
+    keyhole.Position = UDim2.fromOffset(8.5, 4)
+    keyhole.BackgroundColor3 = Color3.fromRGB(60, 14, 20)
+    keyhole.BorderSizePixel = 0
+    keyhole.ZIndex = 9
+    keyhole.Parent = lockBody
+    local khCorner = Instance.new("UICorner")
+    khCorner.CornerRadius = UDim.new(1, 0)
+    khCorner.Parent = keyhole
+
+    -- teks utama (English)
+    local lockTitle = Instance.new("TextLabel")
+    lockTitle.Size = UDim2.new(1, 0, 0, 0)
+    lockTitle.AutomaticSize = Enum.AutomaticSize.Y
+    lockTitle.BackgroundTransparency = 1
+    lockTitle.Text = "EQUIP YOUR ROD FIRST"
+    lockTitle.TextColor3 = Color3.fromRGB(255, 244, 245)
+    lockTitle.Font = Enum.Font.GothamBlack
+    lockTitle.TextSize = CFG.FONT_LABEL
+    lockTitle.TextWrapped = true
+    lockTitle.TextXAlignment = Enum.TextXAlignment.Center
+    lockTitle.LayoutOrder = 2
+    lockTitle.ZIndex = 6
+    lockTitle.Parent = lockPanel
+    local ltGrad = Instance.new("UIGradient")
+    ltGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+    ltGrad.Rotation = 90
+    ltGrad.Parent = lockTitle
+
+    local lockSub = Instance.new("TextLabel")
+    lockSub.Size = UDim2.new(1, 0, 0, 0)
+    lockSub.AutomaticSize = Enum.AutomaticSize.Y
+    lockSub.BackgroundTransparency = 1
+    lockSub.Text = "Hold your fishing rod to unlock Auto Fish."
+    lockSub.TextColor3 = Color3.fromRGB(190, 160, 166)
+    lockSub.Font = Enum.Font.GothamSemibold
+    lockSub.TextSize = CFG.FONT_MUTED
+    lockSub.TextWrapped = true
+    lockSub.TextXAlignment = Enum.TextXAlignment.Center
+    lockSub.LayoutOrder = 3
+    lockSub.ZIndex = 6
+    lockSub.Parent = lockPanel
+
+    local lockPill = Instance.new("TextLabel")
+    lockPill.Size = UDim2.new(0, 0, 0, 18)
+    lockPill.AutomaticSize = Enum.AutomaticSize.X
+    lockPill.BackgroundColor3 = Color3.fromRGB(60, 10, 18)
+    lockPill.BorderSizePixel = 0
+    lockPill.Text = "LOCKED"
+    lockPill.TextColor3 = Color3.fromRGB(255, 120, 130)
+    lockPill.Font = Enum.Font.GothamBlack
+    lockPill.TextSize = 9
+    lockPill.LayoutOrder = 4
+    lockPill.ZIndex = 6
+    lockPill.Parent = lockPanel
+    local lpillCorner = Instance.new("UICorner")
+    lpillCorner.CornerRadius = UDim.new(1, 0)
+    lpillCorner.Parent = lockPill
+    local lpillPad = Instance.new("UIPadding")
+    lpillPad.PaddingLeft = UDim.new(0, 12)
+    lpillPad.PaddingRight = UDim.new(0, 12)
+    lpillPad.Parent = lockPill
+    local lpillStroke = Instance.new("UIStroke")
+    lpillStroke.Color = CRIMSON
+    lpillStroke.Thickness = 1
+    lpillStroke.Transparency = 0.3
+    lpillStroke.Parent = lockPill
+
+    -- strip "unlocked" (muncul kalau rod sudah dipegang)
+    local unlockStrip = Instance.new("TextLabel")
+    unlockStrip.Size = UDim2.new(1, 0, 0, 28)
+    unlockStrip.BackgroundColor3 = Color3.fromRGB(10, 40, 26)
+    unlockStrip.BackgroundTransparency = 0.15
+    unlockStrip.BorderSizePixel = 0
+    unlockStrip.Text = "✓  ROD DETECTED"
+    unlockStrip.TextColor3 = Color3.fromRGB(110, 240, 170)
+    unlockStrip.Font = Enum.Font.GothamBlack
+    unlockStrip.TextSize = CFG.FONT_MUTED
+    unlockStrip.LayoutOrder = 3
+    unlockStrip.Visible = false
+    unlockStrip.ZIndex = 3
+    unlockStrip.Parent = fishContent
+    local usCorner = Instance.new("UICorner")
+    usCorner.CornerRadius = UDim.new(0, 8)
+    usCorner.Parent = unlockStrip
+    local usStroke = Instance.new("UIStroke")
+    usStroke.Color = Color3.fromRGB(70, 225, 135)
+    usStroke.Thickness = 1
+    usStroke.Transparency = 0.45
+    usStroke.Parent = unlockStrip
+
+    -- status
     local fishStatus = Instance.new("TextLabel")
     fishStatus.Size = UDim2.new(1, 0, 0, 18)
     fishStatus.BackgroundTransparency = 1
-    fishStatus.Text = "Status: Idle"
+    fishStatus.Text = "Status: Locked (no rod)"
     fishStatus.TextColor3 = C.Accent2
     fishStatus.Font = Enum.Font.GothamBold
     fishStatus.TextSize = CFG.FONT_LABEL
@@ -5036,14 +5269,87 @@ do
     fishStatus.Parent = fishContent
     registerTheme(fishStatus, "Accent2", "TextColor3")
 
+    -- animasi: glow berdenyut + kilau lewat
+    task.spawn(function()
+        while lockPanel.Parent do
+            if lockPanel.Visible then
+                TweenService:Create(iconGlow, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.93}):Play()
+                TweenService:Create(lpStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {Transparency = 0.7}):Play()
+                task.wait(1.1)
+                TweenService:Create(iconGlow, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.78}):Play()
+                TweenService:Create(lpStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {Transparency = 0.3}):Play()
+                task.wait(1.1)
+            else
+                task.wait(0.5)
+            end
+        end
+    end)
+    task.spawn(function()
+        while lockPanel.Parent do
+            task.wait(3)
+            if lockPanel.Visible then
+                lpShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+                TweenService:Create(lpShine, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {
+                    Position = UDim2.new(1.3, 0, -0.5, 0),
+                }):Play()
+            end
+        end
+    end)
+
+    -- logika kunci
+    local locked = true
+    local lastWarn = 0
+
+    local function applyLock(isLocked, silent)
+        lockOverlay.Visible = isLocked
+        lockPanel.Visible = isLocked
+        unlockStrip.Visible = not isLocked
+        if not silent then
+            if isLocked then
+                notify("🔒 Auto Fish locked — equip your rod", "warning")
+            else
+                notify("🎣 Rod detected — Auto Fish unlocked", "success")
+            end
+        end
+    end
+    applyLock(true, true)
+
+    lockOverlay.MouseButton1Click:Connect(function()
+        if os.clock() - lastWarn > 1.5 then
+            lastWarn = os.clock()
+            notify("🔒 Equip your fishing rod first!", "warning")
+        end
+    end)
+
     task.spawn(function()
         while fishStatus.Parent do
-            task.wait(0.25)
-            fishStatus.Text = "Status: " .. tostring(Shared.AutoFish_Status or "Idle")
+            task.wait(0.2)
+
+            local nowLocked = (Shared.AutoFish_RodEquipped ~= true)
+            if nowLocked ~= locked then
+                locked = nowLocked
+                applyLock(nowLocked)
+            end
+
+            -- terkunci = Auto Fish dipaksa OFF
+            if locked and Shared.AutoFish_Enabled == true then
+                Shared.AutoFish_Enabled = false
+            end
+
+            -- sinkronin visual toggle dengan state asli
+            if fishToggle then
+                local want = (Shared.AutoFish_Enabled == true)
+                if fishToggle.get() ~= want then fishToggle.set(want) end
+            end
+
+            if locked then
+                fishStatus.Text = "Status: Locked (no rod)"
+            else
+                fishStatus.Text = "Status: " .. tostring(Shared.AutoFish_Status or "Idle")
+            end
         end
     end)
 end
-
 -- TAB SETTINGS
 do
     local setPage, setLeft, setRight, setHeader = createTwoColumnPage("Settings")
