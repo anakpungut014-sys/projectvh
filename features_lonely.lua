@@ -366,6 +366,31 @@ function Features.startAutoSummit()
     local SUMMIT_N = #CPS
     local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
 
+    -- ⭐ PRESET KECEPATAN (Medium = settingan lama kamu)
+    local SPEED_PRESETS = {
+        Low = {
+            StepDistance    = 10,    -- loncat kecil-kecil
+            WaitBetweenStep = 0.25,  -- jeda antar loncat lama
+            WaitBetweenCP   = 6,     -- diem lama di tiap CP
+            SummitHold      = 10,    -- diem di summit
+            BCHold          = 10,    -- diem di BC
+        },
+        Medium = {
+            StepDistance    = 30,
+            WaitBetweenStep = 0.08,
+            WaitBetweenCP   = 2.5,
+            SummitHold      = 5,
+            BCHold          = 5,
+        },
+        High = {
+            StepDistance    = 60,
+            WaitBetweenStep = 0.04,
+            WaitBetweenCP   = 1,
+            SummitHold      = 3,
+            BCHold          = 3,
+        },
+    }
+
     local Cfg = {
         StepDistance     = 30,
         TPHeight         = 5,
@@ -374,7 +399,21 @@ function Features.startAutoSummit()
         CPTolerance      = 30,
         MaxRetryPerCP    = 5,
         StartRenderDelay = 2,
+        SummitHold       = 5,
+        BCHold           = 5,
     }
+
+    local function applySpeed()
+        local p = SPEED_PRESETS[Shared.AutoSummit_Speed or "Medium"] or SPEED_PRESETS.Medium
+        Cfg.StepDistance    = p.StepDistance
+        Cfg.WaitBetweenStep = p.WaitBetweenStep
+        Cfg.WaitBetweenCP   = p.WaitBetweenCP
+        Cfg.SummitHold      = p.SummitHold
+        Cfg.BCHold          = p.BCHold
+    end
+
+    if Shared.AutoSummit_Speed == nil then Shared.AutoSummit_Speed = "Medium" end
+    applySpeed()
 
     local saved = {}
     local summitCount = 0
@@ -541,6 +580,7 @@ function Features.startAutoSummit()
         local loopCount = 0
         while alive() do
             loopCount += 1
+            applySpeed()
 
             local manual = Shared.AutoSummit_ManualCP
             local startNum, reason
@@ -573,7 +613,7 @@ function Features.startAutoSummit()
                     if tpToCP(cp, "SUMMIT", 3) then
                         summitCount += 1
                         Shared.AutoSummit_SummitCount = summitCount
-                        for s = 5, 1, -1 do
+                        for s = Cfg.SummitHold, 1, -1 do
                             if not alive() then return end
                             setStatus("⭐ Summit! Diam " .. s .. "s...")
                             task.wait(1)
@@ -594,7 +634,7 @@ function Features.startAutoSummit()
                 tpByStuds(BackBCPos, "🏠 BackBC")
             end
 
-            for s = 5, 1, -1 do
+            for s = Cfg.BCHold, 1, -1 do
                 if not alive() then return end
                 setStatus("🏠 Di BC, diam " .. s .. "s...")
                 task.wait(1)
@@ -615,6 +655,7 @@ function Features.startAutoSummit()
             if acc >= 0.4 then
                 acc = 0
                 Shared.AutoSummit_LeaderCP = getLeaderstatCP()
+                applySpeed()
             end
 
             local isOn = on()
