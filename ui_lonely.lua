@@ -2507,6 +2507,20 @@ local function buildFPSWindow(parent)
 end
 
 -- ============================================================
+-- 🏷 TAG SCRIPT PER GAME (untuk Live Chat)
+-- ============================================================
+local SCRIPT_TAGS = {
+    [118517641508250] = "MT SOREYA",
+    [76427490154192]  = "MT LONELY",
+    [124216119978534] = "RAP",
+    [10766972131]     = "TFFA",
+}
+
+local function getScriptTag()
+    return SCRIPT_TAGS[game.PlaceId]
+end
+
+-- ============================================================
 -- LIVE CHAT CLIENT (global via Cloudflare Worker + D1)
 -- ============================================================
 _G.VRILZ_ChatClient = _G.VRILZ_ChatClient or {
@@ -2570,6 +2584,7 @@ function ChatClient.send(text)
             username = LocalPlayer.Name,
             displayName = LocalPlayer.DisplayName,
             text = text,
+            scriptTag = getScriptTag() or "",
         }
     )
     if data and data.success then return true end
@@ -2591,6 +2606,7 @@ function ChatClient.pollOnce()
             text = tostring(m.t or ""),
             time = os.date("%H:%M", math.floor(ts / 1000)),
             ts = ts,
+            scriptTag = tostring(m.g or ""),
         }
         table.insert(Shared.LiveChat_Messages, msg)
         while #Shared.LiveChat_Messages > Shared.LiveChat_MaxMessages do
@@ -6136,12 +6152,28 @@ local function renderMessage(msg)
                 nameRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
                 nameRowLayout.Parent = nameRow
 
+                -- ⭐ SENSOR NAMA: 2 huruf depan + ***
+                -- (kecuali diri sendiri & owner, biar tetap kebaca)
+                local function censorName(rawName)
+                    if not rawName or rawName == "" then return "**" end
+                    return tostring(rawName):sub(1, 2) .. "***"
+                end
+
+                local displayText
+                if isOwner then
+                    displayText = msg.displayName
+                elseif isMe then
+                    displayText = "You"
+                else
+                    displayText = censorName(msg.displayName)
+                end
+
                 -- Nama
                 local nameLbl = Instance.new("TextLabel")
                 nameLbl.Size = UDim2.new(0, 0, 1, 0)
                 nameLbl.AutomaticSize = Enum.AutomaticSize.X
                 nameLbl.BackgroundTransparency = 1
-                nameLbl.Text = (isMe and "You" or msg.displayName)
+                nameLbl.Text = displayText
                 nameLbl.TextColor3 = isOwner
                     and Color3.fromRGB(255, 210, 100)
                     or (isMe and PC_ACCENT2 or PC_ACCENT)
@@ -6171,11 +6203,29 @@ local function renderMessage(msg)
                     ownerTag.Parent = nameRow
                 end
 
+                -- 🏷 Badge game (MT SOREYA / MT LONELY / RAP / TFFA)
+                local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
+                if msgTag then
+                    local tagLbl = Instance.new("TextLabel")
+                    tagLbl.Size = UDim2.new(0, 0, 0, 14)
+                    tagLbl.AutomaticSize = Enum.AutomaticSize.X
+                    tagLbl.BackgroundTransparency = 1
+                    tagLbl.Text = "[" .. msgTag .. "]"
+                    tagLbl.TextColor3 = Color3.fromRGB(255, 200, 80)
+                    tagLbl.Font = Enum.Font.GothamBold
+                    tagLbl.TextSize = IS_MOBILE and 8 or 9
+                    tagLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    tagLbl.TextYAlignment = Enum.TextYAlignment.Center
+                    tagLbl.LayoutOrder = 3
+                    tagLbl.ZIndex = 8
+                    tagLbl.Parent = nameRow
+                end
+
                 -- Time (dorong ke kanan pakai spacer)
                 local timeSpacer = Instance.new("Frame")
                 timeSpacer.Size = UDim2.new(1, 0, 1, 0)
                 timeSpacer.BackgroundTransparency = 1
-                timeSpacer.LayoutOrder = 3
+                timeSpacer.LayoutOrder = 4
                 timeSpacer.ZIndex = 7
                 timeSpacer.Parent = nameRow
 
