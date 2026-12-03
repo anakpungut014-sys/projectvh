@@ -2546,6 +2546,7 @@ end
 -- ============================================================
 local SCRIPT_TAGS = {
     [118517641508250] = "MT SOREYA",  -- Mount Soreya
+    [76427490154192]  = "MT LONELY",  -- Mount Lonely
     [124216119978534] = "RAP",        -- Ride a Pet
     [10766972131]     = "TFFA",        -- Throw Food
 }
