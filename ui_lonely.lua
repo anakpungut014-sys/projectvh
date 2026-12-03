@@ -6341,10 +6341,451 @@ local function renderMessage(msg)
             chHide.MouseButton1Click:Connect(closeChat)
         end
 
+-- ============================================================
+-- 🌐 HOP SERVER TAB
+-- ============================================================
+do
+    local hopPage, _, _, hopHeader = createTwoColumnPage("HopServer")
+    pages.HopServer = hopPage
+
+    local HttpService = game:GetService("HttpService")
+    local TeleportService = game:GetService("TeleportService")
+    local busy = false
+
+    local GREEN_A, GREEN_B = Color3.fromRGB(60, 200, 130), Color3.fromRGB(14, 90, 64)
+    local BLUE_A,  BLUE_B  = Color3.fromRGB(90, 160, 255), Color3.fromRGB(30, 50, 130)
+
+    -- ───────── CARD 1: CURRENT SERVER ─────────
+    local infoCard, infoContent = makeCard(hopHeader, "🌐 CURRENT SERVER", 1)
+
+    local chipRow = Instance.new("Frame")
+    chipRow.Size = UDim2.new(1, 0, 0, IS_MOBILE and 46 or 52)
+    chipRow.BackgroundTransparency = 1
+    chipRow.LayoutOrder = 1
+    chipRow.ZIndex = 3
+    chipRow.Parent = infoContent
+
+    local chipLayout = Instance.new("UIListLayout")
+    chipLayout.FillDirection = Enum.FillDirection.Horizontal
+    chipLayout.Padding = UDim.new(0, 8)
+    chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    chipLayout.Parent = chipRow
+
+    local function makeChip(title, order)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1 / 3, -6, 1, 0)
+        f.BackgroundColor3 = C.Surface3
+        f.BackgroundTransparency = 0.35
+        f.BorderSizePixel = 0
+        f.LayoutOrder = order
+        f.ZIndex = 4
+        f.Parent = chipRow
+        registerTheme(f, "Surface3", "BackgroundColor3")
+
+        local cc = Instance.new("UICorner")
+        cc.CornerRadius = UDim.new(0, 10)
+        cc.Parent = f
+
+        local cs = Instance.new("UIStroke")
+        cs.Color = C.Accent
+        cs.Thickness = 1
+        cs.Transparency = 0.7
+        cs.Parent = f
+        registerTheme(cs, "Accent", "Color")
+
+        local t = Instance.new("TextLabel")
+        t.Size = UDim2.new(1, 0, 0, 14)
+        t.Position = UDim2.fromOffset(0, 6)
+        t.BackgroundTransparency = 1
+        t.Text = title
+        t.TextColor3 = C.Muted
+        t.Font = Enum.Font.GothamBold
+        t.TextSize = 9
+        t.ZIndex = 5
+        t.Parent = f
+        registerTheme(t, "Muted", "TextColor3")
+
+        local v = Instance.new("TextLabel")
+        v.Size = UDim2.new(1, -8, 0, 22)
+        v.Position = UDim2.fromOffset(4, IS_MOBILE and 20 or 24)
+        v.BackgroundTransparency = 1
+        v.Text = "--"
+        v.TextColor3 = C.Text
+        v.Font = Enum.Font.GothamBlack
+        v.TextSize = IS_MOBILE and 13 or 15
+        v.TextTruncate = Enum.TextTruncate.AtEnd
+        v.ZIndex = 5
+        v.Parent = f
+        registerTheme(v, "Text", "TextColor3")
+        return v
+    end
+
+    local playersVal = makeChip("PLAYERS", 1)
+    local pingVal    = makeChip("PING", 2)
+    local jobVal     = makeChip("SERVER ID", 3)
+
+    task.spawn(function()
+        while playersVal.Parent do
+            local ping = 0
+            pcall(function()
+                ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+            end)
+            playersVal.Text = #Players:GetPlayers() .. "/" .. Players.MaxPlayers
+            pingVal.Text = ping .. "ms"
+            jobVal.Text = (game.JobId ~= "" and game.JobId:sub(1, 6)) or "Studio"
+            task.wait(1)
+        end
+    end)
+
+    -- ───────── CARD 2: SERVER TOOLS ─────────
+    local toolCard, toolContent = makeCard(hopHeader, "🚀 SERVER TOOLS", 2)
+
+    local function makeBigButton(order, icon, title, sub, c1, c2)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, IS_MOBILE and 60 or 68)
+        b.BackgroundColor3 = Color3.new(1, 1, 1)
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.BorderSizePixel = 0
+        b.ClipsDescendants = true
+        b.LayoutOrder = order
+        b.ZIndex = 4
+        b.Parent = toolContent
+
+        local bc = Instance.new("UICorner")
+        bc.CornerRadius = UDim.new(0, 14)
+        bc.Parent = b
+
+        local bg = Instance.new("UIGradient")
+        bg.Rotation = 120
+        bg.Color = ColorSequence.new(c1, c2)
+        bg.Parent = b
+
+        local bs = Instance.new("UIStroke")
+        bs.Color = c1
+        bs.Thickness = 1.5
+        bs.Transparency = 0.35
+        bs.Parent = b
+
+        local shine = Instance.new("Frame")
+        shine.Size = UDim2.new(0, 36, 2, 0)
+        shine.Position = UDim2.new(-0.3, 0, -0.5, 0)
+        shine.Rotation = 22
+        shine.BackgroundColor3 = Color3.new(1, 1, 1)
+        shine.BackgroundTransparency = 0.88
+        shine.BorderSizePixel = 0
+        shine.ZIndex = 5
+        shine.Parent = b
+
+        local iconBg = Instance.new("Frame")
+        iconBg.Size = UDim2.fromOffset(IS_MOBILE and 38 or 44, IS_MOBILE and 38 or 44)
+        iconBg.Position = UDim2.new(0, 12, 0.5, 0)
+        iconBg.AnchorPoint = Vector2.new(0, 0.5)
+        iconBg.BackgroundColor3 = Color3.new(0, 0, 0)
+        iconBg.BackgroundTransparency = 0.55
+        iconBg.BorderSizePixel = 0
+        iconBg.ZIndex = 6
+        iconBg.Parent = b
+        local ibc = Instance.new("UICorner")
+        ibc.CornerRadius = UDim.new(1, 0)
+        ibc.Parent = iconBg
+        local ibs = Instance.new("UIStroke")
+        ibs.Color = Color3.new(1, 1, 1)
+        ibs.Thickness = 1
+        ibs.Transparency = 0.7
+        ibs.Parent = iconBg
+
+        local iconLbl = Instance.new("TextLabel")
+        iconLbl.Size = UDim2.fromScale(1, 1)
+        iconLbl.BackgroundTransparency = 1
+        iconLbl.Text = icon
+        iconLbl.TextSize = IS_MOBILE and 18 or 22
+        iconLbl.Font = Enum.Font.GothamBold
+        iconLbl.TextColor3 = Color3.new(1, 1, 1)
+        iconLbl.ZIndex = 7
+        iconLbl.Parent = iconBg
+
+        local textX = (IS_MOBILE and 38 or 44) + 24
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Size = UDim2.new(1, -(textX + 34), 0, 20)
+        titleLbl.Position = UDim2.new(0, textX, 0.5, -20)
+        titleLbl.BackgroundTransparency = 1
+        titleLbl.Text = title
+        titleLbl.TextColor3 = Color3.new(1, 1, 1)
+        titleLbl.Font = Enum.Font.GothamBlack
+        titleLbl.TextSize = IS_MOBILE and 13 or 15
+        titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+        titleLbl.ZIndex = 6
+        titleLbl.Parent = b
+
+        local subLbl = Instance.new("TextLabel")
+        subLbl.Size = UDim2.new(1, -(textX + 34), 0, 16)
+        subLbl.Position = UDim2.new(0, textX, 0.5, 2)
+        subLbl.BackgroundTransparency = 1
+        subLbl.Text = sub
+        subLbl.TextColor3 = Color3.fromRGB(235, 240, 255)
+        subLbl.TextTransparency = 0.2
+        subLbl.Font = Enum.Font.GothamSemibold
+        subLbl.TextSize = IS_MOBILE and 9 or 10
+        subLbl.TextXAlignment = Enum.TextXAlignment.Left
+        subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        subLbl.ZIndex = 6
+        subLbl.Parent = b
+
+        local arrow = Instance.new("TextLabel")
+        arrow.Size = UDim2.fromOffset(24, 24)
+        arrow.Position = UDim2.new(1, -30, 0.5, -12)
+        arrow.BackgroundTransparency = 1
+        arrow.Text = "›"
+        arrow.TextColor3 = Color3.new(1, 1, 1)
+        arrow.TextTransparency = 0.2
+        arrow.Font = Enum.Font.GothamBlack
+        arrow.TextSize = 24
+        arrow.ZIndex = 6
+        arrow.Parent = b
+
+        -- hover
+        b.MouseEnter:Connect(function()
+            TweenService:Create(bs, TweenInfo.new(0.15), {Transparency = 0}):Play()
+            TweenService:Create(arrow, TweenInfo.new(0.15), {
+                Position = UDim2.new(1, -24, 0.5, -12), TextTransparency = 0,
+            }):Play()
+        end)
+        b.MouseLeave:Connect(function()
+            TweenService:Create(bs, TweenInfo.new(0.15), {Transparency = 0.35}):Play()
+            TweenService:Create(arrow, TweenInfo.new(0.15), {
+                Position = UDim2.new(1, -30, 0.5, -12), TextTransparency = 0.2,
+            }):Play()
+        end)
+
+        -- kilau lewat berkala
+        task.spawn(function()
+            task.wait(order * 0.8)
+            while b.Parent do
+                task.wait(3.2)
+                if b.Parent and b.Visible then
+                    shine.Position = UDim2.new(-0.3, 0, -0.5, 0)
+                    TweenService:Create(shine, TweenInfo.new(1.1, Enum.EasingStyle.Quad), {
+                        Position = UDim2.new(1.2, 0, -0.5, 0),
+                    }):Play()
+                end
+            end
+        end)
+
+        return b, titleLbl, subLbl, iconLbl, bg
+    end
+
+    local hopBtn, hopTitle, hopSub, hopIcon, hopGrad = makeBigButton(
+        1, "🚀", "HOP SERVER", "Cari server sepi lalu langsung join", GREEN_A, GREEN_B)
+    local rejoinBtn, rejoinTitle, rejoinSub, rejoinIcon, rejoinGrad = makeBigButton(
+        2, "🔄", "REJOIN", "Masuk ulang ke server ini", BLUE_A, BLUE_B)
+
+    -- status bar
+    local statusBar = Instance.new("Frame")
+    statusBar.Size = UDim2.new(1, 0, 0, IS_MOBILE and 30 or 34)
+    statusBar.BackgroundColor3 = C.Surface3
+    statusBar.BackgroundTransparency = 0.35
+    statusBar.BorderSizePixel = 0
+    statusBar.LayoutOrder = 3
+    statusBar.ZIndex = 4
+    statusBar.Parent = toolContent
+    registerTheme(statusBar, "Surface3", "BackgroundColor3")
+
+    local sbc = Instance.new("UICorner")
+    sbc.CornerRadius = UDim.new(0, 10)
+    sbc.Parent = statusBar
+
+    local statusDot = Instance.new("Frame")
+    statusDot.Size = UDim2.fromOffset(8, 8)
+    statusDot.Position = UDim2.new(0, 12, 0.5, -4)
+    statusDot.BackgroundColor3 = C.Muted
+    statusDot.BorderSizePixel = 0
+    statusDot.ZIndex = 5
+    statusDot.Parent = statusBar
+    local sdc = Instance.new("UICorner")
+    sdc.CornerRadius = UDim.new(1, 0)
+    sdc.Parent = statusDot
+
+    local statusLbl = Instance.new("TextLabel")
+    statusLbl.Size = UDim2.new(1, -34, 1, 0)
+    statusLbl.Position = UDim2.fromOffset(28, 0)
+    statusLbl.BackgroundTransparency = 1
+    statusLbl.Text = "Ready"
+    statusLbl.TextColor3 = C.Text
+    statusLbl.Font = Enum.Font.GothamBold
+    statusLbl.TextSize = CFG.FONT_MUTED + 1
+    statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+    statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    statusLbl.ZIndex = 5
+    statusLbl.Parent = statusBar
+
+    local function setStatus(text, kind)
+        statusLbl.Text = text
+        local col = C.Muted
+        if kind == "ok" then col = C.Success
+        elseif kind == "err" then col = C.Error
+        elseif kind == "busy" then col = Color3.fromRGB(255, 200, 80) end
+        statusDot.BackgroundColor3 = col
+    end
+
+    -- dot berdenyut pas busy
+    task.spawn(function()
+        while statusDot.Parent do
+            if busy then
+                TweenService:Create(statusDot, TweenInfo.new(0.35), {BackgroundTransparency = 0.7}):Play()
+                task.wait(0.35)
+                TweenService:Create(statusDot, TweenInfo.new(0.35), {BackgroundTransparency = 0}):Play()
+                task.wait(0.35)
+            else
+                statusDot.BackgroundTransparency = 0
+                task.wait(0.3)
+            end
+        end
+    end)
+
+    local function setBusy(v)
+        busy = v
+        local t = v and 0.45 or 0
+        hopBtn.BackgroundTransparency = t
+        rejoinBtn.BackgroundTransparency = t
+        if v then
+            hopTitle.Text = "SEARCHING..."
+        else
+            hopTitle.Text = "HOP SERVER"
+        end
+    end
+
+    -- ───────── LOGIC ─────────
+    local function fetchBody(url)
+        local req = getChatHttpRequest()
+        if req then
+            local ok, res = pcall(req, {Url = url, Method = "GET"})
+            if ok and res then
+                local code = tonumber(res.StatusCode or res.Status or 200) or 200
+                if code == 429 then return nil, "Rate limit, coba lagi bentar" end
+                return res.Body or res.body
+            end
+        end
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok then return body end
+        return nil, "Gagal konek ke Roblox API"
+    end
+
+    local function findQuietServer()
+        local candidates = {}
+        local cursor = ""
+        for _ = 1, 3 do
+            local url = "https://games.roblox.com/v1/games/" .. game.PlaceId
+                .. "/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"
+            if cursor ~= "" then url = url .. "&cursor=" .. cursor end
+
+            local body, err = fetchBody(url)
+            if not body then return nil, err end
+
+            local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if not ok or type(data) ~= "table" or type(data.data) ~= "table" then
+                return nil, "Respon server tidak valid"
+            end
+
+            for _, s in ipairs(data.data) do
+                if s.id ~= game.JobId
+                    and type(s.playing) == "number"
+                    and type(s.maxPlayers) == "number"
+                    and s.playing < s.maxPlayers - 1 then
+                    table.insert(candidates, s)
+                end
+            end
+
+            if #candidates >= 5 or not data.nextPageCursor then break end
+            cursor = data.nextPageCursor
+        end
+
+        if #candidates == 0 then return nil, "Gak nemu server lain" end
+
+        -- ambil dari 5 terkecil secara acak (biar gak rebutan server yg sama)
+        local pool = math.min(5, #candidates)
+        return candidates[math.random(1, pool)]
+    end
+
+    -- kalau teleport gagal, balikin state
+    TeleportService.TeleportInitFailed:Connect(function(_, result, msg)
+        if busy then
+            setBusy(false)
+            setStatus("Teleport gagal: " .. tostring(msg or result), "err")
+            notify("❌ Teleport gagal", "error")
+        end
+    end)
+
+    hopBtn.MouseButton1Click:Connect(function()
+        if busy then return end
+        setBusy(true)
+        setStatus("Mencari server sepi...", "busy")
+
+        task.spawn(function()
+            local server, err = findQuietServer()
+            if not server then
+                setBusy(false)
+                setStatus(tostring(err or "Gagal"), "err")
+                notify("❌ " .. tostring(err or "Gagal cari server"), "error")
+                return
+            end
+
+            setStatus("Join server (" .. server.playing .. "/" .. server.maxPlayers .. ")...", "ok")
+            notify("🚀 Hop ke server " .. server.playing .. "/" .. server.maxPlayers, "success")
+
+            local ok, e = pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id, LocalPlayer)
+            end)
+            if not ok then
+                setBusy(false)
+                setStatus("Teleport error: " .. tostring(e), "err")
+                return
+            end
+
+            -- safety timeout
+            task.delay(20, function()
+                if busy then
+                    setBusy(false)
+                    setStatus("Timeout, coba lagi", "err")
+                end
+            end)
+        end)
+    end)
+
+    rejoinBtn.MouseButton1Click:Connect(function()
+        if busy then return end
+        setBusy(true)
+        setStatus("Rejoin server...", "busy")
+        notify("🔄 Rejoin...", "info")
+
+        task.spawn(function()
+            local ok, e = pcall(function()
+                if #Players:GetPlayers() <= 1 or game.JobId == "" then
+                    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+                else
+                    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+                end
+            end)
+            if not ok then
+                setBusy(false)
+                setStatus("Rejoin error: " .. tostring(e), "err")
+                return
+            end
+            task.delay(20, function()
+                if busy then
+                    setBusy(false)
+                    setStatus("Timeout, coba lagi", "err")
+                end
+            end)
+        end)
+    end)
+end
+
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("AutoSummit", "85209430814229", "Auto Summit", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
+registerTab("HopServer", "136721873691827", "Hop Server", true)
 registerTab("Settings", "97834340359225", "Settings", true)
 
                 -- ⭐ AUTO BUKA TAB INFO PAS PERTAMA LAUNCH
