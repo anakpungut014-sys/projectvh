@@ -838,6 +838,7 @@ end
 
 local SummitCfg = {
     StepDistance = 40,
+    SoloStepDistance = 100,
     TPHeight = 5,
     WaitBetweenStep = 0.03,
     WaitBetweenCP = 2.0,
@@ -2334,7 +2335,7 @@ local function soloTpStepByStep(targetPos, label)
     local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
     local startPos = root.Position
     local totalDist = (target - startPos).Magnitude
-    local steps = math.ceil(totalDist / SummitCfg.StepDistance)
+    local steps = math.ceil(totalDist / SummitCfg.SoloStepDistance)
     if steps < 1 then steps = 1 end
 
     local dir = target - startPos
@@ -2350,7 +2351,7 @@ local function soloTpStepByStep(targetPos, label)
         if not SoloState.enabled then return false end
         local r = soloRoot()
         if not r then return false end
-        local dist = math.min(SummitCfg.StepDistance * i, totalDist)
+        local dist = math.min(SummitCfg.SoloStepDistance * i, totalDist)
         local pos = startPos + dir * dist + Vector3.new(0, SummitCfg.TPHeight, 0)
         pos = Vector3.new(pos.X, target.Y, pos.Z)
         r.CFrame = CFrame.new(pos)
