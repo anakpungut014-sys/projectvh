@@ -11260,11 +11260,13 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         local passFrame
         U.passBox, passFrame = field((RW - 8) / 2 + 8, "Password")
 
-        -- sensor password: teks asli disembunyikan, diganti titik
-        U.passBox.TextTransparency = 1
+-- password: disensor titik, bisa SHOW / HIDE
+        local showPass = false
+        U.passBox.Size = UDim2.new(1, -58, 1, 0)   -- sisakan tempat untuk tombol
+
         local mask = label(passFrame, {
             Position = UDim2.fromOffset(10, 0),
-            Size = UDim2.new(1, -18, 1, 0),
+            Size = UDim2.new(1, -58, 1, 0),
             Text = "",
             TextColor3 = T.Text,
             Font = Enum.Font.GothamBold,
@@ -11273,9 +11275,38 @@ function ArqelUI.ShowKeyWindow(onSuccess)
             TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 9,
         })
-        U.passBox:GetPropertyChangedSignal("Text"):Connect(function()
-            mask.Text = string.rep("•", #U.passBox.Text)
+
+        local eyeBtn = new("TextButton", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -5, 0.5, 0),
+            Size = UDim2.fromOffset(40, 26),
+            BackgroundColor3 = T.Panel,
+            Text = "SHOW",
+            TextColor3 = T.Gold,
+            Font = Enum.Font.GothamBold,
+            TextSize = 9,
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            ZIndex = 10,
+        }, passFrame)
+        corner(eyeBtn, 7)
+        stroke(eyeBtn, T.Red, 1, 0.5)
+
+        local function refreshPass()
+            local text = U.passBox.Text
+            local hide = (not showPass) and text ~= ""
+            -- saat kosong teks tetap tampil, supaya tulisan "Password" terlihat
+            U.passBox.TextTransparency = hide and 1 or 0
+            mask.Text = hide and string.rep("•", #text) or ""
+            eyeBtn.Text = showPass and "HIDE" or "SHOW"
+        end
+
+        eyeBtn.MouseButton1Click:Connect(function()
+            showPass = not showPass
+            refreshPass()
         end)
+        U.passBox:GetPropertyChangedSignal("Text"):Connect(refreshPass)
+        refreshPass()
     end
 
     -- tombol ganti mode: key <-> akun
