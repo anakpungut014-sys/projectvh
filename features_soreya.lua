@@ -978,41 +978,27 @@ local function summitDetectCPByPosition()
     return nil
 end
 
--- ═══ VALIDASI: posisi real vs leaderstats (PAKAI KOORDINAT CP) ═══
--- Logika: kalau posisi real lebih MAJU dari leaderstats → balik ke CP berikutnya
--- Contoh: leaderstats 9, posisi CP 11 → balik ke CP 10
---         leaderstats 7, posisi CP 9  → balik ke CP 8
---         leaderstats 4, posisi CP 6  → balik ke CP 5
+-- ═══ TENTUKAN CP AWAL: LANGSUNG KE CP BERIKUTNYA (sama seperti Lonely) ═══
+-- leaderstats 12 -> langsung ke CP 13 (tidak balik dulu ke CP 12)
+-- leaderstats 20 -> langsung ke SUMMIT (hasil 21)
+-- leaderstats 0 atau lebih dari 20 -> mulai dari CP 1
 local function summitResolveStartCP()
-    local lsCP, lsValid = summitDetectCurrentCP()
-    local posCP = summitDetectCPByPosition()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local stat = ls and ls:FindFirstChild("Checkpoint")
+    local lsCP = stat and tonumber(stat.Value)
 
-    -- Kalau leaderstats gak ada → pakai posisi / setting UI
-    if not lsValid then
-        if posCP then return posCP, "posisi (no leaderstats)" end
+    if not lsCP then
         return tonumber(Shared.AutoSummit_StartCP) or 1, "setting UI"
     end
-
-    -- ⭐ KASUS UTAMA: posisi real lebih MAJU dari leaderstats
-    -- → balik ke CP berikutnya (lsCP + 1)
-    if posCP and posCP > lsCP then
-        local harusnya = lsCP + 1
-        if harusnya > #SummitCheckpoints then
-            harusnya = #SummitCheckpoints
-        end
-        return harusnya, string.format(
-            "posisi CP %d, leaderstats CP %d → balik ke CP %d",
-            posCP, lsCP, harusnya
-        )
+    if lsCP < 0 or lsCP > #SummitCheckpoints then
+        return 1, "leaderstats CP " .. lsCP .. " -> loop baru"
     end
-
-    -- ⭐ Posisi real di belakang / sama dengan leaderstats → pakai leaderstats
-    return lsCP, "leaderstats"
+    return lsCP + 1, "leaderstats CP " .. lsCP .. " -> lanjut"
 end
 
 -- ═══ NOTIF: "Lu lagi di CP X" ═══
 local function summitNotifyCP(cpNum)
-    local msg = "📍 You are now at CP " .. cpNum
+    local msg = cpNum > #SummitCheckpoints and "📍 Next: SUMMIT" or ("📍 Next: CP " .. cpNum)
     if _G.VRILZ_Notify then
         _G.VRILZ_Notify(msg, "info")
     end
@@ -1135,39 +1121,89 @@ local function summitTpToCP(cp, label, maxRetry)
 end
 
 -- ═══ BALIK BC — nama objek: Workspace.BackBC.BackBC ═══
--- ═══ BALIK BC — nama objek: Workspace.BackBC.BackBC ═══
-local function summitBackBC()
-    local part = nil
+local function summitFindBackBC()
+    local folder = workspace:FindFirstChild("BackBC")
+    local part = folder and folder:FindFirstChild("BackBC")
+    if part and part:IsA("BasePart") then return part end
 
-    -- ⭐ Cari langsung ke path yang udah pasti
-    local backBCFolder = workspace:FindFirstChild("BackBC")
-    if backBCFolder then
-        local bcPart = backBCFolder:FindFirstChild("BackBC")
-        if bcPart and bcPart:IsA("BasePart") then
-            part = bcPart
-        end
-    end
-
-    -- ⭐ Fallback: scan kalau path gak ketemu
-    if not part then
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("BasePart") then
-                local n = obj.Name:lower()
-                if n == "backbc" or n:find("back to bc")
-                    or n:find("backtobc") or n:find("back bc") then
-                    part = obj
-                    break
-                end
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            local n = obj.Name:lower()
+            if n == "backbc" or n:find("back to bc")
+                or n:find("backtobc") or n:find("back bc") then
+                return obj
             end
         end
     end
+    return nil
+end
 
-    if part then
-        SummitBackBCPos = part.Position
+-- Dipakai Auto Summit dan Solo Mode.
+-- Karakter harus benar-benar MENYENTUH part BackBC, bukan cuma melayang di atasnya.
+-- Berhasil = karakter sudah dipindah jauh oleh game.
+local function summitBackBC(tpFn, alive, setStatus)
+    -- dekati dulu supaya part-nya ter-load (StreamingEnabled)
+    tpFn(SummitBackBCPos, "🏠 BackBC")
+    task.wait(0.3)
+
+    local part = summitFindBackBC()
+    if part then SummitBackBCPos = part.Position end
+    local origin = SummitBackBCPos
+
+    local function moved()
+        local r = summitRoot()
+        return r ~= nil and (r.Position - origin).Magnitude > 150
     end
 
-    summitTpFast(SummitBackBCPos, "🏠 BackBC")
-    task.wait(SummitCfg.WaitAtBackBC)
+    for attempt = 1, 4 do
+        if not alive() then return false end
+        if moved() then return true end
+        local r = summitRoot()
+        if not r then return false end
+        setStatus("🏠 Sentuh BackBC (try " .. attempt .. ")")
+
+        local top = part and (part.Size.Y / 2 + 3) or 3
+        r.Anchored = false
+        r.CFrame = CFrame.new(origin + Vector3.new(0, top, 0))
+        r.AssemblyLinearVelocity = Vector3.new(0, -20, 0)
+        task.wait(0.25)
+
+        if not moved() and part then
+            r.CFrame = CFrame.new(origin)
+            if firetouchinterest then
+                pcall(function()
+                    firetouchinterest(r, part, 0)
+                    task.wait(0.1)
+                    firetouchinterest(r, part, 1)
+                end)
+            end
+            local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if prompt and fireproximityprompt then
+                pcall(fireproximityprompt, prompt)
+            end
+        end
+
+        for _ = 1, 10 do
+            if moved() then return true end
+            task.wait(0.15)
+        end
+    end
+
+    -- cadangan 1: remote reset (nama sama seperti di Lonely, kalau ada)
+    local storage = game:GetService("ReplicatedStorage")
+    local events = storage:FindFirstChild("CPEvents")
+    local remote = (events and events:FindFirstChild("ResetToBC")) or storage:FindFirstChild("ResetCPEvent")
+    if remote and remote:IsA("RemoteEvent") then
+        pcall(function() remote:FireServer() end)
+        task.wait(1.5)
+        if moved() then return true end
+    end
+
+    -- cadangan 2: terbang manual ke area CP 1
+    if not alive() then return false end
+    setStatus("⚠️ BackBC tidak merespon, TP manual ke bawah")
+    tpFn(SummitCheckpoints[1].position, "🏠 Turun")
+    return false
 end
 
 local function summitMainLoop()
@@ -1180,7 +1216,7 @@ local function summitMainLoop()
         -- ⭐ RESOLVE CP: leaderstats + validasi posisi real
     local startNum, reason = summitResolveStartCP()
     if startNum < 1 then startNum = 1 end
-    if startNum > #SummitCheckpoints then startNum = #SummitCheckpoints end
+    if startNum > #SummitCheckpoints + 1 then startNum = 1 end   -- 21 = langsung summit
 
     SummitRun.status = "🚀 Mulai dari CP " .. startNum .. " (" .. reason .. ")"
     
@@ -1239,12 +1275,17 @@ local function summitMainLoop()
 
         -- ⭐ Back BC
         SummitRun.status = "🏠 Balik ke BackBC..."
-        summitBackBC()
+        summitBackBC(summitTpFast,
+            function() return SummitRun.enabled end,
+            function(t) SummitRun.status = t end)
+        task.wait(SummitCfg.WaitAtBackBC)
 
         if not SummitRun.enabled then return end
 
                 -- ⭐ LOOP BERIKUTNYA: resolve ulang (leaderstats + posisi)
         local newCP, newReason = summitResolveStartCP()
+        -- summit sukses = putaran baru dari CP 1, walau leaderstats belum direset game
+        if summitReached then newCP, newReason = 1, "putaran baru" end
         startNum = newCP
         SummitRun.status = "🔄 Loop berikutnya dari CP " .. newCP .. " (" .. newReason .. ")"
         summitNotifyCP(newCP)
@@ -2324,6 +2365,9 @@ local function soloTpStepByStep(targetPos, label)
         r.CFrame = CFrame.new(target)
         r.Velocity = Vector3.zero
         r.AssemblyLinearVelocity = Vector3.zero
+        -- biarkan jatuh sebentar supaya benar-benar menyentuh checkpoint
+        r.Anchored = false
+        task.wait(0.4)
     end
     return true
 end
@@ -2347,9 +2391,8 @@ local function soloMainLoop()
         task.wait(1)
     end
 
-    local startNum = tonumber(Shared.AutoSummit_StartCP) or 1
-    if startNum < 1 then startNum = 1 end
-    if startNum > #SummitCheckpoints then startNum = #SummitCheckpoints end
+    local startNum = summitResolveStartCP()
+    if startNum < 1 or startNum > #SummitCheckpoints + 1 then startNum = 1 end
 
     while SoloState.enabled do
         SoloState.loopCount += 1
@@ -2380,9 +2423,9 @@ local function soloMainLoop()
         if not SoloState.enabled then return end
 
         SoloState.status = "🏠 Balik ke BackBC..."
-        soloTpStepByStep(SummitBackBCPos, "🏠 BackBC")
-        task.wait(0.15)
-        soloAnchorAtCP()
+        summitBackBC(soloTpStepByStep,
+            function() return SoloState.enabled end,
+            function(t) SoloState.status = t end)
         task.wait(SummitCfg.WaitAtBackBC)
 
         startNum = 1
