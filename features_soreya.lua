@@ -844,7 +844,7 @@ local SummitCfg = {
     TPHeight = 5,
     WaitBetweenStep = 0.03,
     WaitBetweenCP = 2.0,
-    SoloWaits = { Low = 1.5, Medium = 1.0, High = 0.5 },  -- jeda per CP khusus Solo
+    SoloWaits = { Low = 1.0, Medium = 0.5, High = 0.1 },
     WaitAtBackBC = 0.8,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 2.0,
@@ -2539,7 +2539,7 @@ local function soloMainLoop()
 
             if ok then
                 SoloState.status = "✅ CP " .. cp.number .. " done"
-                task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.5)
+                task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.0)
                 i += 1
             else
                 SoloState.status = "🔄 CP " .. cp.number .. " belum kesentuh, ulangi CP yang sama..."
