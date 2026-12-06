@@ -844,6 +844,7 @@ local SummitCfg = {
     TPHeight = 5,
     WaitBetweenStep = 0.03,
     WaitBetweenCP = 2.0,
+    SoloWaits = { Low = 1.5, Medium = 1.0, High = 0.5 },  -- jeda per CP khusus Solo
     WaitAtBackBC = 0.8,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 2.0,
@@ -2413,7 +2414,7 @@ local function soloMainLoop()
             soloAnchorAtCP()
 
             SoloState.status = "✅ CP " .. cp.number .. " done"
-            task.wait(SummitCfg.WaitBetweenCP)
+            task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.5)
         end
 
         if not SoloState.enabled then return end
