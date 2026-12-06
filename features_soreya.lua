@@ -838,7 +838,9 @@ end
 
 local SummitCfg = {
     StepDistance = 40,
-    SoloStepDistance = 100,
+    -- jarak sekali loncat (studs) per mode, dipilih dari UI. Default: Low
+    AutoSteps = { Low = 40, Medium = 60, High = 80 },
+    SoloSteps = { Low = 60, Medium = 80, High = 100 },
     TPHeight = 5,
     WaitBetweenStep = 0.03,
     WaitBetweenCP = 2.0,
@@ -1020,7 +1022,8 @@ local function summitTpFast(targetPos, label)
     -- ⭐ STEP-BY-STEP FLY ke CP
     local startPos  = root.Position
     local totalDist = (target - startPos).Magnitude
-    local steps = math.ceil(totalDist / SummitCfg.StepDistance)
+    local stride = SummitCfg.AutoSteps[Shared.AutoSummit_SpeedMode or "Low"] or SummitCfg.StepDistance
+    local steps = math.ceil(totalDist / stride)
     if steps < 1 then steps = 1 end
 
     local dir = (target - startPos)
@@ -1035,7 +1038,7 @@ local function summitTpFast(targetPos, label)
         if not SummitRun.enabled then return false end
         local r = summitRoot()
         if not r then return false end
-        local dist = math.min(SummitCfg.StepDistance * i, totalDist)
+        local dist = math.min(stride * i, totalDist)
         local pos = startPos + dir * dist + Vector3.new(0, SummitCfg.TPHeight, 0)
         pos = Vector3.new(pos.X, target.Y, pos.Z)
         r.CFrame = CFrame.new(pos)
@@ -2335,7 +2338,8 @@ local function soloTpStepByStep(targetPos, label)
     local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
     local startPos = root.Position
     local totalDist = (target - startPos).Magnitude
-    local steps = math.ceil(totalDist / SummitCfg.SoloStepDistance)
+    local stride = SummitCfg.SoloSteps[Shared.SoloSummit_SpeedMode or "Low"] or SummitCfg.StepDistance
+    local steps = math.ceil(totalDist / stride)
     if steps < 1 then steps = 1 end
 
     local dir = target - startPos
@@ -2351,7 +2355,7 @@ local function soloTpStepByStep(targetPos, label)
         if not SoloState.enabled then return false end
         local r = soloRoot()
         if not r then return false end
-        local dist = math.min(SummitCfg.SoloStepDistance * i, totalDist)
+        local dist = math.min(stride * i, totalDist)
         local pos = startPos + dir * dist + Vector3.new(0, SummitCfg.TPHeight, 0)
         pos = Vector3.new(pos.X, target.Y, pos.Z)
         r.CFrame = CFrame.new(pos)
