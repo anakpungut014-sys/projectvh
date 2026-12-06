@@ -5513,7 +5513,14 @@ do
     local function refreshKeyInfo()
         local keyType = tostring(Shared.KeyType or "UNKNOWN"):upper()
         local expiresAt = tonumber(Shared.KeyExpiresAt or 0) or 0
-        keyTypeLbl.Text = "Key Type: " .. keyType
+        local isAccount = Shared.LoginMode == "ACCOUNT"
+        if isAccount then
+            keyTypeLbl.Size = UDim2.new(1, 0, 0, 38)
+            keyTypeLbl.Text = "Account: " .. tostring(Shared.AccountName or "-") .. "\nTier: " .. keyType
+        else
+            keyTypeLbl.Size = UDim2.new(1, 0, 0, 20)
+            keyTypeLbl.Text = "Key Type: " .. keyType
+        end
         if expiresAt > 0 then
             local secondsLeft = math.max(0, math.floor(expiresAt / 1000 - os.time()))
             local days = math.floor(secondsLeft / 86400)
@@ -5522,7 +5529,7 @@ do
             local expiryText = os.date("%d/%m/%Y %H:%M:%S", math.floor(expiresAt / 1000))
             keyExpiryLbl.Text = string.format("Expired: %s\nRemaining: %dd %02dj %02dm", expiryText, days, hours, mins)
             if secondsLeft <= 0 then
-                keyExpiryLbl.Text = "Expired: KEY EXPIRED"
+                keyExpiryLbl.Text = isAccount and "Expired: BALANCE EXPIRED" or "Expired: KEY EXPIRED"
                 keyExpiryLbl.TextColor3 = C.Error
             else
                 keyExpiryLbl.TextColor3 = C.Muted
@@ -9470,6 +9477,84 @@ local function verifySavedKeyWithServer(key)
 end
 
 -- ============================================================
+-- ACCOUNT LOGIN (username + password website, wajib ada balance)
+-- Disimpan di _G supaya tidak menambah local di chunk utama.
+-- Yang disimpan di file hanya token, bukan password.
+-- ============================================================
+_G.VRILZ_Account = {
+    FILE = "vrilz_account.txt",
+
+    load = function()
+        local env = getKeyStorage()
+        if type(env.VRILZ_ACCOUNT_TOKEN) == "string" and env.VRILZ_ACCOUNT_TOKEN ~= "" then
+            return env.VRILZ_ACCOUNT_TOKEN
+        end
+        if readfile and isfile then
+            local okFile, exists = pcall(isfile, "vrilz_account.txt")
+            if okFile and exists then
+                local okRead, content = pcall(readfile, "vrilz_account.txt")
+                if okRead and type(content) == "string" then
+                    content = content:gsub("%s+", "")
+                    if content ~= "" then return content end
+                end
+            end
+        end
+        return nil
+    end,
+
+    save = function(token)
+        getKeyStorage().VRILZ_ACCOUNT_TOKEN = token
+        if writefile then pcall(writefile, "vrilz_account.txt", token) end
+    end,
+
+    clear = function()
+        getKeyStorage().VRILZ_ACCOUNT_TOKEN = nil
+        if writefile then pcall(writefile, "vrilz_account.txt", "") end
+    end,
+
+    -- Return: (valid, message, data, status)
+    request = function(path, body)
+        local HttpService = game:GetService("HttpService")
+        local url = KEY_SYSTEM_URL:gsub("/$", "") .. path
+        local ok, response = pcall(function()
+            local payload = HttpService:JSONEncode(body)
+            local req = getHttpRequest()
+            if req then
+                return req({
+                    Url = url,
+                    Method = "POST",
+                    Headers = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
+                    Body = payload,
+                })
+            end
+            return { StatusCode = 200, Body = HttpService:PostAsync(url, payload, Enum.HttpContentType.ApplicationJson) }
+        end)
+        if not ok or not response then
+            return false, "Cannot connect to server.", nil, 0
+        end
+        local status = tonumber(response.StatusCode or response.Status or 0) or 0
+        local okDec, data = pcall(function()
+            return HttpService:JSONDecode(response.Body or response.body or "")
+        end)
+        if not okDec or type(data) ~= "table" then
+            return false, "Server error [HTTP " .. tostring(status) .. "].", nil, status
+        end
+        return data.success == true, tostring(data.message or "Login failed."), data, status
+    end,
+
+    apply = function(data)
+        Shared = Shared or {}
+        Shared.LoginMode = "ACCOUNT"
+        Shared.AccountName = tostring(data.username or "-")
+        Shared.KeyValue = nil
+        Shared.KeyType = tostring(data.tier or "FREE"):upper()
+        Shared.KeyExpiresAt = tonumber(data.expires_at or 0) or 0
+        Shared._RealKeyType = Shared.KeyType
+        Shared._RealKeyExpiresAt = Shared.KeyExpiresAt
+    end,
+}
+
+-- ============================================================
 -- 👑 LOADING SCREEN v4 — "CRIMSON THRONE"
 -- 2 panel · emblem berlian · bar segmen · intro sinematik
 -- Semua DI DALAM card, tanpa header/garis di luar
@@ -9814,7 +9899,7 @@ local function buildLoadingScreen(parent)
     label(panel, {
         Position = UDim2.fromOffset(10, 254),
         Size = UDim2.new(1, -20, 0, 12),
-        Text = "@" .. LocalPlayer.DisplayName,
+        Text = "@" .. ((Shared and Shared.LoginMode == "ACCOUNT" and Shared.AccountName) or LocalPlayer.DisplayName),
         TextColor3 = T.Dim,
         Font = Enum.Font.GothamMedium, TextSize = 9,
         TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
@@ -10783,6 +10868,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     label(card, {
         Position = UDim2.fromOffset(RX, 44),
         Size = UDim2.fromOffset(RW - 30, 14),
+        Name = "ModeHint",
         Text = "Enter your key to unlock VRILZHUB",
         TextColor3 = T.Dim,
         Font = Enum.Font.GothamMedium,
@@ -10922,8 +11008,8 @@ function ArqelUI.ShowKeyWindow(onSuccess)
 
             if state == "idle" then
                 title.Text = ""
-                sub.Text = "Paste your key below, then press Redeem"
-                stopTyper = typer(title, "Awaiting key")
+                sub.Text = U.accountMode and "Enter your website username and password" or "Paste your key below, then press Redeem"
+                stopTyper = typer(title, U.accountMode and "Awaiting login" or "Awaiting key")
             else
                 title.Text = text or ""
                 sub.Text = subText or ""
@@ -10991,7 +11077,87 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         end)
         textBox.Focused:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.05 }) end)
         textBox.FocusLost:Connect(function() tween(inputStroke, 0.18, { Transparency = 0.6 }) end)
+        U.keyFrame = inputFrame
     end
+
+    -- ════════════ INPUT AKUN (username + password) ════════════
+    do
+        local row = new("Frame", {
+            Position = UDim2.fromOffset(RX, 124),
+            Size = UDim2.fromOffset(RW, 42),
+            BackgroundTransparency = 1,
+            Visible = false,
+            ZIndex = 6,
+        }, card)
+        U.accountRow = row
+
+        local function field(x, placeholder)
+            local f = new("Frame", {
+                Position = UDim2.fromOffset(x, 0),
+                Size = UDim2.fromOffset((RW - 8) / 2, 42),
+                BackgroundColor3 = Color3.fromRGB(12, 4, 7),
+                BorderSizePixel = 0,
+                ZIndex = 6,
+            }, row)
+            corner(f, 11)
+            local s = stroke(f, T.Red, 1.5, 0.6)
+            local box = new("TextBox", {
+                Position = UDim2.fromOffset(10, 0),
+                Size = UDim2.new(1, -18, 1, 0),
+                BackgroundTransparency = 1,
+                Text = "",
+                PlaceholderText = placeholder,
+                PlaceholderColor3 = Color3.fromRGB(120, 92, 98),
+                TextColor3 = T.Text,
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ClearTextOnFocus = false,
+                ClipsDescendants = true,
+                ZIndex = 8,
+            }, f)
+            box.Focused:Connect(function() tween(s, 0.18, { Transparency = 0.05 }) end)
+            box.FocusLost:Connect(function() tween(s, 0.18, { Transparency = 0.6 }) end)
+            return box, f
+        end
+
+        U.userBox = field(0, "Username")
+        local passFrame
+        U.passBox, passFrame = field((RW - 8) / 2 + 8, "Password")
+
+        -- sensor password: teks asli disembunyikan, diganti titik
+        U.passBox.TextTransparency = 1
+        local mask = label(passFrame, {
+            Position = UDim2.fromOffset(10, 0),
+            Size = UDim2.new(1, -18, 1, 0),
+            Text = "",
+            TextColor3 = T.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 9,
+        })
+        U.passBox:GetPropertyChangedSignal("Text"):Connect(function()
+            mask.Text = string.rep("•", #U.passBox.Text)
+        end)
+    end
+
+    -- tombol ganti mode: key <-> akun
+    U.modeBtn = new("TextButton", {
+        Position = UDim2.fromOffset(W - 18 - 24 - 8 - 92, 14),
+        Size = UDim2.fromOffset(92, 24),
+        BackgroundColor3 = T.Panel,
+        Text = "USE ACCOUNT",
+        TextColor3 = T.Gold,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 9,
+    }, card)
+    corner(U.modeBtn, 8)
+    stroke(U.modeBtn, T.Red, 1, 0.5)
 
     -- ════════════ TOMBOL ════════════
     local function makeBtn(x, y, w, h, text, primary)
@@ -11207,9 +11373,75 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     end
     closeBtn.MouseButton1Click:Connect(function() closeUI() end)
 
-    -- ════════════ REDEEM (LOGIC VRILZHUB — TIDAK DIUBAH) ════════════
+    -- ════════════ GANTI MODE + LOGIN AKUN ════════════
+    local function actionText()
+        return U.accountMode and "LOGIN" or "REDEEM KEY"
+    end
+
+    local function setMode(accountMode)
+        U.accountMode = accountMode
+        U.keyFrame.Visible = not accountMode
+        U.accountRow.Visible = accountMode
+        U.modeBtn.Text = accountMode and "USE KEY" or "USE ACCOUNT"
+        redeemLbl.Text = actionText()
+        getLbl.Text = accountMode and "WEBSITE" or "GET KEY"
+        local hint = card:FindFirstChild("ModeHint")
+        if hint then
+            hint.Text = accountMode and "Login with your account (balance required)" or "Enter your key to unlock VRILZHUB"
+        end
+        U.bumpFlash()
+        setStatus("idle")
+    end
+
+    U.modeBtn.MouseButton1Click:Connect(function()
+        if busy or closing then return end
+        setMode(not U.accountMode)
+    end)
+
+    local function handleLogin()
+        local user = U.userBox.Text:gsub("%s+", "")
+        local pass = U.passBox.Text
+        if user == "" or pass == "" then
+            flash("warning", "Incomplete", "Enter username and password")
+            shake()
+            return
+        end
+
+        busy = true
+        U.bumpFlash()
+        redeemLbl.Text = "VERIFYING..."
+        setStatus("verifying", "Logging in...", "Contacting server")
+        local valid, message, data = _G.VRILZ_Account.request("/api/script/login", { login = user, password = pass })
+        busy = false
+        redeemLbl.Text = actionText()
+
+        if valid then
+            _G.VRILZ_Account.apply(data)
+            _G.VRILZ_Account.save(data.token)
+            clearSavedKey()
+            U.passBox.Text = ""
+            setStatus("success", "Access Granted", "Welcome, " .. Shared.AccountName)
+            task.wait(1.1)
+            closeUI(function()
+                if onSuccess then onSuccess() end
+            end)
+        elseif data and data.expired then
+            flash("error", "Balance expired", "Add balance on the website first")
+            shake()
+        else
+            flash("error", message, "Please try again")
+            shake()
+        end
+    end
+
+    U.passBox.FocusLost:Connect(function(enter)
+        if enter and U.accountMode and not busy and not closing then handleLogin() end
+    end)
+
+    -- ════════════ REDEEM (LOGIC VRILZHUB) ════════════
     local function handleRedeem()
         if busy or closing then return end
+        if U.accountMode then return handleLogin() end
 
         local key = textBox.Text:gsub("%s+", "")
         if key == "" then
@@ -11230,6 +11462,9 @@ function ArqelUI.ShowKeyWindow(onSuccess)
         redeemLbl.Text = "REDEEM KEY"
 
         if valid then
+            Shared.LoginMode = nil
+            Shared.AccountName = nil
+            _G.VRILZ_Account.clear()
             applyKeyInfo(data, key)
             saveKey(key)
             setStatus("success", "Access Granted", "Welcome, " .. LocalPlayer.DisplayName)
@@ -11251,6 +11486,11 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     -- ════════════ GET KEY + DISCORD (LINK SAMA) ════════════
     local getToken = 0
     getBtn.MouseButton1Click:Connect(function()
+        if U.accountMode then
+            pcall(function() setclipboard(KEY_SYSTEM_URL) end)
+            flash("success", "Website link copied", "Open it to add balance or register")
+            return
+        end
         if LINKS.GetKey and LINKS.GetKey ~= "" then
             pcall(function() setclipboard(LINKS.GetKey) end)
             flash("success", "Key link copied", "Open it in your browser to get a key")
@@ -11258,7 +11498,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
             local my = getToken
             getLbl.Text = "COPIED!"
             task.delay(2, function()
-                if my == getToken and getLbl and getLbl.Parent then getLbl.Text = "GET KEY" end
+                if my == getToken and getLbl and getLbl.Parent then getLbl.Text = U.accountMode and "WEBSITE" or "GET KEY" end
             end)
         else
             flash("warning", "No key link set", "Ask the owner for the key link")
@@ -11280,6 +11520,12 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     -- ── animasi masuk ──
     tween(uiScale, 0.55, { Scale = scale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
     setStatus("idle")
+
+    local notice = getKeyStorage().VRILZ_ACCOUNT_NOTICE
+    if notice then
+        setMode(true)
+        flash("error", "Account login", tostring(notice))
+    end
 end
 
 _G.VRILZ_ArqelUI = ArqelUI
@@ -11310,6 +11556,27 @@ local function isPremiumTimeNow()
 end
 
 local function restoreSavedKeySync()
+    Shared.LoginMode = nil
+    Shared.AccountName = nil
+    getKeyStorage().VRILZ_ACCOUNT_NOTICE = nil
+
+    local token = _G.VRILZ_Account.load()
+    if token then
+        local valid, message, data, status = _G.VRILZ_Account.request("/api/script/verify", { token = token })
+        if valid then
+            _G.VRILZ_Account.apply(data)
+            return
+        end
+        -- Token ditolak -> hapus. Balance habis / gangguan jaringan -> token disimpan.
+        if status == 401 then _G.VRILZ_Account.clear() end
+        getKeyStorage().VRILZ_ACCOUNT_NOTICE = message
+        Shared.KeyType = "FREE"
+        Shared.KeyExpiresAt = 0
+        Shared._RealKeyType = "FREE"
+        Shared._RealKeyExpiresAt = 0
+        return
+    end
+
     local savedKey = loadSavedKey()
 
     if not savedKey then
@@ -11392,7 +11659,7 @@ local function startPremiumTransitionLoop()
                     end
                 else
                     Shared.KeyType = "FREE"
-                    Shared.KeyExpiresAt = 0
+                    Shared.KeyExpiresAt = Shared.LoginMode == "ACCOUNT" and Shared._RealKeyExpiresAt or 0
                     if Shared.Notify then
                         Shared.Notify("🔒 Premium auto-unlock selesai — fitur premium ditutup", "warning")
                     end
@@ -11620,7 +11887,7 @@ else
             or Shared.KeyType == "VIP"
             or Shared.KeyType == "OWNER")
 
-    if hasRealPremium or hasValidSavedKey then
+    if hasRealPremium or hasValidSavedKey or Shared.LoginMode == "ACCOUNT" then
         Shared.KeyType = Shared._RealKeyType
         Shared.KeyExpiresAt = Shared._RealKeyExpiresAt or 0
         startLoading()
