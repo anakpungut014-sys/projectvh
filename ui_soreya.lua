@@ -9723,16 +9723,18 @@ _G.VRILZ_Account = {
 }
 
 -- ============================================================
--- 👑 LOADING SCREEN v4 — "CRIMSON THRONE"
--- 2 panel · emblem berlian · bar segmen · intro sinematik
--- Semua DI DALAM card, tanpa header/garis di luar
+-- 👑 LOADING SCREEN v5 — "ORBIT"
+-- Modern · tanpa ornamen pojok · avatar VH dikelilingi orbit partikel
+-- GANTI seluruh fungsi buildLoadingScreen lama (dari
+-- "local function buildLoadingScreen(parent)" sampai "end" penutupnya,
+-- tepat sebelum komentar "KEY SYSTEM UI v3") dengan kode ini.
 -- ============================================================
 local function buildLoadingScreen(parent)
     local cam = workspace.CurrentCamera
     local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 
-    local W, H = 560, 320
-    local scale = math.clamp(math.min(vp.X / (W + 30), vp.Y / (H + 30)), 0.5, 1.05)
+    local W, H = 440, 360
+    local scale = math.clamp(math.min(vp.X / (W + 30), vp.Y / (H + 30)), 0.5, 1.1)
     local WHITE = Color3.new(1, 1, 1)
 
     local T = {
@@ -9740,7 +9742,6 @@ local function buildLoadingScreen(parent)
         RedGlow = Color3.fromRGB(255, 95, 110),
         RedDeep = Color3.fromRGB(95, 10, 20),
         Gold    = Color3.fromRGB(255, 205, 120),
-        GoldDk  = Color3.fromRGB(190, 135, 50),
         Text    = Color3.fromRGB(255, 244, 245),
         Dim     = Color3.fromRGB(176, 146, 152),
         Off     = Color3.fromRGB(38, 12, 18),
@@ -9753,7 +9754,8 @@ local function buildLoadingScreen(parent)
         o.Parent = par
         return o
     end
-    local function corner(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+    local function round(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+    local function circle(p) return new("UICorner", { CornerRadius = UDim.new(1, 0) }, p) end
     local function stroke(p, col, th, tr)
         return new("UIStroke", {
             Color = col, Thickness = th, Transparency = tr,
@@ -9785,7 +9787,7 @@ local function buildLoadingScreen(parent)
         BorderSizePixel = 0,
         ZIndex = 299,
     }, parent)
-    tween(dim, 0.5, { BackgroundTransparency = 0.4 })
+    tween(dim, 0.5, { BackgroundTransparency = 0.35 })
 
     -- ── holder ──
     local holder = new("Frame", {
@@ -9796,97 +9798,72 @@ local function buildLoadingScreen(parent)
         BackgroundTransparency = 1,
         ZIndex = 300,
     }, parent)
-    new("UIScale", { Scale = scale }, holder)
+    local uiScale = new("UIScale", { Scale = scale * 0.88 }, holder)
 
-    -- ── card (mulai dari garis tipis) ──
+    -- ── card ──
     local card = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(0, 2),
+        Size = UDim2.fromOffset(W, H),
         BackgroundColor3 = WHITE,
         BorderSizePixel = 0,
         ClipsDescendants = true,
         ZIndex = 301,
     }, holder)
-    corner(card, 18)
+    round(card, 24)
     new("UIGradient", {
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 9, 16)),
-            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(14, 4, 8)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 2, 4)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 9, 16)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(15, 5, 9)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 2, 4)),
         }),
-        Rotation = 125,
+        Rotation = 120,
     }, card)
 
-    -- border = stroke card itu sendiri (tidak ada elemen di luar card)
     local borderStroke = new("UIStroke", {
-        Thickness = 2.2, Transparency = 0, Color = WHITE,
+        Thickness = 2, Transparency = 0.1, Color = WHITE,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, card)
     U.borderGrad = new("UIGradient", {
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 85)),
-            ColorSequenceKeypoint.new(0.25, Color3.fromRGB(70, 8, 16)),
+            ColorSequenceKeypoint.new(0.25, Color3.fromRGB(60, 8, 16)),
             ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 120)),
-            ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 8, 16)),
+            ColorSequenceKeypoint.new(0.75, Color3.fromRGB(60, 8, 16)),
             ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 85)),
         }),
     }, borderStroke)
 
-    -- ── content (CanvasGroup supaya bisa fade in/out sekaligus) ──
+    -- ── content (fade in/out sekaligus) ──
     local content = new("CanvasGroup", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(W, H),
+        Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         GroupTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 2,
     }, card)
 
-    -- aurora melayang (merah + emas)
+    -- aurora melayang
     U.aur1 = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(320, 70),
-        Size = UDim2.fromOffset(240, 240),
+        Position = UDim2.fromOffset(110, 80),
+        Size = UDim2.fromOffset(260, 260),
         BackgroundColor3 = T.Red,
         BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
-        ZIndex = 1,
+        BorderSizePixel = 0, ZIndex = 1,
     }, content)
-    corner(U.aur1, 120)
+    circle(U.aur1)
     U.aur2 = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(480, 270),
-        Size = UDim2.fromOffset(200, 200),
+        Position = UDim2.fromOffset(340, 300),
+        Size = UDim2.fromOffset(220, 220),
         BackgroundColor3 = T.Gold,
         BackgroundTransparency = 0.94,
-        BorderSizePixel = 0,
-        ZIndex = 1,
+        BorderSizePixel = 0, ZIndex = 1,
     }, content)
-    corner(U.aur2, 100)
+    circle(U.aur2)
 
-    -- ornamen sudut emas (di dalam card)
-    local function bracket(x, y, dx, dy)
-        new("Frame", {
-            Position = UDim2.fromOffset(dx == 1 and x or x - 16, dy == 1 and y or y - 1.5),
-            Size = UDim2.fromOffset(16, 1.5),
-            BackgroundColor3 = T.Gold, BackgroundTransparency = 0.2,
-            BorderSizePixel = 0, ZIndex = 30,
-        }, content)
-        new("Frame", {
-            Position = UDim2.fromOffset(dx == 1 and x or x - 1.5, dy == 1 and y or y - 16),
-            Size = UDim2.fromOffset(1.5, 16),
-            BackgroundColor3 = T.Gold, BackgroundTransparency = 0.2,
-            BorderSizePixel = 0, ZIndex = 30,
-        }, content)
-    end
-    bracket(9, 9, 1, 1)
-    bracket(W - 9, 9, -1, 1)
-    bracket(9, H - 9, 1, -1)
-    bracket(W - 9, H - 9, -1, -1)
-
-    -- debu emas naik
+    -- debu naik (halus)
     do
         local dust = new("Frame", {
             Size = UDim2.fromScale(1, 1),
@@ -9894,22 +9871,21 @@ local function buildLoadingScreen(parent)
             ClipsDescendants = true,
             ZIndex = 3,
         }, content)
-        for _ = 1, 20 do
+        for _ = 1, 16 do
             task.spawn(function()
                 task.wait(math.random() * 3)
                 while alive do
-                    local sz = math.random(2, 4)
+                    local sz = math.random(2, 3)
                     local x = math.random(2, 98) / 100
                     local e = new("Frame", {
                         Size = UDim2.fromOffset(sz, sz),
                         Position = UDim2.new(x, 0, 1, 6),
                         BackgroundColor3 = (math.random() < 0.6) and T.Gold or T.RedGlow,
-                        BackgroundTransparency = math.random(30, 65) / 100,
-                        BorderSizePixel = 0,
-                        ZIndex = 3,
+                        BackgroundTransparency = math.random(40, 70) / 100,
+                        BorderSizePixel = 0, ZIndex = 3,
                     }, dust)
-                    corner(e, 4)
-                    local dur = math.random(35, 75) / 10
+                    circle(e)
+                    local dur = math.random(40, 80) / 10
                     tween(e, dur, {
                         Position = UDim2.new(math.clamp(x + math.random(-8, 8) / 100, 0, 1), 0, 0, -8),
                         BackgroundTransparency = 1,
@@ -9921,85 +9897,133 @@ local function buildLoadingScreen(parent)
         end
     end
 
-    -- ═══════════════ PANEL KIRI : EMBLEM ═══════════════
-    local PW, PH = 184, H - 32
-    local panel = new("Frame", {
-        Position = UDim2.fromOffset(16, 16),
-        Size = UDim2.fromOffset(PW, PH),
-        BackgroundColor3 = WHITE,
-        BorderSizePixel = 0,
-        ClipsDescendants = true,
-        ZIndex = 5,
-    }, content)
-    corner(panel, 14)
-    stroke(panel, T.Gold, 1, 0.65)
-    new("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 12, 26)),
-            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(34, 6, 13)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 3, 7)),
-        }),
-        Rotation = 150,
-    }, panel)
-
-    -- kilau lewat panel
-    U.sheen = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, -80, 0.5, 0),
-        Size = UDim2.fromOffset(30, 420),
-        Rotation = 22,
-        BackgroundColor3 = WHITE,
-        BackgroundTransparency = 0.93,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, panel)
-
-    local EX, EY = PW / 2, 128
-
-    U.eGlow = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(EX, EY),
-        Size = UDim2.fromOffset(150, 150),
-        BackgroundColor3 = T.Red,
-        BackgroundTransparency = 0.85,
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, panel)
-    corner(U.eGlow, 75)
-
-    -- 3 kotak berlian muter
-    local squares = {}
-    local sqDefs = {
-        { size = 116, col = T.Gold,    th = 2,   sp = 24,  r0 = 45 },
-        { size = 100, col = T.RedGlow, th = 1.5, sp = -38, r0 = 0 },
-        { size = 84,  col = T.Gold,    th = 1,   sp = 55,  r0 = 20 },
-    }
-    for i, d in ipairs(sqDefs) do
-        local s = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(EX, EY),
-            Size = UDim2.fromOffset(d.size, d.size),
-            BackgroundTransparency = 1,
-            Rotation = d.r0,
-            ZIndex = 8,
-        }, panel)
-        corner(s, 10)
-        stroke(s, d.col, d.th, 0.15)
-        squares[i] = { f = s, sp = d.sp, r0 = d.r0 }
+    -- ═══════════════ CHIP LISENSI (atas, tengah) ═══════════════
+    do
+        local kt = tostring((Shared and Shared.KeyType) or "FREE"):upper()
+        local who = (Shared and Shared.LoginMode == "ACCOUNT" and Shared.AccountName) or LocalPlayer.DisplayName
+        local chip = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 14),
+            Size = UDim2.fromOffset(230, 22),
+            BackgroundColor3 = Color3.fromRGB(26, 8, 12),
+            BorderSizePixel = 0, ZIndex = 10,
+        }, content)
+        circle(chip)
+        stroke(chip, T.Gold, 1, 0.65)
+        U.liveDot = new("Frame", {
+            Position = UDim2.fromOffset(10, 8),
+            Size = UDim2.fromOffset(6, 6),
+            BackgroundColor3 = T.Gold,
+            BorderSizePixel = 0, ZIndex = 11,
+        }, chip)
+        circle(U.liveDot)
+        label(chip, {
+            Position = UDim2.fromOffset(22, 0),
+            Size = UDim2.new(1, -30, 1, 0),
+            Text = "LICENSE VERIFIED  •  " .. kt .. "  •  @" .. who,
+            TextColor3 = T.Gold,
+            Font = Enum.Font.GothamBold, TextSize = 8,
+            TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 11,
+        })
     end
 
-    -- disc VH
+    -- ═══════════════ AVATAR VH + ORBIT PARTIKEL ═══════════════
+    local CX, CY = W / 2, 120
+
+    -- glow merah berdenyut di belakang
+    U.glow = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(CX, CY),
+        Size = UDim2.fromOffset(150, 150),
+        BackgroundColor3 = T.Red,
+        BackgroundTransparency = 0.86,
+        BorderSizePixel = 0, ZIndex = 6,
+    }, content)
+    circle(U.glow)
+
+    -- gelombang pulse keluar dari avatar (2 cincin bergantian)
+    for i = 1, 2 do
+        task.spawn(function()
+            task.wait((i - 1) * 1.3)
+            while alive do
+                local ring = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromOffset(CX, CY),
+                    Size = UDim2.fromOffset(84, 84),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0, ZIndex = 7,
+                }, content)
+                circle(ring)
+                local rs = stroke(ring, (i == 1) and T.RedGlow or T.Gold, 2, 0.1)
+                tween(ring, 2.6, { Size = UDim2.fromOffset(200, 200) }, Enum.EasingStyle.Quad)
+                tween(rs, 2.6, { Transparency = 1, Thickness = 0.5 }, Enum.EasingStyle.Quad)
+                task.wait(2.6)
+                ring:Destroy()
+            end
+        end)
+    end
+
+    -- cincin gradient berputar rapat di sekitar avatar
+    local ring1 = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(CX, CY),
+        Size = UDim2.fromOffset(100, 100),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0, ZIndex = 9,
+    }, content)
+    circle(ring1)
+    local ring1s = new("UIStroke", {
+        Thickness = 2.5, Color = WHITE, Transparency = 0,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, ring1)
+    U.ringGrad = new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, T.Red),
+            ColorSequenceKeypoint.new(0.5, T.Gold),
+            ColorSequenceKeypoint.new(1, T.Red),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0),
+            NumberSequenceKeypoint.new(0.55, 0.1),
+            NumberSequenceKeypoint.new(0.75, 0.9),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+    }, ring1s)
+
+    -- cincin tipis kedua, putar berlawanan arah
+    local ring2 = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(CX, CY),
+        Size = UDim2.fromOffset(112, 112),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0, ZIndex = 9,
+    }, content)
+    circle(ring2)
+    local ring2s = new("UIStroke", {
+        Thickness = 1, Color = WHITE, Transparency = 0.1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, ring2)
+    U.ringGrad2 = new("UIGradient", {
+        Color = ColorSequence.new(T.Gold, T.RedGlow),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.3, 0.2),
+            NumberSequenceKeypoint.new(0.6, 1),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+    }, ring2s)
+
+    -- disc avatar
     local disc = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(EX, EY),
-        Size = UDim2.fromOffset(72, 72),
+        Position = UDim2.fromOffset(CX, CY),
+        Size = UDim2.fromOffset(84, 84),
         BackgroundColor3 = WHITE,
         BorderSizePixel = 0,
         ClipsDescendants = true,
         ZIndex = 10,
-    }, panel)
-    corner(disc, 36)
-    stroke(disc, T.Gold, 1.5, 0.1)
+    }, content)
+    circle(disc)
     new("UIGradient", {
         Color = ColorSequence.new(Color3.fromRGB(120, 16, 30), Color3.fromRGB(26, 5, 10)),
         Rotation = 135,
@@ -10008,17 +10032,17 @@ local function buildLoadingScreen(parent)
     local vhShadow = label(disc, {
         Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(2, 3),
         Text = "VH", TextColor3 = Color3.new(0, 0, 0), TextTransparency = 0.2,
-        Font = Enum.Font.GothamBlack, TextSize = 30, ZIndex = 11,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 11,
     })
     local vhDepth = label(disc, {
         Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(1, 1),
         Text = "VH", TextColor3 = T.Gold,
-        Font = Enum.Font.GothamBlack, TextSize = 30, ZIndex = 12,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 12,
     })
     local vhFace = label(disc, {
         Size = UDim2.fromScale(1, 1),
         Text = "VH", TextColor3 = WHITE,
-        Font = Enum.Font.GothamBlack, TextSize = 30, ZIndex = 13,
+        Font = Enum.Font.GothamBlack, TextSize = 34, ZIndex = 13,
     })
     local logoImg = new("ImageLabel", {
         Size = UDim2.fromScale(1, 1),
@@ -10028,7 +10052,7 @@ local function buildLoadingScreen(parent)
         Visible = false,
         ZIndex = 14,
     }, disc)
-    corner(logoImg, 36)
+    circle(logoImg)
 
     task.spawn(function()
         if type(VH_AVATAR) ~= "string" or VH_AVATAR == "" then return end
@@ -10048,86 +10072,71 @@ local function buildLoadingScreen(parent)
         end
     end)
 
-    -- info lisensi di bawah emblem
-    local kt = tostring((Shared and Shared.KeyType) or "FREE"):upper()
-    label(panel, {
-        Position = UDim2.fromOffset(0, 214),
-        Size = UDim2.new(1, 0, 0, 12),
-        Text = "LICENSE VERIFIED",
-        TextColor3 = T.Gold,
-        Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 10,
-    })
-    label(panel, {
-        Position = UDim2.fromOffset(0, 228),
-        Size = UDim2.new(1, 0, 0, 22),
-        Text = kt,
-        TextColor3 = WHITE,
-        Font = Enum.Font.GothamBlack, TextSize = 17, ZIndex = 10,
-    })
-    label(panel, {
-        Position = UDim2.fromOffset(10, 254),
-        Size = UDim2.new(1, -20, 0, 12),
-        Text = "@" .. ((Shared and Shared.LoginMode == "ACCOUNT" and Shared.AccountName) or LocalPlayer.DisplayName),
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamMedium, TextSize = 9,
-        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
-    })
+    -- ── ORBIT PARTIKEL (komet + ekor, ada efek 3D depan/belakang) ──
+    local TRAIL = 5
+    local orbitDefs = {
+        { rx = 56,  ry = 56, n = 2, sp =  1.7, size = 6, col = T.Gold,    phase = 0,   tilt = false },
+        { rx = 72,  ry = 72, n = 3, sp = -1.15, size = 5, col = T.RedGlow, phase = 0.6, tilt = false },
+        { rx = 104, ry = 34, n = 2, sp =  0.9, size = 5, col = WHITE,     phase = 0.3, tilt = true  },
+        { rx = 92,  ry = 26, n = 2, sp = -1.4, size = 4, col = T.Gold,    phase = 2.0, tilt = true  },
+    }
+    local orbits = {}
+    for oi, d in ipairs(orbitDefs) do
+        local o = { d = d, dots = {} }
+        for i = 1, d.n do
+            o.dots[i] = {}
+            for k = 0, TRAIL do
+                local f = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Size = UDim2.fromOffset(d.size, d.size),
+                    BackgroundColor3 = d.col,
+                    BorderSizePixel = 0,
+                    ZIndex = 15,
+                }, content)
+                circle(f)
+                if k == 0 then
+                    local halo = new("Frame", {
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        Size = UDim2.fromScale(3.2, 3.2),
+                        BackgroundColor3 = d.col,
+                        BackgroundTransparency = 0.82,
+                        BorderSizePixel = 0,
+                        ZIndex = 14,
+                    }, f)
+                    circle(halo)
+                end
+                o.dots[i][k + 1] = f
+            end
+        end
+        orbits[oi] = o
+    end
 
-    -- ═══════════════ PANEL KANAN ═══════════════
-    local RX = 16 + PW + 22
-    local RW = W - RX - 24
-
-    -- tag atas
-    U.liveDot = new("Frame", {
-        Position = UDim2.fromOffset(RX, 25),
-        Size = UDim2.fromOffset(7, 7),
-        BackgroundColor3 = T.Red,
-        BorderSizePixel = 0,
-        ZIndex = 10,
-    }, content)
-    corner(U.liveDot, 4)
-    label(content, {
-        Position = UDim2.fromOffset(RX + 14, 21),
-        Size = UDim2.fromOffset(150, 14),
-        Text = "SECURE CONNECTION",
-        TextColor3 = T.RedGlow,
-        Font = Enum.Font.GothamBold, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10,
-    })
-    label(content, {
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.fromOffset(RX + RW, 21),
-        Size = UDim2.fromOffset(120, 14),
-        Text = "PREMIUM ACCESS",
-        TextColor3 = T.Gold,
-        Font = Enum.Font.GothamBold, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 10,
-    })
-
-    -- brand: huruf muncul satu-satu
+    -- ═══════════════ BRAND ═══════════════
     local word = "VRILZHUB"
     local letters = {}
     local brandWrap = new("Frame", {
-        Position = UDim2.fromOffset(RX, 42),
-        Size = UDim2.fromOffset(RW, 38),
+        Position = UDim2.fromOffset(0, 196),
+        Size = UDim2.fromOffset(W, 36),
         BackgroundTransparency = 1,
         ZIndex = 10,
     }, content)
     new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 3),
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
         VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 3),
         SortOrder = Enum.SortOrder.LayoutOrder,
     }, brandWrap)
     for i = 1, #word do
         local l = label(brandWrap, {
-            Size = UDim2.fromOffset(0, 38),
+            Size = UDim2.fromOffset(0, 36),
             AutomaticSize = Enum.AutomaticSize.X,
             Text = word:sub(i, i),
             TextColor3 = WHITE,
             TextTransparency = 1,
             Font = Enum.Font.GothamBlack,
-            TextSize = 32,
+            TextSize = 30,
             LayoutOrder = i,
             ZIndex = 10,
         })
@@ -10136,39 +10145,43 @@ local function buildLoadingScreen(parent)
     end
 
     label(content, {
-        Position = UDim2.fromOffset(RX, 84),
-        Size = UDim2.fromOffset(RW, 12),
+        Position = UDim2.fromOffset(0, 234),
+        Size = UDim2.fromOffset(W, 12),
         Text = "MOUNT SOREYA   •   ROYAL EDITION",
         TextColor3 = T.Gold,
-        Font = Enum.Font.GothamBold, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10,
+        Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 10,
     })
 
-    do
-        local div = new("Frame", {
-            Position = UDim2.fromOffset(RX, 104),
-            Size = UDim2.fromOffset(RW, 1),
-            BackgroundColor3 = T.Gold,
-            BorderSizePixel = 0,
-            ZIndex = 10,
-        }, content)
-        new("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.1),
-                NumberSequenceKeypoint.new(0.7, 0.7),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }, div)
-    end
+    -- ═══════════════ STATUS + PERSEN ═══════════════
+    local PADX = 28
+    local BW = W - PADX * 2
 
-    -- persen gede
+    local statusLbl = label(content, {
+        Position = UDim2.fromOffset(PADX, 256),
+        Size = UDim2.fromOffset(BW - 70, 18),
+        Text = "",
+        TextColor3 = T.Text,
+        Font = Enum.Font.GothamBold, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
+    })
+    local subLbl = label(content, {
+        Position = UDim2.fromOffset(PADX, 275),
+        Size = UDim2.fromOffset(BW - 70, 13),
+        Text = "Please wait",
+        TextColor3 = T.Dim,
+        Font = Enum.Font.GothamMedium, TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
+    })
     local percentLbl = label(content, {
-        Position = UDim2.fromOffset(RX, 112),
-        Size = UDim2.fromOffset(140, 52),
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.fromOffset(W - PADX, 252),
+        Size = UDim2.fromOffset(70, 34),
         Text = "0%",
         TextColor3 = WHITE,
-        Font = Enum.Font.GothamBlack, TextSize = 46,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10,
+        Font = Enum.Font.GothamBlack, TextSize = 26,
+        TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 10,
     })
     new("UIGradient", {
         Color = ColorSequence.new({
@@ -10177,25 +10190,6 @@ local function buildLoadingScreen(parent)
         }),
         Rotation = 90,
     }, percentLbl)
-
-    local statusLbl = label(content, {
-        Position = UDim2.fromOffset(RX + 150, 124),
-        Size = UDim2.fromOffset(RW - 150, 18),
-        Text = "",
-        TextColor3 = T.Text,
-        Font = Enum.Font.GothamBold, TextSize = 12,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
-    })
-    local subLbl = label(content, {
-        Position = UDim2.fromOffset(RX + 150, 144),
-        Size = UDim2.fromOffset(RW - 150, 14),
-        Text = "Please wait",
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamMedium, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
-    })
 
     local statusToken = 0
     local function setStatus(text)
@@ -10216,100 +10210,86 @@ local function buildLoadingScreen(parent)
         end)
     end
 
-    -- bar segmen
-    local SEGS = 28
-    local segGap = 3
-    local segW = (RW - segGap * (SEGS - 1)) / SEGS
-    local barWrap = new("Frame", {
-        Position = UDim2.fromOffset(RX, 174),
-        Size = UDim2.fromOffset(RW, 14),
-        BackgroundTransparency = 1,
+    -- ═══════════════ PROGRESS BAR HALUS ═══════════════
+    local track = new("Frame", {
+        Position = UDim2.fromOffset(PADX, 298),
+        Size = UDim2.fromOffset(BW, 6),
+        BackgroundColor3 = T.Off,
+        BorderSizePixel = 0,
         ZIndex = 10,
     }, content)
-    new("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, segGap),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    }, barWrap)
+    circle(track)
+    stroke(track, T.Red, 1, 0.8)
 
-    local segs, segState = {}, {}
-    local function segColor(i)
-        return T.Red:Lerp(T.Gold, (i - 1) / (SEGS - 1))
-    end
-    for i = 1, SEGS do
-        local f = new("Frame", {
-            Size = UDim2.fromOffset(segW, 14),
-            BackgroundColor3 = T.Off,
-            BorderSizePixel = 0,
-            LayoutOrder = i,
-            ZIndex = 10,
-        }, barWrap)
-        corner(f, 3)
-        local s = stroke(f, segColor(i), 1, 1)
-        segs[i] = { f = f, s = s }
-        segState[i] = false
-    end
+    local fill = new("Frame", {
+        Size = UDim2.new(0, 0, 1, 0),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 11,
+    }, track)
+    circle(fill)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, T.Red),
+            ColorSequenceKeypoint.new(1, T.Gold),
+        }),
+    }, fill)
+    U.barShine = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, -20, 0.5, 0),
+        Size = UDim2.fromOffset(26, 20),
+        Rotation = 20,
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 0.6,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, fill)
 
-    local lit = 0
-    local function updateSegs(p)
-        local n = math.floor(p * SEGS + 0.0001)
-        if n == lit then return end
-        lit = n
-        for i = 1, SEGS do
-            local on = i <= n
-            if on ~= segState[i] then
-                segState[i] = on
-                tween(segs[i].f, 0.25, { BackgroundColor3 = on and segColor(i) or T.Off })
-                tween(segs[i].s, 0.25, { Transparency = on and 0.25 or 1 })
-            end
-        end
-    end
+    local head = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        Size = UDim2.fromOffset(16, 16),
+        BackgroundColor3 = T.Gold,
+        BackgroundTransparency = 0.6,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, track)
+    circle(head)
 
-    -- checklist 4 langkah
-    local stepDefs = {
-        "Authenticating license",
-        "Loading modules",
-        "Syncing server",
-        "Preparing interface",
-    }
+    -- ═══════════════ 4 CHIP LANGKAH ═══════════════
+    local stepDefs = { "License", "Modules", "Server", "Interface" }
     local rows = {}
-    local halfW = (RW - 8) / 2
+    local gap = 6
+    local chipW = (BW - gap * 3) / 4
     for i, name in ipairs(stepDefs) do
-        local col = (i - 1) % 2
-        local rw = math.floor((i - 1) / 2)
         local f = new("Frame", {
-            Position = UDim2.fromOffset(RX + col * (halfW + 8), 202 + rw * 32),
-            Size = UDim2.fromOffset(halfW, 26),
+            Position = UDim2.fromOffset(PADX + (i - 1) * (chipW + gap), 320),
+            Size = UDim2.fromOffset(chipW, 24),
             BackgroundColor3 = Color3.fromRGB(24, 7, 11),
             BorderSizePixel = 0,
             ZIndex = 10,
         }, content)
-        corner(f, 8)
-        local fs = stroke(f, T.Red, 1, 0.75)
+        circle(f)
+        local fs = stroke(f, T.Red, 1, 0.78)
         local dot = new("Frame", {
-            Position = UDim2.fromOffset(7, 6),
-            Size = UDim2.fromOffset(14, 14),
+            Position = UDim2.fromOffset(8, 8),
+            Size = UDim2.fromOffset(8, 8),
             BackgroundColor3 = T.Off,
             BorderSizePixel = 0,
             ZIndex = 11,
         }, f)
-        corner(dot, 7)
-        local glyph = label(dot, {
-            Size = UDim2.fromScale(1, 1),
-            Text = "",
-            TextColor3 = Color3.fromRGB(40, 20, 4),
-            Font = Enum.Font.GothamBlack, TextSize = 9, ZIndex = 12,
-        })
+        circle(dot)
         local tl = label(f, {
-            Position = UDim2.fromOffset(28, 0),
-            Size = UDim2.new(1, -32, 1, 0),
+            Position = UDim2.fromOffset(21, 0),
+            Size = UDim2.new(1, -24, 1, 0),
             Text = name,
             TextColor3 = T.Dim,
             Font = Enum.Font.GothamBold, TextSize = 9,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 11,
         })
-        rows[i] = { f = f, s = fs, dot = dot, g = glyph, t = tl }
+        rows[i] = { f = f, s = fs, dot = dot, t = tl }
     end
 
     local activeStep = 0
@@ -10317,13 +10297,11 @@ local function buildLoadingScreen(parent)
         activeStep = active
         for i, r in ipairs(rows) do
             if i < active then
-                r.g.Text = "✓"
-                tween(r.dot, 0.25, { BackgroundColor3 = T.Gold })
+                tween(r.dot, 0.25, { BackgroundColor3 = T.Gold, BackgroundTransparency = 0 })
                 tween(r.f, 0.25, { BackgroundColor3 = Color3.fromRGB(52, 34, 10) })
-                tween(r.s, 0.25, { Color = T.Gold, Transparency = 0.3 })
+                tween(r.s, 0.25, { Color = T.Gold, Transparency = 0.35 })
                 tween(r.t, 0.25, { TextColor3 = T.Gold })
             elseif i == active then
-                r.g.Text = ""
                 tween(r.dot, 0.25, { BackgroundColor3 = T.Red })
                 tween(r.f, 0.25, { BackgroundColor3 = T.RedDeep })
                 tween(r.s, 0.25, { Color = T.RedGlow, Transparency = 0.2 })
@@ -10332,69 +10310,70 @@ local function buildLoadingScreen(parent)
         end
     end
 
-    -- footer
-    label(content, {
-        Position = UDim2.fromOffset(RX, 282),
-        Size = UDim2.fromOffset(RW - 60, 12),
-        Text = "Welcome back, " .. LocalPlayer.DisplayName,
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamMedium, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 10,
-    })
-    label(content, {
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.fromOffset(RX + RW, 282),
-        Size = UDim2.fromOffset(60, 12),
-        Text = "v1.2",
-        TextColor3 = T.Dim,
-        Font = Enum.Font.GothamMedium, TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 10,
-    })
-
     -- ═══════════════ LOOP ANIMASI (1 koneksi) ═══════════════
     local targetP, displayP = 0, 0
     table.insert(conns, RunService.Heartbeat:Connect(function(dt)
         local t = os.clock()
 
         U.borderGrad.Rotation = (t * 80) % 360
-        U.eGlow.BackgroundTransparency = 0.84 + 0.08 * math.sin(t * 2)
-        U.liveDot.BackgroundTransparency = 0.5 + 0.5 * math.sin(t * 4)
+        U.ringGrad.Rotation = (t * 160) % 360
+        U.ringGrad2.Rotation = (-t * 110) % 360
+        U.glow.BackgroundTransparency = 0.84 + 0.08 * math.sin(t * 2)
+        U.glow.Size = UDim2.fromOffset(150 + math.sin(t * 2) * 8, 150 + math.sin(t * 2) * 8)
+        U.liveDot.BackgroundTransparency = 0.4 + 0.5 * (0.5 + 0.5 * math.sin(t * 4))
 
-        for _, s in ipairs(squares) do
-            s.f.Rotation = s.r0 + t * s.sp
+        U.aur1.Position = UDim2.fromOffset(110 + math.sin(t * 0.5) * 50, 80 + math.cos(t * 0.4) * 30)
+        U.aur2.Position = UDim2.fromOffset(340 + math.cos(t * 0.45) * 40, 300 + math.sin(t * 0.6) * 25)
+
+        -- orbit partikel
+        for _, o in ipairs(orbits) do
+            local d = o.d
+            local dirSign = (d.sp > 0) and 1 or -1
+            for i = 1, d.n do
+                local base = t * d.sp + (i - 1) * (math.pi * 2 / d.n) + d.phase
+                for k = 0, TRAIL do
+                    local f = o.dots[i][k + 1]
+                    local a = base - dirSign * k * 0.11
+                    local s, c = math.sin(a), math.cos(a)
+                    local depthScale = d.tilt and (0.7 + 0.3 * (s + 1) / 2) or 1
+                    local sz = math.max(1, d.size * (1 - k * 0.15) * depthScale)
+                    local tr = (k == 0) and 0.05 or (0.25 + k * 0.13)
+                    local z = 15
+                    if d.tilt and s < 0 then
+                        tr = math.min(1, tr + 0.35)
+                        z = 6
+                    end
+                    f.Position = UDim2.fromOffset(CX + c * d.rx, CY + s * d.ry)
+                    f.Size = UDim2.fromOffset(sz, sz)
+                    f.BackgroundTransparency = tr
+                    f.ZIndex = z
+                end
+            end
         end
 
-        U.aur1.Position = UDim2.fromOffset(320 + math.sin(t * 0.5) * 50, 70 + math.cos(t * 0.4) * 30)
-        U.aur2.Position = UDim2.fromOffset(480 + math.cos(t * 0.45) * 40, 270 + math.sin(t * 0.6) * 25)
-
-        local p2 = (t % 5) / 5
-        if p2 < 0.4 then
-            U.sheen.Position = UDim2.new(0, -40 + (p2 / 0.4) * (PW + 80), 0.5, 0)
-        else
-            U.sheen.Position = UDim2.new(0, -100, 0.5, 0)
-        end
-
-        -- titik langkah aktif berdenyut
+        -- langkah aktif berdenyut
         local r = rows[activeStep]
         if r then
-            r.dot.BackgroundTransparency = 0.45 + 0.45 * (0.5 + 0.5 * math.sin(t * 6))
+            r.dot.BackgroundTransparency = 0.4 * (0.5 + 0.5 * math.sin(t * 6))
         end
 
         -- progress halus
         displayP = displayP + (targetP - displayP) * math.min(1, dt * 3.5)
         if targetP >= 1 and displayP > 0.995 then displayP = 1 end
         percentLbl.Text = math.floor(displayP * 100 + 0.5) .. "%"
-        updateSegs(displayP)
+        fill.Size = UDim2.new(displayP, 0, 1, 0)
+        head.Position = UDim2.new(displayP, 0, 0.5, 0)
+        head.BackgroundTransparency = 0.55 + 0.15 * math.sin(t * 5)
+
+        local p = (t % 1.8) / 1.8
+        U.barShine.Position = UDim2.new(p * 1.4 - 0.2, 0, 0.5, 0)
     end))
 
     -- ═══════════════ SEQUENCE ═══════════════
     task.spawn(function()
-        -- intro sinematik: garis → melebar → card terbuka
-        tween(card, 0.4, { Size = UDim2.fromOffset(W, 2) }, Enum.EasingStyle.Quart)
-        task.wait(0.45)
-        tween(card, 0.6, { Size = UDim2.fromOffset(W, H) }, Enum.EasingStyle.Back)
-        task.wait(0.4)
+        -- intro: card membesar halus + isi fade in
+        tween(uiScale, 0.6, { Scale = scale }, Enum.EasingStyle.Back)
+        task.wait(0.25)
         tween(content, 0.5, { GroupTransparency = 0 })
 
         -- huruf brand muncul bergantian
@@ -10427,7 +10406,7 @@ local function buildLoadingScreen(parent)
             end
         end)
 
-        task.wait(0.9)
+        task.wait(0.8)
 
         local phases = {
             { step = 1, text = "Authenticating license", sub = "Verifying your access",     target = 0.22, dur = 1.6 },
@@ -10453,27 +10432,40 @@ local function buildLoadingScreen(parent)
         setStatus("Access granted")
         subLbl.Text = "Welcome to VRILZHUB"
 
-        -- flash emas
+        -- ledakan partikel kecil dari avatar
+        for i = 1, 18 do
+            local ang = (i / 18) * math.pi * 2
+            local sp = new("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromOffset(CX, CY),
+                Size = UDim2.fromOffset(4, 4),
+                BackgroundColor3 = (i % 2 == 0) and T.Gold or T.RedGlow,
+                BorderSizePixel = 0, ZIndex = 20,
+            }, content)
+            circle(sp)
+            tween(sp, 0.8, {
+                Position = UDim2.fromOffset(CX + math.cos(ang) * 130, CY + math.sin(ang) * 130),
+                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(1, 1),
+            }, Enum.EasingStyle.Quad)
+            task.delay(0.9, function() sp:Destroy() end)
+        end
         local flash = new("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundColor3 = T.Gold,
-            BackgroundTransparency = 0.65,
-            BorderSizePixel = 0,
-            ZIndex = 60,
+            BackgroundTransparency = 0.7,
+            BorderSizePixel = 0, ZIndex = 60,
         }, content)
         tween(flash, 0.7, { BackgroundTransparency = 1 })
         task.wait(1.0)
 
-        -- outro: fade → tutup jadi garis → hilang
+        -- outro: fade + mengecil halus
         alive = false
         for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
         tween(content, 0.3, { GroupTransparency = 1 })
-        task.wait(0.3)
-        tween(card, 0.4, { Size = UDim2.fromOffset(W, 2) }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+        tween(uiScale, 0.45, { Scale = scale * 0.9 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
         tween(dim, 0.5, { BackgroundTransparency = 1 })
-        task.wait(0.42)
-        tween(card, 0.3, { Size = UDim2.fromOffset(0, 2) }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-        task.wait(0.35)
+        task.wait(0.5)
 
         if holder then holder:Destroy() end
         if dim then dim:Destroy() end
