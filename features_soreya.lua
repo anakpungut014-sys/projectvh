@@ -1099,28 +1099,57 @@ local function summitVerifyCP(cpPos, tolerance)
     return dist <= tolerance, dist
 end
 
+-- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Auto Summit) ═══
+-- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
+local function summitReadLeaderCP()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local stat = ls and ls:FindFirstChild("Checkpoint")
+    if not stat then return nil, false end
+
+    local v = stat.Value
+    if type(v) == "string" and v:lower():find("summit") then
+        return #SummitCheckpoints + 1, true
+    end
+    local n = tonumber(v)
+    if not n then return nil, false end
+    return n, n > #SummitCheckpoints
+end
+
+-- CP dianggap kesentuh kalau leaderstats >= nomor CP (fallback: cek jarak)
+local function summitCPReached(cp)
+    local lsCP = summitReadLeaderCP()
+    if lsCP then
+        return lsCP >= cp.number
+    end
+    local ok = summitVerifyCP(cp.position)
+    return ok
+end
+
 local function summitTpToCP(cp, label, maxRetry)
     maxRetry = maxRetry or SummitCfg.MaxRetryPerCP
     for attempt = 1, maxRetry do
         if not SummitRun.enabled then return false end
-        summitTpFast(cp.position, label .. " (try " .. attempt .. ")")
+
+        summitTpFast(cp.position, label .. " (try " .. attempt .. "/" .. maxRetry .. ")")
         task.wait(0.15)
-        local ok, dist = summitVerifyCP(cp.position)
-        if ok then
-            SummitRun.status = label .. " ✅ (dist: " .. math.floor(dist) .. ")"
+
+        -- tunggu leaderstats update, maksimal 1 detik
+        local reached = false
+        for _ = 1, 10 do
+            if summitCPReached(cp) then
+                reached = true
+                break
+            end
+            task.wait(0.1)
+        end
+
+        if reached then
+            SummitRun.status = label .. " ✅ kesentuh"
             return true
         end
-        SummitRun.status = string.format("%s ❌ missed (dist: %d), retry %d/%d",
-            label, math.floor(dist), attempt, maxRetry)
-        task.wait(0.2)
-    end
 
-    local root = summitRoot()
-    if root then
-        root.CFrame = CFrame.new(cp.position + Vector3.new(0, SummitCfg.TPHeight, 0))
-        task.wait(0.3)
-        local ok, dist = summitVerifyCP(cp.position, 30)
-        return ok
+        SummitRun.status = string.format("%s ❌ belum kesentuh, retry %d/%d", label, attempt, maxRetry)
+        task.wait(0.2)
     end
     return false
 end
@@ -1213,6 +1242,21 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
     return false
 end
 
+-- ═══ KE BACKBC: ulangi sampai berhasil, TIDAK lari ke CP 1 ═══
+local function summitGoBackBC()
+    while SummitRun.enabled do
+        SummitRun.status = "🏠 Balik ke BackBC..."
+        local ok = summitBackBC(summitTpFast,
+            function() return SummitRun.enabled end,
+            function(t) SummitRun.status = t end,
+            true)
+        if ok then return true end
+        SummitRun.status = "🔄 BackBC belum kena, ulangi..."
+        task.wait(1.0)
+    end
+    return false
+end
+
 local function summitMainLoop()
     for i = math.floor(SummitCfg.StartRenderDelay), 1, -1 do
         if not SummitRun.enabled then return end
@@ -1220,22 +1264,27 @@ local function summitMainLoop()
         task.wait(1)
     end
 
-        -- ⭐ RESOLVE CP: leaderstats + validasi posisi real
+    -- kalau leaderstats sudah summit → ke BackBC dulu, jangan langsung CP 1
+    local _, atSummit = summitReadLeaderCP()
+    if atSummit then
+        if not summitGoBackBC() then return end
+        task.wait(SummitCfg.WaitAtBackBC)
+    end
+
     local startNum, reason = summitResolveStartCP()
     if startNum < 1 then startNum = 1 end
     if startNum > #SummitCheckpoints + 1 then startNum = 1 end   -- 21 = langsung summit
 
     SummitRun.status = "🚀 Mulai dari CP " .. startNum .. " (" .. reason .. ")"
-    
-    -- ⭐ NOTIF: "Lu lagi di CP X"
     summitNotifyCP(startNum)
 
     while SummitRun.enabled do
         SummitRun.loopCount += 1
         local n = SummitRun.loopCount
 
-        -- ⭐ Naik CP dari startNum sampai 20 — DELAY 2s PER CP
-                for i = startNum, #SummitCheckpoints do
+        -- naik CP satu-satu; kalau gagal, ULANGI CP yang sama
+        local i = startNum
+        while i <= #SummitCheckpoints do
             if not SummitRun.enabled then return end
             local cp = SummitCheckpoints[i]
 
@@ -1243,59 +1292,53 @@ local function summitMainLoop()
 
             local ok = summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP)
 
-            if not ok then
-                SummitRun.status = "🔄 CP " .. cp.number .. " gagal, ulangi..."
-                task.wait(1.0)
-                i = i - 1
-            else
-            SummitRun.status = "⏱️ CP " .. cp.number .. " done, tunggu 2s..."
+            if ok then
+                SummitRun.status = "⏱️ CP " .. cp.number .. " done, tunggu 2s..."
                 task.wait(SummitCfg.WaitBetweenCP)
+                i += 1
+            else
+                SummitRun.status = "🔄 CP " .. cp.number .. " belum kesentuh, ulangi CP yang sama..."
+                task.wait(1.0)
             end
         end
 
         if not SummitRun.enabled then return end
 
-        -- ⭐ Summit
+        -- SUMMIT (maksimal 5 percobaan)
         SummitRun.status = "⭐ Loop #" .. n .. " — SUMMIT"
         local summitReached = false
         for attempt = 1, 5 do
             if not SummitRun.enabled then return end
             summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")")
             task.wait(0.2)
+
+            local _, isSummit = summitReadLeaderCP()
             local root = summitRoot()
-            if root then
-                local dist = (root.Position - (SummitTopPos + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude
-                if dist <= 30 then
-                    summitReached = true
-                    break
-                end
+            local near = root and (root.Position - (SummitTopPos + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude <= 30
+            if isSummit or near then
+                summitReached = true
+                break
             end
         end
-        if not summitReached then
-            SummitRun.status = "⚠️ Summit gak kesentuh, skip"
-        else
+        if summitReached then
             SummitRun.summitCount += 1
+        else
+            SummitRun.status = "⚠️ Summit gak kesentuh, tetap ke BackBC"
         end
 
         task.wait(SummitCfg.SummitWaitBeforeReturn)
         if not SummitRun.enabled then return end
 
-        -- ⭐ Back BC
-        SummitRun.status = "🏠 Balik ke BackBC..."
-        summitBackBC(summitTpFast,
-            function() return SummitRun.enabled end,
-            function(t) SummitRun.status = t end)
+        -- habis summit WAJIB ke BackBC dulu
+        if not summitGoBackBC() then return end
         task.wait(SummitCfg.WaitAtBackBC)
 
         if not SummitRun.enabled then return end
 
-                -- ⭐ LOOP BERIKUTNYA: resolve ulang (leaderstats + posisi)
-        local newCP, newReason = summitResolveStartCP()
-        -- summit sukses = putaran baru dari CP 1, walau leaderstats belum direset game
-        if summitReached then newCP, newReason = 1, "putaran baru" end
-        startNum = newCP
-        SummitRun.status = "🔄 Loop berikutnya dari CP " .. newCP .. " (" .. newReason .. ")"
-        summitNotifyCP(newCP)
+        -- putaran baru selalu dari CP 1 (setelah BackBC berhasil)
+        startNum = 1
+        SummitRun.status = "🔄 Loop berikutnya dari CP 1 (putaran baru)"
+        summitNotifyCP(1)
 
         task.wait(0.5)
     end
