@@ -9723,19 +9723,11 @@ _G.VRILZ_Account = {
 }
 
 -- ============================================================
--- LOADING SCREEN v9 — "ROYAL SILK"
--- 520x292 (sama dengan key system).
--- TANPA BOLA: semua bentuk bulat dibuang (partikel, halo, ring,
--- dot, logo bulat). Diganti gaya card "Create Key" di web:
---   aurora ribbon, silk wave, rosette ukiran, bintang twinkle,
---   kilau diagonal, border berputar, bara berbentuk berlian.
--- SEMUA TEKS bergerak: huruf brand bergelombang + kilau emas,
---   semua label melayang halus + shimmer lewat.
--- Logic (Shared, buildMainWindow, Features.Init) TETAP.
---
+-- LOADING SCREEN v10 — "ROYAL SILK" (20 DETIK, TANPA BRACKET)
 -- GANTI seluruh fungsi buildLoadingScreen lama dengan ini.
--- Butuh variabel yang sudah ada di file: TweenService, RunService,
--- LocalPlayer, Shared, VH_AVATAR, buildMainWindow, notify.
+-- Perubahan:
+--   1. Bracket pojok (kiri atas, kanan atas, kiri bawah, kanan bawah) DIHAPUS
+--   2. Durasi total loading ± 20 detik (progress bar naik halus terus)
 -- ============================================================
 local function buildLoadingScreen(parent)
     local cam = workspace.CurrentCamera
@@ -10242,7 +10234,8 @@ local function buildLoadingScreen(parent)
     local cardEmbers = makeEmbers(content, math.max(8, math.floor(20 * P)), 3, 2, 4, 3.2, 6.5, 14)
 
     -- ═══════════════════════════════════════════════════════
-    -- FX BESAR: beam, scanline, bracket, edge glint, inner glow
+    -- FX BESAR: beam, scanline, edge glint, inner glow
+    -- (bracket pojok SUDAH DIHAPUS)
     -- ═══════════════════════════════════════════════════════
     U.beam = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -10292,27 +10285,6 @@ local function buildLoadingScreen(parent)
         Color = T.RedGlow, Thickness = 1, Transparency = 0.7,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, U.innerGlow)
-
-    local brackets = {}
-    local function bracket(cx, cy, sx, sy)
-        local len, th = 18, 2
-        local h = new("Frame", {
-            Position = UDim2.fromOffset(sx > 0 and cx or cx - len, sy > 0 and cy or cy - th),
-            Size = UDim2.fromOffset(len, th),
-            BackgroundColor3 = T.Gold, BorderSizePixel = 0, ZIndex = 45,
-        }, content)
-        local v = new("Frame", {
-            Position = UDim2.fromOffset(sx > 0 and cx or cx - th, sy > 0 and cy or cy - len),
-            Size = UDim2.fromOffset(th, len),
-            BackgroundColor3 = T.Gold, BorderSizePixel = 0, ZIndex = 45,
-        }, content)
-        brackets[#brackets + 1] = h
-        brackets[#brackets + 1] = v
-    end
-    bracket(5, 5, 1, 1)
-    bracket(W - 5, 5, -1, 1)
-    bracket(5, H - 5, 1, -1)
-    bracket(W - 5, H - 5, -1, -1)
 
     -- ═══════════════════════════════════════════════════════
     -- HEADER
@@ -11128,10 +11100,6 @@ local function buildLoadingScreen(parent)
             U.scan.Position = UDim2.fromOffset(0, sy)
             U.scanGlow.Position = UDim2.fromOffset(0, sy - 28)
 
-            -- bracket pulse
-            local bp = 0.1 + 0.4 * (0.5 + 0.5 * math.sin(t * 4))
-            for _, b in ipairs(brackets) do b.BackgroundTransparency = bp end
-
             -- header
             U.hdrGrad.Offset = Vector2.new(math.sin(t * 0.7) * 0.25, 0)
             U.lineGrad.Offset = Vector2.new(((t * 0.55) % 2) - 1, 0)
@@ -11269,9 +11237,9 @@ local function buildLoadingScreen(parent)
         end
     end))
 
-    -- ═══════════════ SEQUENCE ═══════════════
+    -- ═══════════════ SEQUENCE (± 20 DETIK) ═══════════════
     task.spawn(function()
-        -- slam masuk: card mendarat dari besar → normal
+        -- slam masuk: card mendarat dari besar → normal  (± 1.3 dtk)
         tween(uiScale, 0.5, { Scale = scale }, Enum.EasingStyle.Quart)
         task.wait(0.15)
         tween(content, 0.35, { GroupTransparency = 0 })
@@ -11294,18 +11262,29 @@ local function buildLoadingScreen(parent)
 
         task.wait(0.8)
 
+        -- total fase = 4.0 + 4.5 + 4.5 + 4.0 = 17 detik
+        -- + intro 1.3 + finale 1.1 + fade 0.5  ≈ 20 detik
         local phases = {
-            { step = 1, text = "Authenticating license", target = 0.22, dur = 2.0 },
-            { step = 2, text = "Loading modules",        target = 0.50, dur = 2.2 },
-            { step = 3, text = "Syncing server",         target = 0.76, dur = 2.2 },
-            { step = 4, text = "Preparing interface",    target = 1.00, dur = 2.0 },
+            { step = 1, text = "Authenticating license", target = 0.22, dur = 4.0 },
+            { step = 2, text = "Loading modules",        target = 0.50, dur = 4.5 },
+            { step = 3, text = "Syncing server",         target = 0.76, dur = 4.5 },
+            { step = 4, text = "Preparing interface",    target = 1.00, dur = 4.0 },
         }
+        local prevTarget = 0
         for _, ph in ipairs(phases) do
             setStep(ph.step)
             setStatus(ph.text)
-            targetP = ph.target
             impact()
-            task.wait(ph.dur)
+            -- progress naik halus sepanjang fase (bukan lompat lalu diam)
+            local t0 = os.clock()
+            while true do
+                local a = (os.clock() - t0) / ph.dur
+                if a >= 1 then break end
+                targetP = prevTarget + (ph.target - prevTarget) * a
+                task.wait(0.05)
+            end
+            targetP = ph.target
+            prevTarget = ph.target
         end
 
         local guard = 0
