@@ -2389,6 +2389,29 @@ local function soloAnchorAtCP()
     root.Anchored = false
 end
 
+-- ═══ TP KE CP + CEK + RETRY (khusus Solo) ═══
+local function soloTpToCP(cp, label)
+    local maxRetry = SummitCfg.MaxRetryPerCP
+    for attempt = 1, maxRetry do
+        if not SoloState.enabled then return false end
+
+        soloTpStepByStep(cp.position, label .. " (try " .. attempt .. ")")
+        task.wait(0.15)
+        soloAnchorAtCP()
+
+        local ok, dist = summitVerifyCP(cp.position)
+        if ok then
+            SoloState.status = label .. " ✅ (dist: " .. math.floor(dist) .. ")"
+            return true
+        end
+
+        SoloState.status = string.format("%s ❌ missed (dist: %d), retry %d/%d",
+            label, math.floor(dist), attempt, maxRetry)
+        task.wait(0.2)
+    end
+    return false
+end
+
 -- ═══ MAIN LOOP ═══
 local function soloMainLoop()
     for i = math.floor(SummitCfg.StartRenderDelay), 1, -1 do
@@ -2409,12 +2432,15 @@ local function soloMainLoop()
             local cp = SummitCheckpoints[i]
             SoloState.status = "🏔️ Solo Loop #" .. n .. " — CP " .. cp.number
 
-            soloTpStepByStep(cp.position, "CP " .. cp.number)
-            task.wait(0.15)
-            soloAnchorAtCP()
+                        local ok = soloTpToCP(cp, "CP " .. cp.number)
 
-            SoloState.status = "✅ CP " .. cp.number .. " done"
-            task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.5)
+            if ok then
+                SoloState.status = "✅ CP " .. cp.number .. " done"
+                task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.5)
+            else
+                SoloState.status = "⚠️ CP " .. cp.number .. " gagal setelah retry, lanjut"
+                task.wait(0.5)
+            end
         end
 
         if not SoloState.enabled then return end
