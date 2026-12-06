@@ -1146,7 +1146,7 @@ end
 -- Dipakai Auto Summit dan Solo Mode.
 -- Karakter harus benar-benar MENYENTUH part BackBC, bukan cuma melayang di atasnya.
 -- Berhasil = karakter sudah dipindah jauh oleh game.
-local function summitBackBC(tpFn, alive, setStatus)
+local function summitBackBC(tpFn, alive, setStatus, noFallback)
     -- dekati dulu supaya part-nya ter-load (StreamingEnabled)
     tpFn(SummitBackBCPos, "🏠 BackBC")
     task.wait(0.3)
@@ -1203,6 +1203,8 @@ local function summitBackBC(tpFn, alive, setStatus)
         task.wait(1.5)
         if moved() then return true end
     end
+
+        if noFallback then return false end
 
     -- cadangan 2: terbang manual ke area CP 1
     if not alive() then return false end
@@ -2389,25 +2391,74 @@ local function soloAnchorAtCP()
     root.Anchored = false
 end
 
+-- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Solo) ═══
+-- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
+local function soloReadLeaderCP()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local stat = ls and ls:FindFirstChild("Checkpoint")
+    if not stat then return nil, false end
+
+    local v = stat.Value
+    if type(v) == "string" and v:lower():find("summit") then
+        return #SummitCheckpoints + 1, true
+    end
+    local n = tonumber(v)
+    if not n then return nil, false end
+    return n, n > #SummitCheckpoints
+end
+
+-- CP dianggap kesentuh kalau leaderstats >= nomor CP (fallback: cek jarak)
+local function soloCPReached(cp)
+    local lsCP = soloReadLeaderCP()
+    if lsCP then
+        return lsCP >= cp.number
+    end
+    local ok = summitVerifyCP(cp.position)
+    return ok
+end
+
 -- ═══ TP KE CP + CEK + RETRY (khusus Solo) ═══
 local function soloTpToCP(cp, label)
     local maxRetry = SummitCfg.MaxRetryPerCP
     for attempt = 1, maxRetry do
         if not SoloState.enabled then return false end
 
-        soloTpStepByStep(cp.position, label .. " (try " .. attempt .. ")")
+        soloTpStepByStep(cp.position, label .. " (try " .. attempt .. "/" .. maxRetry .. ")")
         task.wait(0.15)
         soloAnchorAtCP()
 
-        local ok, dist = summitVerifyCP(cp.position)
-        if ok then
-            SoloState.status = label .. " ✅ (dist: " .. math.floor(dist) .. ")"
+        -- tunggu leaderstats update, maksimal 1 detik
+        local reached = false
+        for _ = 1, 10 do
+            if soloCPReached(cp) then
+                reached = true
+                break
+            end
+            task.wait(0.1)
+        end
+
+        if reached then
+            SoloState.status = label .. " ✅ kesentuh"
             return true
         end
 
-        SoloState.status = string.format("%s ❌ missed (dist: %d), retry %d/%d",
-            label, math.floor(dist), attempt, maxRetry)
+        SoloState.status = string.format("%s ❌ belum kesentuh, retry %d/%d", label, attempt, maxRetry)
         task.wait(0.2)
+    end
+    return false
+end
+
+-- ═══ KE BACKBC: ulangi sampai berhasil, TIDAK lari ke CP 1 ═══
+local function soloGoBackBC()
+    while SoloState.enabled do
+        SoloState.status = "🏠 Balik ke BackBC..."
+        local ok = summitBackBC(soloTpStepByStep,
+            function() return SoloState.enabled end,
+            function(t) SoloState.status = t end,
+            true)
+        if ok then return true end
+        SoloState.status = "🔄 BackBC belum kena, ulangi..."
+        task.wait(1.0)
     end
     return false
 end
@@ -2420,6 +2471,13 @@ local function soloMainLoop()
         task.wait(1)
     end
 
+    -- kalau leaderstats sudah summit → ke BackBC dulu, jangan langsung CP 1
+    local _, atSummit = soloReadLeaderCP()
+    if atSummit then
+        if not soloGoBackBC() then return end
+        task.wait(SummitCfg.WaitAtBackBC)
+    end
+
     local startNum = summitResolveStartCP()
     if startNum < 1 or startNum > #SummitCheckpoints + 1 then startNum = 1 end
 
@@ -2427,37 +2485,56 @@ local function soloMainLoop()
         SoloState.loopCount += 1
         local n = SoloState.loopCount
 
-        for i = startNum, #SummitCheckpoints do
+        -- naik CP satu-satu; kalau gagal, ULANGI CP yang sama
+        local i = startNum
+        while i <= #SummitCheckpoints do
             if not SoloState.enabled then return end
             local cp = SummitCheckpoints[i]
             SoloState.status = "🏔️ Solo Loop #" .. n .. " — CP " .. cp.number
 
-                        local ok = soloTpToCP(cp, "CP " .. cp.number)
+            local ok = soloTpToCP(cp, "CP " .. cp.number)
 
             if ok then
                 SoloState.status = "✅ CP " .. cp.number .. " done"
                 task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.5)
+                i += 1
             else
-                SoloState.status = "⚠️ CP " .. cp.number .. " gagal setelah retry, lanjut"
+                SoloState.status = "🔄 CP " .. cp.number .. " belum kesentuh, ulangi CP yang sama..."
                 task.wait(0.5)
             end
         end
 
         if not SoloState.enabled then return end
 
+        -- SUMMIT (maksimal 5 percobaan)
         SoloState.status = "⭐ Loop #" .. n .. " — SUMMIT"
-        soloTpStepByStep(SummitTopPos, "SUMMIT")
-        task.wait(0.15)
-        soloAnchorAtCP()
-        SoloState.summitCount += 1
+        local summitReached = false
+        for attempt = 1, 5 do
+            if not SoloState.enabled then return end
+            soloTpStepByStep(SummitTopPos, "SUMMIT (try " .. attempt .. ")")
+            task.wait(0.15)
+            soloAnchorAtCP()
+
+            local _, isSummit = soloReadLeaderCP()
+            local r = soloRoot()
+            local near = r and (r.Position - (SummitTopPos + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude <= 30
+            if isSummit or near then
+                summitReached = true
+                break
+            end
+            task.wait(0.3)
+        end
+        if summitReached then
+            SoloState.summitCount += 1
+        else
+            SoloState.status = "⚠️ Summit gak kesentuh, tetap ke BackBC"
+        end
 
         task.wait(SummitCfg.SummitWaitBeforeReturn)
         if not SoloState.enabled then return end
 
-        SoloState.status = "🏠 Balik ke BackBC..."
-        summitBackBC(soloTpStepByStep,
-            function() return SoloState.enabled end,
-            function(t) SoloState.status = t end)
+        -- habis summit WAJIB ke BackBC dulu
+        if not soloGoBackBC() then return end
         task.wait(SummitCfg.WaitAtBackBC)
 
         startNum = 1
