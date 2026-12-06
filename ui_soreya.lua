@@ -5515,30 +5515,73 @@ do
 end
 
 -- ============================================================
--- 🏔 AUTO SUMMIT TAB — toggle + dropdown + current CP label
+-- 🏔 AUTO SUMMIT TAB — kiri: kontrol | kanan: speed mode + status
 -- ============================================================
 do
     local summitPage, summitLeft, summitRight = createTwoColumnPage("AutoSummit")
     pages.AutoSummit = summitPage
 
-    local summitCard, summitContent = makeCard(summitLeft, "Auto Summit", 1)
+    local summitCard, summitContent = makeCard(summitLeft, "🏔 Auto Summit", 1)
+    local cpCard, cpContent = makeCard(summitLeft, "📍 Start CP", 2)
+    local speedCard, speedContent = makeCard(summitRight, "⚡ Speed Mode", 1)
+    local statCard, statContent = makeCard(summitRight, "📊 Live Status", 2)
 
-    -- ⭐ LABEL "CURRENT CP" (auto-update dari leaderstats)
-    local cpCurrentLabel = Instance.new("TextLabel")
-    cpCurrentLabel.Size = UDim2.new(1, 0, 0, 20)
-    cpCurrentLabel.BackgroundTransparency = 1
-    cpCurrentLabel.Text = "📍 Current CP: --"
-    cpCurrentLabel.TextColor3 = C.Accent
-    cpCurrentLabel.Font = Enum.Font.GothamBold
-    cpCurrentLabel.TextSize = CFG.FONT_MED
-    cpCurrentLabel.TextXAlignment = Enum.TextXAlignment.Left
-    cpCurrentLabel.LayoutOrder = 2
-    cpCurrentLabel.ZIndex = 3
-    cpCurrentLabel.Parent = summitContent
-    registerTheme(cpCurrentLabel, "Accent", "TextColor3")
+    -- helper: teks
+    local function text(parent, order, value, colorKey, size, height)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(1, 0, 0, height or 16)
+        l.BackgroundTransparency = 1
+        l.Text = value
+        l.TextColor3 = C[colorKey]
+        l.Font = Enum.Font.GothamBold
+        l.TextSize = size or CFG.FONT_MUTED
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.TextTruncate = Enum.TextTruncate.AtEnd
+        l.LayoutOrder = order
+        l.ZIndex = 3
+        l.Parent = parent
+        registerTheme(l, colorKey, "TextColor3")
+        return l
+    end
 
-    -- ⭐ Toggle Auto Summit
-    makeToggle(summitContent, "Enable Auto Summit (ALL)", false, function(v)
+    -- helper: wadah supaya urutan toggle / dropdown rapi
+    local function slot(parent, order, height)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1, 0, 0, height)
+        f.BackgroundTransparency = 1
+        f.LayoutOrder = order
+        f.ZIndex = 3
+        f.Parent = parent
+        return f
+    end
+
+    -- helper: kotak berbingkai
+    local function box(parent, order, height)
+        local f = slot(parent, order, height)
+        f.BackgroundColor3 = C.Surface3
+        f.BackgroundTransparency = 0.5
+        f.BorderSizePixel = 0
+        registerTheme(f, "Surface3", "BackgroundColor3")
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 9)
+        c.Parent = f
+        local s = Instance.new("UIStroke")
+        s.Color = C.Accent
+        s.Thickness = 1
+        s.Transparency = 0.5
+        s.Parent = f
+        registerTheme(s, "Accent", "Color")
+        local p = Instance.new("UIPadding")
+        p.PaddingLeft = UDim.new(0, 10)
+        p.PaddingRight = UDim.new(0, 10)
+        p.Parent = f
+        return f
+    end
+
+    -- ═══ KIRI: Current CP + toggle ═══
+    local cpCurrentLabel = text(box(summitContent, 1, 34), 1, "📍 Current CP: --", "Accent", CFG.FONT_MED, 34)
+
+    makeToggle(slot(summitContent, 2, CFG.TOGGLE_H), "Enable Auto Summit (ALL)", false, function(v)
         Shared.AutoSummit_Enabled = v
         if v then
             notify("🏔 Auto Summit: ON", "success")
@@ -5547,72 +5590,39 @@ do
         end
     end, "AutoSummit_Enabled")
 
-    -- ════════════════════════════════════════════════════════════
-    -- ⭐ PATCH C — Solo Mode Toggle + Lock Loop
-    -- ════════════════════════════════════════════════════════════
-
-    -- Toggle Solo Mode (Clone @ CP1)
-    makeToggle(summitContent, "Solo Mode (Clone @ CP1)", false, function(v)
+    makeToggle(slot(summitContent, 3, CFG.TOGGLE_H), "Solo Mode (Clone @ CP1)", false, function(v)
         if v and Shared.AutoSummit_Enabled then
             Shared.SoloSummit_Enabled = false
-            if _G.VRILZ_Notify then
-                _G.VRILZ_Notify("⚠ Disable Auto Summit first!", "error")
-            end
+            notify("⚠ Disable Auto Summit first!", "error")
             return
         end
         Shared.SoloSummit_Enabled = v
         if v then Shared.AutoSummit_Enabled = false end
-        if _G.VRILZ_Notify then
-            _G.VRILZ_Notify("🏔 Solo Mode: " .. (v and "ON" or "OFF"),
-                v and "success" or "info")
-        end
+        notify("🏔 Solo Mode: " .. (v and "ON" or "OFF"), v and "success" or "info")
     end, "SoloSummit_Enabled")
 
-    -- Lock loop: Solo ON → lock Auto Summit, Auto Summit ON → lock Solo
     task.spawn(function()
         while summitContent.Parent do
             task.wait(0.3)
-            local autoOn = Shared.AutoSummit_Enabled == true
-            local soloOn = Shared.SoloSummit_Enabled == true
             if _G.VRILZ_LockToggleByKey then
-                _G.VRILZ_LockToggleByKey("AutoSummit_Enabled", soloOn,
+                _G.VRILZ_LockToggleByKey("AutoSummit_Enabled", Shared.SoloSummit_Enabled == true,
                     "Disable Solo Mode first")
-                _G.VRILZ_LockToggleByKey("SoloSummit_Enabled", autoOn,
+                _G.VRILZ_LockToggleByKey("SoloSummit_Enabled", Shared.AutoSummit_Enabled == true,
                     "Disable Auto Summit first")
             end
         end
     end)
 
-    -- ⬇️ BARIS INI TETAP ADA
-    -- ⭐ Label Dropdown Start CP
-    local cpLabel = Instance.new("TextLabel")
+    -- ═══ KIRI: Start CP ═══
+    text(cpContent, 1, "Start CP (override):", "Muted")
 
-    -- ⭐ Label Dropdown Start CP
-    local cpLabel = Instance.new("TextLabel")
-    cpLabel.Size = UDim2.new(1, 0, 0, 14)
-    cpLabel.BackgroundTransparency = 1
-    cpLabel.Text = "Start CP (override):"
-    cpLabel.TextColor3 = C.Muted
-    cpLabel.Font = Enum.Font.GothamBold
-    cpLabel.TextSize = CFG.FONT_MUTED
-    cpLabel.TextXAlignment = Enum.TextXAlignment.Left
-    cpLabel.LayoutOrder = 3
-    cpLabel.ZIndex = 3
-    cpLabel.Parent = summitContent
-    registerTheme(cpLabel, "Muted", "TextColor3")
-
-    -- ⭐ Dropdown Start CP (CP 1-20)
     local savedCP = 1
     if readfile and isfile then
         local ok, exists = pcall(isfile, "vrilz_summit_cp.txt")
         if ok and exists then
             local okRead, content = pcall(readfile, "vrilz_summit_cp.txt")
-            if okRead and content then
-                local num = tonumber(content)
-                if num and num >= 1 and num <= 20 then
-                    savedCP = num
-                end
-            end
+            local num = okRead and tonumber(content)
+            if num and num >= 1 and num <= 20 then savedCP = num end
         end
     end
     Shared.AutoSummit_StartCP = savedCP
@@ -5620,18 +5630,40 @@ do
     local cpItems = {}
     for i = 1, 20 do cpItems[i] = "CP " .. i end
 
-    local cpDropdown = makeDropdownGlobal(summitContent, cpItems, "CP " .. savedCP, function(selected)
+    local cpDropdown = makeDropdownGlobal(cpContent, cpItems, "CP " .. savedCP, function(selected)
         local num = tonumber(selected:match("%d+")) or 1
         Shared.AutoSummit_StartCP = num
-        if writefile then
-            pcall(writefile, "vrilz_summit_cp.txt", tostring(num))
-        end
+        if writefile then pcall(writefile, "vrilz_summit_cp.txt", tostring(num)) end
         notify("🏔 Start CP: " .. selected, "info")
-        print("[AUTO SUMMIT] Start CP saved:", num)
     end)
-    cpDropdown.LayoutOrder = 4
+    cpDropdown.LayoutOrder = 2
 
-    -- ⭐ AUTO-UPDATE: Current CP label + Dropdown
+    -- ═══ KANAN: Speed Mode ═══
+    local MODES = { "Low", "Medium", "High" }
+
+    local function speedPicker(order, title, sharedKey, studs)
+        Shared[sharedKey] = Shared[sharedKey] or "Low"
+        text(speedContent, order, title, "Text", CFG.FONT_LABEL, 18)
+        local holder = slot(speedContent, order + 1, CFG.DROPDOWN_H)
+        local info
+        makeDropdownGlobal(holder, MODES, Shared[sharedKey], function(selected)
+            Shared[sharedKey] = selected
+            info.Text = studs[selected] .. " studs per langkah"
+            notify("⚡ " .. title .. ": " .. selected .. " (" .. studs[selected] .. " studs)", "success")
+        end)
+        info = text(speedContent, order + 2, studs[Shared[sharedKey]] .. " studs per langkah", "Muted", CFG.FONT_SMALL, 14)
+    end
+
+    -- angka studs di sini cuma tampilan; yang dipakai ada di features (SummitCfg)
+    speedPicker(1, "Summit Mode", "AutoSummit_SpeedMode", { Low = 40, Medium = 60, High = 80 })
+    speedPicker(4, "Solo Mode", "SoloSummit_SpeedMode", { Low = 60, Medium = 80, High = 100 })
+
+    -- ═══ KANAN: Live Status ═══
+    local autoLbl = text(box(statContent, 1, 30), 1, "Auto: Idle", "Text", CFG.FONT_SMALL, 30)
+    local soloLbl = text(box(statContent, 2, 30), 1, "Solo: Idle", "Text", CFG.FONT_SMALL, 30)
+    local countLbl = text(statContent, 3, "⭐ Total summit: 0", "Accent2", CFG.FONT_LABEL, 18)
+
+    -- ═══ AUTO-UPDATE: current CP, dropdown, status ═══
     task.spawn(function()
         local lastCP = -1
         while summitContent.Parent do
@@ -5643,7 +5675,6 @@ do
                 if cpNum ~= lastCP then
                     lastCP = cpNum
                     cpCurrentLabel.Text = "📍 Current CP: " .. cpNum
-                    -- Update dropdown juga
                     Shared.AutoSummit_StartCP = cpNum
                     if _G.VRILZ_UpdateSummitDropdown then
                         pcall(_G.VRILZ_UpdateSummitDropdown, cpNum)
@@ -5652,16 +5683,18 @@ do
             else
                 cpCurrentLabel.Text = "📍 Current CP: --"
             end
+
+            local auto, solo = _G.VRILZ_SummitState, _G.VRILZ_SoloState
+            autoLbl.Text = "Auto: " .. ((auto and auto.enabled) and tostring(auto.status) or "OFF")
+            soloLbl.Text = "Solo: " .. ((solo and solo.enabled) and tostring(solo.status) or "OFF")
+            countLbl.Text = "⭐ Total summit: " .. (((auto and auto.summitCount) or 0) + ((solo and solo.summitCount) or 0))
         end
     end)
 
-    -- ⭐ REGISTER update function buat Features
     _G.VRILZ_UpdateSummitDropdown = function(num)
         if cpDropdown then
             local lbl = cpDropdown:FindFirstChildOfClass("TextLabel")
-            if lbl then
-                lbl.Text = "CP " .. tostring(num)
-            end
+            if lbl then lbl.Text = "CP " .. tostring(num) end
         end
     end
 end
