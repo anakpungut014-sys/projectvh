@@ -9931,16 +9931,6 @@ local function buildLoadingScreen(parent)
         streaks[i] = { f = f, x = rng:NextNumber(), y = rr(-0.2, 1.2), spd = rr(0.06, 0.24) }
     end
 
-    local glow = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset((W + 60) * scale, (H + 60) * scale),
-        BackgroundColor3 = C.Red,
-        BackgroundTransparency = 0.9,
-        BorderSizePixel = 0, ZIndex = 299,
-    }, parent)
-    corner(glow, 34)
-
     local holder = new("Frame", {
         Name = "LoadingScreen",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -9969,7 +9959,7 @@ local function buildLoadingScreen(parent)
         Rotation = 120,
     }, card)
     local cardStroke = new("UIStroke", {
-        Thickness = 2, Color = WHITE, Transparency = 0,
+        Thickness = 2.5, Color = WHITE, Transparency = 0,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, card)
     local borderGrad = new("UIGradient", {
@@ -10001,6 +9991,17 @@ local function buildLoadingScreen(parent)
         new("UIGradient", { Transparency = taper(i == 1 and 0.82 or 0.92) }, f)
         cAur[i] = f
     end
+
+    local innerGlow = new("Frame", {
+        Position = UDim2.fromOffset(4, 4),
+        Size = UDim2.fromOffset(W - 8, H - 8),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 44,
+    }, content)
+    corner(innerGlow, 17)
+    local innerStroke = new("UIStroke", {
+        Color = C.Glow, Thickness = 2, Transparency = 0.6,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, innerGlow)
 
     local sweep = new("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -10074,7 +10075,7 @@ local function buildLoadingScreen(parent)
     local brand = new("Frame", {
         Position = UDim2.fromOffset(78, 17),
         Size = UDim2.fromOffset(240, 28),
-        BackgroundTransparency = 1, ZIndex = 6,
+        BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 6,
     }, content)
     local bx = 0
     for i = 1, #word do
@@ -10363,6 +10364,14 @@ local function buildLoadingScreen(parent)
         sparkles[i] = { f = f, x = rng:NextNumber(), y = rng:NextNumber(), ph = rr(0, 6.28), spd = rr(0.8, 1.8) }
     end
 
+    task.spawn(function()
+        task.wait(1.2)
+        while alive do
+            ring(content, 43, 41, C.Gold, 110, 1.0, 1.5, 4)
+            task.wait(1.3)
+        end
+    end)
+
     local targetP, displayP, lastMile = 0, 0, 0
     local shakeT, shakeAmp = 0, 0
     local sparkAcc = 0
@@ -10389,7 +10398,7 @@ local function buildLoadingScreen(parent)
             local t = os.clock()
 
             for _, s in ipairs(streaks) do
-                s.y = s.y - dt * s.spd
+                s.y = s.y - dt * s.spd * (1 + displayP * 3)
                 if s.y < -0.35 then
                     s.y = 1.15
                     s.x = rng:NextNumber()
@@ -10401,7 +10410,8 @@ local function buildLoadingScreen(parent)
                     vp.X * (0.2 + 0.3 * i) + math.sin(t * (0.2 + i * 0.06) + i) * vp.X * 0.12, vp.Y * 0.5)
                 f.Rotation = 16 + i * 10 + math.sin(t * 0.3 + i * 2) * 8
             end
-            glow.BackgroundTransparency = 0.88 + 0.05 * math.sin(t * 2)
+            innerStroke.Transparency = 0.4 + 0.3 * (0.5 + 0.5 * math.sin(t * 2.6))
+            innerStroke.Thickness = 2 + displayP * 1.5
 
             borderGrad.Rotation = (t * 100) % 360
             for i, f in ipairs(cAur) do
@@ -10424,6 +10434,7 @@ local function buildLoadingScreen(parent)
             else
                 holder.Position = UDim2.fromScale(0.5, 0.5)
             end
+            holder.Rotation = math.sin(t * 0.9) * 0.6
 
             local beat = math.sin(t * 3)
             logoStroke.Transparency = 0.3 + 0.25 * beat
@@ -10497,7 +10508,7 @@ local function buildLoadingScreen(parent)
             end
 
             if displayP > 0.001 and displayP < 0.999 then
-                sparkAcc = sparkAcc + dt * 50
+                sparkAcc = sparkAcc + dt * (50 + displayP * 60)
             end
             while sparkAcc >= 1 do
                 sparkAcc = sparkAcc - 1
@@ -10551,7 +10562,10 @@ local function buildLoadingScreen(parent)
         for i, ph in ipairs(phases) do
             activeIdx = i
             setStatus(ph.text)
-            shake(0.2, 1.5)
+            shake(0.3, 3.5)
+            screenFlash(C.Red, 0.88, 0.45)
+            ring(content, W / 2, H / 2, C.Glow, 560, 0.8, 2.5, 30)
+            burst(content, W / 2, H / 2, 18, 200, 31)
             barFlash.BackgroundTransparency = 0.3
             tween(barFlash, 0.5, { BackgroundTransparency = 1 })
             ring(content, BX + displayP * BW, BY + 4, C.Gold, 80, 0.6, 2, 14)
@@ -10595,8 +10609,8 @@ local function buildLoadingScreen(parent)
         alive = false
         for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
         if fx then fx:Destroy() end
-        if glow then glow:Destroy() end
         holder.Position = UDim2.fromScale(0.5, 0.5)
+        holder.Rotation = 0
         tween(content, 0.3, { GroupTransparency = 1 })
         tween(uiScale, 0.45, { Scale = scale * 1.2 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
         tween(dim, 0.5, { BackgroundTransparency = 1 })
