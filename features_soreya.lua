@@ -2706,6 +2706,15 @@ do
     end
     
     local function awFlat(v) return Vector3.new(v.X, 0, v.Z) end
+        local awDir = nil
+    local function awMove(dir)
+        awDir = dir
+        if dir == nil then
+            local ch = LocalPlayer.Character
+            local h = ch and ch:FindFirstChildOfClass("Humanoid")
+            if h then pcall(function() h:Move(Vector3.zero, false) end) end
+        end
+    end
 
     local function awChar()
         local root = summitRoot()
@@ -2838,10 +2847,10 @@ do
 
             local d = awFlat(pos - root.Position)
             if d.Magnitude <= radius then
-                hum:Move(Vector3.zero, false)
+                awMove(nil)
                 return true
             end
-            hum:Move(d.Unit, false)
+            awMove(d.Unit)
 
             if lastP == nil or (root.Position - lastP).Magnitude > 1.5 then
                 lastP = root.Position
@@ -2852,9 +2861,8 @@ do
             end
             RunService.Heartbeat:Wait()
         end
-        local _, hum = awChar()
-        if hum then hum:Move(Vector3.zero, false) end
-        return false
+awMove(nil)
+return false
     end
 
     -- jalan sepanjang 1 segmen yang sudah direkam. return true kalau CP kesentuh
@@ -2887,7 +2895,7 @@ do
             end
             if i > #frames then break end
 
-            hum:Move(flat.Unit, false)
+           awMove(flat.Unit)
 
             -- anti nyangkut: loncat → lompat ke titik berikutnya (tetap jalan, bukan TP)
             if lastP == nil or (root.Position - lastP).Magnitude > 1.5 then
@@ -2908,8 +2916,7 @@ do
             RunService.Heartbeat:Wait()
         end
 
-        local _, hum = awChar()
-        if hum then hum:Move(Vector3.zero, false) end
+awMove(nil)
         if not AW.enabled then return false, "stopped" end
 
         -- validasi kesentuh (tunggu leaderstats), tetap tanpa TP
@@ -3004,6 +3011,12 @@ do
         RunService.Heartbeat:Connect(function()
             if AW.recording then pcall(awRecordStep) end
         end)
+                pcall(function() RunService:UnbindFromRenderStep("VRILZ_AutoWalkMove") end)
+        RunService:BindToRenderStep("VRILZ_AutoWalkMove", Enum.RenderPriority.Last.Value, function()
+            if not AW.enabled or not awDir then return end
+            local _, hum = awChar()
+            if hum then hum:Move(awDir, false) end
+        end)
 
         task.spawn(function()
             while true do
@@ -3021,16 +3034,16 @@ do
                         end
                         AW.enabled = true
                         AW.status = "🚀 Starting..."
-                        task.spawn(function()
-                            pcall(awMainLoop)
-                            local _, hum = awChar()
-                            if hum then hum:Move(Vector3.zero, false) end
-                        end)
+task.spawn(function()
+    pcall(awMainLoop)
+    awMove(nil)
+end)
                     end
-                elseif not want and AW.enabled then
-                    AW.enabled = false
-                    AW.status = "⏹ Stopped"
-                end
+elseif not want and AW.enabled then
+    AW.enabled = false
+    AW.status = "⏹ Stopped"
+    awMove(nil)
+end
             end
         end)
 
