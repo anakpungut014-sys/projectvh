@@ -2683,14 +2683,28 @@ do
         if ok3 and type(t) == "table" and t._v == AW_VER then AW.data = t end
     end
 
-    -- CP sekarang dari leaderstats (21 = summit)
+        -- CP sekarang dari leaderstats: 0 = Base Camp, 1..20 = CP, 21 = Summit
     local function awCurCP()
-        local n, isS = summitReadLeaderCP()
-        if n == nil then return nil end
-        if isS then return 21 end
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        local stat = ls and ls:FindFirstChild("Checkpoint")
+        if not stat then return nil end
+
+        local v = stat.Value
+        if type(v) == "number" then
+            if v > #SummitCheckpoints then return 21 end
+            return math.max(0, v)
+        end
+
+        local s = tostring(v):lower()
+        if s:find("summit") then return 21 end
+        if s:find("base") or s:find("camp") or s:match("^%s*bc%s*$") then return 0 end
+
+        local n = tonumber(s:match("%d+"))
+        if not n then return nil end
+        if n > #SummitCheckpoints then return 21 end
         return n
     end
-
+    
     local function awFlat(v) return Vector3.new(v.X, 0, v.Z) end
 
     local function awChar()
