@@ -2633,6 +2633,236 @@ local function initSoloSummit()
     _G.VRILZ_SoloState = SoloState
 end
 
+-- ============================================================
+-- 🚶 AUTO WALK (RECORD & REPLAY)
+-- ============================================================
+local initAutoWalk
+do
+    local HS = game:GetService("HttpService")
+    local AW_FILE = "vrilz_autowalk.json"
+    local AW = {
+        enabled = false, recording = false, status = "Idle",
+        data = {},            -- ["1".."20"] = CP, ["21"] = Summit
+        buf = {}, lastCP = 0, t0 = 0, lastSample = 0, target = nil,
+        summitCount = 0,
+    }
+
+    local function awHasRecord()
+        for n = 1, 21 do
+            local f = AW.data[tostring(n)]
+            if f and #f > 2 then return true end
+        end
+        return false
+    end
+
+    local function awSave()
+        if not writefile then return end
+        pcall(function() writefile(AW_FILE, HS:JSONEncode(AW.data)) end)
+    end
+
+    local function awLoad()
+        if not (readfile and isfile) then return end
+        local ok, ex = pcall(isfile, AW_FILE)
+        if not (ok and ex) then return end
+        local ok2, raw = pcall(readfile, AW_FILE)
+        if not ok2 then return end
+        local ok3, t = pcall(function() return HS:JSONDecode(raw) end)
+        if ok3 and type(t) == "table" then AW.data = t end
+    end
+
+    -- CP sekarang dari leaderstats (21 = summit)
+    local function awCurCP()
+        local n, isS = summitReadLeaderCP()
+        if n == nil then return nil end
+        if isS then return 21 end
+        return n
+    end
+
+    -- ═══ RECORD ═══
+    local function awStopRecord(msg)
+        AW.recording = false
+        awSave()
+        AW.status = msg or "⏹ Record stop"
+    end
+
+    local function awStartRecord(target)
+        if AW.enabled or Shared.AutoSummit_Enabled == true or Shared.SoloSummit_Enabled == true then
+            return false, "Matikan Auto Walk / Auto Summit / Solo dulu"
+        end
+        AW.target = target            -- nil = semua, angka = 1..21
+        AW.buf = {}
+        AW.lastCP = awCurCP() or 0
+        AW.t0 = os.clock()
+        AW.lastSample = 0
+        AW.recording = true
+        AW.status = "🔴 Recording → " .. (AW.lastCP + 1 >= 21 and "Summit" or ("CP " .. (AW.lastCP + 1)))
+        return true
+    end
+
+    local function awRecordStep()
+        local root = summitRoot()
+        local ch = LocalPlayer.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
+
+        -- deteksi CP / Summit
+        local cp = awCurCP()
+        if AW.lastCP == 20 and (not cp or cp < 21) then
+            if (root.Position - SummitTopPos).Magnitude <= 30 then cp = 21 end
+        end
+        if cp and cp ~= AW.lastCP then
+            local seg = AW.lastCP + 1
+            if cp == seg and #AW.buf > 2 and (AW.target == nil or AW.target == seg) then
+                AW.data[tostring(seg)] = AW.buf
+                awSave()
+                if AW.target == seg or seg == 21 then
+                    awStopRecord(seg == 21 and "✅ Summit tersimpan" or ("✅ CP " .. seg .. " tersimpan"))
+                    return
+                end
+            end
+            AW.buf = {}
+            AW.t0 = os.clock()
+            AW.lastCP = cp
+            AW.status = "🔴 Recording → " .. (cp + 1 >= 21 and "Summit" or ("CP " .. (cp + 1)))
+        end
+
+        -- sampling 20x/detik
+        local now = os.clock()
+        if now - AW.lastSample < 0.05 then return end
+        AW.lastSample = now
+        if AW.target and AW.target ~= AW.lastCP + 1 then return end
+
+        local jmp = (hum:GetState() == Enum.HumanoidStateType.Jumping) and 1 or 0
+        local p = root.Position
+        local _, ry = root.CFrame:ToEulerAnglesYXZ()
+        AW.buf[#AW.buf + 1] = { now - AW.t0, p.X, p.Y, p.Z, ry, jmp }
+    end
+
+    -- ═══ PLAYBACK ═══
+    local function frameCF(f) return CFrame.new(f[2], f[3], f[4]) * CFrame.Angles(0, f[5], 0) end
+
+    local function awPlaySeg(n)
+        local frames = AW.data[tostring(n)]
+        local root = summitRoot()
+        if not root then task.wait(0.5) return end
+
+        if not frames or #frames < 3 then   -- belum ada record → TP biasa
+            local pos = (n == 21) and SummitTopPos or SummitCheckpoints[n].position
+            AW.status = "⚠ Seg " .. n .. " kosong, TP"
+            root.CFrame = CFrame.new(pos + Vector3.new(0, SummitCfg.TPHeight, 0))
+            task.wait(1.5)
+            return
+        end
+
+        root.CFrame = frameCF(frames[1])
+        local t, i = 0, 1
+        local total = frames[#frames][1]
+        while AW.enabled and t < total do
+            t += RunService.Heartbeat:Wait()
+            root = summitRoot()
+            local ch = LocalPlayer.Character
+            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+            if not root then return end
+            while i < #frames - 1 and frames[i + 1][1] < t do i += 1 end
+            local a, b = frames[i], frames[i + 1]
+            local k = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
+            root.CFrame = frameCF(a):Lerp(frameCF(b), k)
+            root.AssemblyLinearVelocity = Vector3.zero
+            if hum and a[6] == 1 then hum.Jump = true end
+        end
+
+        -- validasi kesentuh, kalau belum → snap ke ujung record
+        task.wait(0.4)
+        local cp = awCurCP()
+        if AW.enabled and cp and n <= 20 and cp < n then
+            local last = frames[#frames]
+            root = summitRoot()
+            if root then root.CFrame = CFrame.new(last[2], last[3] + 3, last[4]) end
+            task.wait(1)
+        end
+    end
+
+    local function awTpFn(pos)
+        local r = summitRoot()
+        if r then r.CFrame = CFrame.new(pos + Vector3.new(0, SummitCfg.TPHeight, 0)) end
+        return true
+    end
+
+    local function awMainLoop()
+        local first = true
+        while AW.enabled do
+            local cp = awCurCP() or 0
+            if not first then cp = 0 end       -- putaran baru selalu dari CP 1
+            first = false
+
+            if cp < 21 then
+                for n = cp + 1, 21 do
+                    if not AW.enabled then return end
+                    AW.status = (n == 21) and "⭐ Walk Summit" or ("🚶 Walk CP " .. n)
+                    awPlaySeg(n)
+                end
+                AW.summitCount += 1
+                task.wait(SummitCfg.SummitWaitBeforeReturn)
+            end
+
+            -- WAJIB balik BC
+            while AW.enabled do
+                AW.status = "🏠 Balik ke BC..."
+                local ok = summitBackBC(awTpFn,
+                    function() return AW.enabled end,
+                    function(t) AW.status = t end, true)
+                if ok then break end
+                task.wait(0.5)
+            end
+            task.wait(SummitCfg.WaitAtBackBC)
+        end
+    end
+
+    initAutoWalk = function()
+        awLoad()
+        Shared.AutoWalk_Enabled = false
+
+        RunService.Heartbeat:Connect(function()
+            if AW.recording then pcall(awRecordStep) end
+        end)
+
+        task.spawn(function()
+            while true do
+                task.wait(0.3)
+                if not Shared then continue end
+                local want = Shared.AutoWalk_Enabled == true
+                if want and not AW.enabled then
+                    if AW.recording or not awHasRecord()
+                        or Shared.AutoSummit_Enabled == true or Shared.SoloSummit_Enabled == true then
+                        Shared.AutoWalk_Enabled = false
+                    else
+                        if Shared.GhostMode_Enabled == true then
+                            Shared.GhostMode_Enabled = false
+                            task.wait(0.8)
+                        end
+                        AW.enabled = true
+                        AW.status = "🚀 Starting..."
+                        task.spawn(awMainLoop)
+                    end
+                elseif not want and AW.enabled then
+                    AW.enabled = false
+                    AW.status = "⏹ Stopped"
+                end
+            end
+        end)
+
+        _G.VRILZ_AutoWalk = {
+            state = AW,
+            hasRecord = awHasRecord,
+            hasSeg = function(n) local f = AW.data[tostring(n)] return f ~= nil and #f > 2 end,
+            startRecord = awStartRecord,
+            stopRecord = awStopRecord,
+            save = awSave,
+            resetAll = function() AW.data = {} awSave() end,
+            resetSeg = function(n) AW.data[tostring(n)] = nil awSave() end,
+        }
+    end
+end
 
 -- ============================================================
 -- FEATURES.INIT
@@ -2679,6 +2909,11 @@ function Features.Init(sharedState)
     if not Features._soloSummitStarted then
         Features._soloSummitStarted = true
         pcall(initSoloSummit)
+    end
+        -- ⭐ AUTO WALK
+    if not Features._autoWalkStarted then
+        Features._autoWalkStarted = true
+        pcall(initAutoWalk)
     end
 end
 
