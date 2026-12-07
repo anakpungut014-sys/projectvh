@@ -5638,7 +5638,14 @@ do
         return b
     end
 
-    local walkTarget = nil   -- nil = All, 1..20 = CP, 21 = Summit
+   -- ============================================================
+-- PATCH 2 (ui_soreya.lua)
+-- GANTI baris 5641 (local walkTarget = nil ...) sampai SEBELUM baris
+-- "-- ═══ KIRI: Start CP ═══" (baris 5732) dengan blok di bawah ini.
+-- awButton() & text() & slot() & box() di atasnya JANGAN dihapus.
+-- ============================================================
+    -- dropdown sekarang CUMA buat pilih CP yang mau di-RESET (record otomatis, tidak pakai dropdown)
+    local resetTarget = nil   -- nil = All, 1..20 = CP, 21 = Summit
     local function parseTarget(sel)
         if sel == "All" then return nil end
         if sel == "Summit" then return 21 end
@@ -5652,29 +5659,30 @@ do
         notify("🚶 Auto Walk: " .. (v and "ON" or "OFF"), v and "success" or "info")
     end, "AutoWalk_Enabled")
 
-    local recBtn = awButton(walkContent, 3, "⏺ Record Stats", function()
+    -- RECORD: otomatis CP berikutnya (leaderstats + 1), 1 CP per record, CP 1 wajib dari BC
+    local recBtn = awButton(walkContent, 3, "⏺ Record", function()
         local AWm = _G.VRILZ_AutoWalk
         if not AWm then return end
         if AWm.state.recording then
-            AWm.stopRecord("⏹ Record dihentikan")
-            notify("⏹ Record stop & tersimpan", "info")
+            AWm.stopRecord("⏹ Record dibatalkan (tidak disimpan)")
+            notify("⏹ Record dibatalkan, tidak disimpan", "info")
             return
         end
-        local ok, err = AWm.startRecord(walkTarget)
+        local ok, err = AWm.startRecord()
         if ok then
-            notify("🔴 Recording... jalan manual sekarang", "success")
+            notify("🔴 Recording... jalan manual ke CP, otomatis tersimpan pas kesentuh", "success")
         else
             notify("⚠ " .. tostring(err), "error")
         end
     end)
 
-    text(walkContent, 4, "Pilih CP (record / reset):", "Muted")
+    text(walkContent, 4, "Reset record (pilih CP):", "Muted")
     local walkItems = { "All" }
     for i = 1, 20 do walkItems[#walkItems + 1] = "CP " .. i end
     walkItems[#walkItems + 1] = "Summit"
     local walkDropdown = makeDropdownGlobal(walkContent, walkItems, "All", function(selected)
-        walkTarget = parseTarget(selected)
-        notify("🚶 Target record: " .. selected, "info")
+        resetTarget = parseTarget(selected)
+        notify("🗑 Target reset: " .. selected, "info")
     end)
     walkDropdown.LayoutOrder = 5
 
@@ -5694,12 +5702,12 @@ do
             notify("⚠ Stop record / Auto Walk dulu", "error")
             return
         end
-        if walkTarget == nil then
+        if resetTarget == nil then
             AWm.resetAll()
             notify("🗑 Semua record dihapus", "info")
         else
-            AWm.resetSeg(walkTarget)
-            notify("🗑 Record " .. (walkTarget == 21 and "Summit" or ("CP " .. walkTarget)) .. " dihapus", "info")
+            AWm.resetSeg(resetTarget)
+            notify("🗑 Record " .. (resetTarget == 21 and "Summit" or ("CP " .. resetTarget)) .. " dihapus", "info")
         end
     end)
 
@@ -5711,14 +5719,29 @@ do
             if AWm then
                 local st = AWm.state
                 walkStatus.Text = "Walk: " .. tostring(st.status)
-                recBtn.Text = st.recording and "⏹ Stop Record" or "⏺ Record Stats"
 
-                local cnt, missing = 0, nil
-                for n = 1, 21 do
-                    if AWm.hasSeg(n) then cnt += 1
-                    elseif not missing then missing = (n == 21) and "Summit" or ("CP " .. n) end
+                -- label tombol record = CP yang bakal direkam berikutnya
+                if st.recording then
+                    recBtn.Text = "⏹ Batal Record"
+                else
+                    local nxt = AWm.nextSeg()
+                    if nxt then
+                        recBtn.Text = "⏺ Record " .. (nxt == 21 and "Summit" or ("CP " .. nxt))
+                    else
+                        recBtn.Text = "⏺ Record (balik ke BC dulu)"
+                    end
                 end
-                savedLbl.Text = "Saved: " .. cnt .. "/21" .. (missing and (" • kosong: " .. missing) or " ✅")
+
+                -- yang tampil = cuma yang BENAR-BENAR sudah direkam
+                local cnt, list = 0, {}
+                for n = 1, 21 do
+                    if AWm.hasSeg(n) then
+                        cnt += 1
+                        list[#list + 1] = (n == 21) and "S" or tostring(n)
+                    end
+                end
+                savedLbl.Text = "Saved: " .. cnt .. "/21" ..
+                    (cnt > 0 and (" • " .. table.concat(list, ",")) or " • belum ada")
 
                 if _G.VRILZ_LockToggleByKey then
                     local locked = (not AWm.hasRecord()) or st.recording
