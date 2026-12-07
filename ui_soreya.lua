@@ -9743,6 +9743,7 @@ local function buildLoadingScreen(parent)
         Glow = Color3.fromRGB(255, 105, 118),
         Deep = Color3.fromRGB(90, 12, 22),
         Gold = Color3.fromRGB(255, 208, 128),
+        Champ = Color3.fromRGB(255, 238, 200),
         Text = Color3.fromRGB(250, 245, 246),
         Dim = Color3.fromRGB(160, 136, 142),
     }
@@ -9797,6 +9798,18 @@ local function buildLoadingScreen(parent)
             BorderSizePixel = 0,
             ZIndex = zi,
         }, par)
+    end
+    local function orb(par, size, col, zi, tr)
+        local f = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(size, size),
+            BackgroundColor3 = col,
+            BackgroundTransparency = tr or 0,
+            BorderSizePixel = 0,
+            ZIndex = zi,
+        }, par)
+        new("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+        return f
     end
     local function ring(par, x, y, col, size, dur, thick, zi)
         local r = new("Frame", {
@@ -10189,7 +10202,6 @@ local function buildLoadingScreen(parent)
         { "REMAINING", remText, C.Text },
         { "EXECUTOR", execName, C.Text },
     }
-    local chips = {}
     local CW, CG = 104, 8
     for i, d in ipairs(chipData) do
         local x = 20 + (i - 1) * (CW + CG)
@@ -10215,7 +10227,6 @@ local function buildLoadingScreen(parent)
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
         })
-        chips[i] = { f = f, s = cs, tl = tl, vl = vl, x = x }
         task.delay(0.7 + i * 0.1, function()
             if not f.Parent then return end
             f.Position = UDim2.fromOffset(x, 174)
@@ -10227,79 +10238,96 @@ local function buildLoadingScreen(parent)
     end
 
     local statusLbl = label(content, {
-        Position = UDim2.fromOffset(20, 210),
+        Position = UDim2.fromOffset(20, 208),
         Size = UDim2.fromOffset(300, 18),
         Text = "", TextColor3 = WHITE,
         Font = Enum.Font.GothamBold, TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6,
     })
     shimmer(statusLbl, C.Text, C.Gold, 0.8)
+
     local percentLbl = label(content, {
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.fromOffset(W - 20, 200),
-        Size = UDim2.fromOffset(110, 30),
+        Position = UDim2.fromOffset(W - 20, 194),
+        Size = UDim2.fromOffset(130, 36),
         Text = "0%", TextColor3 = WHITE,
-        Font = Enum.Font.GothamBlack, TextSize = 26,
+        Font = Enum.Font.GothamBlack, TextSize = 32,
         TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 8,
     })
     local pctScale = new("UIScale", { Scale = 1 }, percentLbl)
-    shimmer(percentLbl, WHITE, C.Gold, 0.7, true)
+    local pctStroke = new("UIStroke", { Color = C.Red, Thickness = 2.4, Transparency = 0.5 }, percentLbl)
+    shimmer(percentLbl, C.Champ, C.Gold, 0.5, true)
 
-    local BX, BY, BW = 20, 236, W - 40
-    local barGlow = new("Frame", {
-        Position = UDim2.fromOffset(BX, BY - 4),
-        Size = UDim2.fromOffset(0, 16),
+    local BX, BY, BW, BH = 20, 232, W - 40, 16
+    local barGlow2 = new("Frame", {
+        Position = UDim2.fromOffset(BX - 6, BY - 12),
+        Size = UDim2.fromOffset(0, BH + 24),
         BackgroundColor3 = C.Red,
-        BackgroundTransparency = 0.8,
+        BackgroundTransparency = 0.86,
+        BorderSizePixel = 0, ZIndex = 4,
+    }, content)
+    corner(barGlow2, 18)
+    local barGlow = new("Frame", {
+        Position = UDim2.fromOffset(BX - 3, BY - 6),
+        Size = UDim2.fromOffset(0, BH + 12),
+        BackgroundColor3 = C.Gold,
+        BackgroundTransparency = 0.78,
         BorderSizePixel = 0, ZIndex = 5,
     }, content)
-    corner(barGlow, 6)
+    corner(barGlow, 14)
     local track = new("Frame", {
         Position = UDim2.fromOffset(BX, BY),
-        Size = UDim2.fromOffset(BW, 8),
-        BackgroundColor3 = WHITE,
-        BackgroundTransparency = 0.92,
+        Size = UDim2.fromOffset(BW, BH),
+        BackgroundColor3 = Color3.fromRGB(34, 16, 22),
         BorderSizePixel = 0, ZIndex = 6,
     }, content)
-    corner(track, 4)
+    corner(track, BH / 2)
+    local trackStroke = stroke(track, C.Gold, 1.2, 0.5)
     local fill = new("Frame", {
         Size = UDim2.new(0, 0, 1, 0),
         BackgroundColor3 = WHITE,
         BorderSizePixel = 0,
         ClipsDescendants = true, ZIndex = 7,
     }, track)
-    corner(fill, 4)
+    corner(fill, BH / 2)
     local fillGrad = new("UIGradient", {
-        Color = ColorSequence.new(C.Red, C.Gold),
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 18, 34)),
+            ColorSequenceKeypoint.new(0.35, C.Red),
+            ColorSequenceKeypoint.new(0.7, C.Gold),
+            ColorSequenceKeypoint.new(1, C.Champ),
+        }),
     }, fill)
-    local barShine = new("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, -20, 0.5, 0),
-        Size = UDim2.fromOffset(24, 30),
-        Rotation = 20,
-        BackgroundColor3 = WHITE, BackgroundTransparency = 0.5,
+    local gloss = new("Frame", {
+        Position = UDim2.fromOffset(0, 1),
+        Size = UDim2.new(1, 0, 0.42, 0),
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 0.82,
         BorderSizePixel = 0, ZIndex = 8,
     }, fill)
-    local head = diamond(track, 12, WHITE, 9, 0.05)
-    local headGlow = diamond(head, 22, C.Gold, 8, 0.78)
-    headGlow.Position = UDim2.fromScale(0.5, 0.5)
-    headGlow.Rotation = 0
+    corner(gloss, BH / 2)
+    local barShine = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, -40, 0.5, 0),
+        Size = UDim2.fromOffset(90, BH),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0, ZIndex = 9,
+    }, fill)
+    new("UIGradient", { Transparency = taper(0.55) }, barShine)
+
+    local headHalo2 = orb(track, 60, C.Gold, 8, 0.92)
+    local headHalo = orb(track, 34, C.Gold, 9, 0.72)
+    local head = orb(track, 18, WHITE, 10, 0)
     local barFlash = new("Frame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = WHITE, BackgroundTransparency = 1,
-        BorderSizePixel = 0, ZIndex = 10,
+        BorderSizePixel = 0, ZIndex = 11,
     }, track)
-    corner(barFlash, 4)
+    corner(barFlash, BH / 2)
 
-    local sparks = {}
-    for i = 1, math.max(8, math.floor(16 * P)) do
-        local f = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(8, 2),
-            BackgroundColor3 = C.Gold, BackgroundTransparency = 1,
-            BorderSizePixel = 0, ZIndex = 11,
-        }, content)
-        sparks[i] = { f = f, life = 1, dur = 1, x = 0, y = 0, vx = 0, vy = 0, sz = 8 }
+    local trail = {}
+    for i = 1, math.max(10, math.floor(20 * P)) do
+        trail[i] = { f = orb(content, 5, C.Gold, 12, 1), life = 1, dur = 1, x = 0, y = 0, vx = 0, vy = 0, sz = 5 }
     end
 
     local phases = {
@@ -10316,8 +10344,8 @@ local function buildLoadingScreen(parent)
         prev = ph.target
         local x = 20 + (i - 1) * (SW + SG)
         local bg = new("Frame", {
-            Position = UDim2.fromOffset(x, 256),
-            Size = UDim2.fromOffset(SW, 3),
+            Position = UDim2.fromOffset(x, 262),
+            Size = UDim2.fromOffset(SW, 4),
             BackgroundColor3 = WHITE, BackgroundTransparency = 0.9,
             BorderSizePixel = 0, ZIndex = 6,
         }, content)
@@ -10329,7 +10357,7 @@ local function buildLoadingScreen(parent)
         }, bg)
         corner(sf, 2)
         local tl = label(content, {
-            Position = UDim2.fromOffset(x, 263),
+            Position = UDim2.fromOffset(x, 270),
             Size = UDim2.fromOffset(SW, 14),
             Text = ph.name, TextColor3 = C.Dim,
             Font = Enum.Font.GothamBold, TextSize = 9,
@@ -10380,8 +10408,8 @@ local function buildLoadingScreen(parent)
 
     local function shake(dur, amp) shakeT, shakeAmp = dur, amp end
     local function popPercent()
-        pctScale.Scale = 1.25
-        tween(pctScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+        pctScale.Scale = 1.22
+        tween(pctScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     end
     local function screenFlash(col, a0, dur)
         local f = new("Frame", {
@@ -10468,9 +10496,10 @@ local function buildLoadingScreen(parent)
                 sp.f.Rotation = 45 + t * 40
             end
 
-            displayP = displayP + (targetP - displayP) * math.min(1, dt * 3.5)
+            displayP = displayP + (targetP - displayP) * math.min(1, dt * 3)
             if targetP >= 1 and displayP > 0.995 then displayP = 1 end
             percentLbl.Text = math.floor(displayP * 100 + 0.5) .. "%"
+            pctStroke.Transparency = 0.35 + 0.2 * math.sin(t * 3)
             local mile = math.floor(displayP * 10 + 0.0001)
             if mile > lastMile then
                 lastMile = mile
@@ -10478,15 +10507,22 @@ local function buildLoadingScreen(parent)
             end
 
             fill.Size = UDim2.new(displayP, 0, 1, 0)
-            fillGrad.Offset = Vector2.new(math.sin(t * 2) * 0.15, 0)
-            head.Position = UDim2.new(displayP, 0, 0.5, 0)
-            local hs = 12 + 3 * math.sin(t * 8)
-            head.Size = UDim2.fromOffset(hs, hs)
-            head.Rotation = 45 + math.sin(t * 3) * 10
-            headGlow.BackgroundTransparency = 0.76 + 0.1 * math.sin(t * 6)
-            barShine.Position = UDim2.new(((t % 1.3) / 1.3) * 1.4 - 0.2, 0, 0.5, 0)
-            barGlow.Size = UDim2.fromOffset(math.max(BW * displayP, 0), 16)
-            barGlow.BackgroundTransparency = 0.78 + 0.08 * math.sin(t * 5)
+            fillGrad.Offset = Vector2.new(math.sin(t * 1.5) * 0.12, 0)
+            local hp = UDim2.new(displayP, 0, 0.5, 0)
+            head.Position = hp
+            headHalo.Position = hp
+            headHalo2.Position = hp
+            local pulse = 0.5 + 0.5 * math.sin(t * 4)
+            head.Size = UDim2.fromOffset(17 + 3 * pulse, 17 + 3 * pulse)
+            headHalo.Size = UDim2.fromOffset(34 + 10 * pulse, 34 + 10 * pulse)
+            headHalo.BackgroundTransparency = 0.7 + 0.1 * pulse
+            headHalo2.Size = UDim2.fromOffset(60 + 18 * pulse, 60 + 18 * pulse)
+            barShine.Position = UDim2.new(((t % 1.8) / 1.8) * 1.5 - 0.25, 0, 0.5, 0)
+            barGlow.Size = UDim2.fromOffset(math.max(BW * displayP + 6, 0), BH + 12)
+            barGlow.BackgroundTransparency = 0.76 + 0.06 * math.sin(t * 3)
+            barGlow2.Size = UDim2.fromOffset(math.max(BW * displayP + 12, 0), BH + 24)
+            barGlow2.BackgroundTransparency = 0.85 + 0.05 * math.sin(t * 2.2)
+            trackStroke.Transparency = 0.45 + 0.2 * math.sin(t * 2)
 
             for i, ph in ipairs(phases) do
                 local fr = math.clamp((displayP - ph.start) / (ph.target - ph.start), 0, 1)
@@ -10497,8 +10533,8 @@ local function buildLoadingScreen(parent)
                         sg.done = true
                         sg.tl.Text = "✓ " .. ph.name
                         sg.tl.TextColor3 = C.Gold
-                        ring(content, sg.x + SW / 2, 257, C.Gold, 54, 0.6, 1.5, 12)
-                        burst(content, sg.x + SW / 2, 257, 8, 28, 13)
+                        ring(content, sg.x + SW / 2, 264, C.Gold, 54, 0.6, 1.5, 12)
+                        burst(content, sg.x + SW / 2, 264, 8, 28, 13)
                     end
                 elseif i == activeIdx then
                     sg.tl.TextColor3 = WHITE
@@ -10508,35 +10544,34 @@ local function buildLoadingScreen(parent)
             end
 
             if displayP > 0.001 and displayP < 0.999 then
-                sparkAcc = sparkAcc + dt * (50 + displayP * 60)
+                sparkAcc = sparkAcc + dt * (24 + displayP * 20)
             end
             while sparkAcc >= 1 do
                 sparkAcc = sparkAcc - 1
-                for _, s in ipairs(sparks) do
+                for _, s in ipairs(trail) do
                     if s.life >= s.dur then
                         s.x = BX + displayP * BW
-                        s.y = BY + 4
-                        s.vx = rr(-120, -10)
-                        s.vy = rr(-90, 30)
-                        s.dur = rr(0.35, 0.8)
+                        s.y = BY + BH / 2
+                        s.vx = rr(-50, -8)
+                        s.vy = rr(-34, 8)
+                        s.dur = rr(0.7, 1.4)
                         s.life = 0
-                        s.sz = rr(6, 12)
+                        s.sz = rr(4, 8)
                         s.f.BackgroundColor3 = pick()
                         break
                     end
                 end
             end
-            for _, s in ipairs(sparks) do
+            for _, s in ipairs(trail) do
                 if s.life < s.dur then
                     s.life = s.life + dt
-                    s.vy = s.vy + 220 * dt
                     s.x = s.x + s.vx * dt
                     s.y = s.y + s.vy * dt
                     local a = math.clamp(s.life / s.dur, 0, 1)
                     s.f.Position = UDim2.fromOffset(s.x, s.y)
-                    s.f.Size = UDim2.fromOffset(s.sz * (1 - a * 0.5), 2)
-                    s.f.Rotation = math.deg(math.atan2(s.vy, s.vx))
-                    s.f.BackgroundTransparency = 0.05 + a * 0.95
+                    local sz = s.sz * (1 - a * 0.6)
+                    s.f.Size = UDim2.fromOffset(sz, sz)
+                    s.f.BackgroundTransparency = 0.1 + a * 0.9
                 else
                     s.f.BackgroundTransparency = 1
                 end
@@ -10567,8 +10602,8 @@ local function buildLoadingScreen(parent)
             ring(content, W / 2, H / 2, C.Glow, 560, 0.8, 2.5, 30)
             burst(content, W / 2, H / 2, 18, 200, 31)
             barFlash.BackgroundTransparency = 0.3
-            tween(barFlash, 0.5, { BackgroundTransparency = 1 })
-            ring(content, BX + displayP * BW, BY + 4, C.Gold, 80, 0.6, 2, 14)
+            tween(barFlash, 0.6, { BackgroundTransparency = 1 })
+            ring(content, BX + displayP * BW, BY + BH / 2, C.Gold, 80, 0.6, 2, 14)
             local t0 = os.clock()
             while true do
                 local a = (os.clock() - t0) / ph.dur
