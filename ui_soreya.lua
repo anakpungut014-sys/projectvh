@@ -5645,22 +5645,92 @@ do
 -- awButton() & text() & slot() & box() di atasnya JANGAN dihapus.
 -- ============================================================
     -- dropdown sekarang CUMA buat pilih CP yang mau di-RESET (record otomatis, tidak pakai dropdown)
-    local resetTarget = nil   -- nil = All, 1..20 = CP, 21 = Summit
+        local resetTarget = nil   -- nil = All, 1..20 = CP, 21 = Summit
     local function parseTarget(sel)
         if sel == "All" then return nil end
         if sel == "Summit" then return 21 end
         return tonumber(sel:match("%d+"))
     end
 
-    local walkStatus = text(box(walkContent, 1, 30), 1, "Walk: Idle", "Text", CFG.FONT_SMALL, 30)
+    local function mkCorner(p, r)
+        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = p; return c
+    end
+    local function mkStroke(p, col, th, tr)
+        local s = Instance.new("UIStroke"); s.Color = col; s.Thickness = th; s.Transparency = tr; s.Parent = p; return s
+    end
+    local function mkGrad(p, c1, c2)
+        local g = Instance.new("UIGradient"); g.Rotation = 90
+        g.Color = ColorSequence.new(c1, c2); g.Parent = p; return g
+    end
 
+    -- ═══ 1. BANNER STATUS ═══
+    local banner = slot(walkContent, 1, IS_MOBILE and 44 or 40)
+    banner.BackgroundColor3 = C.Surface3
+    banner.BackgroundTransparency = 0.35
+    registerTheme(banner, "Surface3", "BackgroundColor3")
+    mkCorner(banner, 10)
+    registerTheme(mkStroke(banner, C.Accent, 1, 0.55), "Accent", "Color")
+
+    local walkDot = Instance.new("Frame")
+    walkDot.Size = UDim2.fromOffset(8, 8)
+    walkDot.Position = UDim2.new(0, 10, 0.5, -4)
+    walkDot.BackgroundColor3 = C.Muted
+    walkDot.BorderSizePixel = 0
+    walkDot.ZIndex = 4
+    walkDot.Parent = banner
+    mkCorner(walkDot, 4)
+
+    local walkStatus = Instance.new("TextLabel")
+    walkStatus.Size = UDim2.new(1, -30, 1, 0)
+    walkStatus.Position = UDim2.fromOffset(24, 0)
+    walkStatus.BackgroundTransparency = 1
+    walkStatus.Text = "Walk: Idle"
+    walkStatus.TextColor3 = C.Text
+    walkStatus.Font = Enum.Font.GothamBold
+    walkStatus.TextSize = CFG.FONT_SMALL
+    walkStatus.TextXAlignment = Enum.TextXAlignment.Left
+    walkStatus.TextWrapped = true
+    walkStatus.ZIndex = 4
+    walkStatus.Parent = banner
+    registerTheme(walkStatus, "Text", "TextColor3")
+
+    -- ═══ 2. TOGGLE ═══
     makeToggle(slot(walkContent, 2, CFG.TOGGLE_H), "Enable Auto Walk", false, function(v)
         Shared.AutoWalk_Enabled = v
         notify("🚶 Auto Walk: " .. (v and "ON" or "OFF"), v and "success" or "info")
     end, "AutoWalk_Enabled")
 
-    -- RECORD: otomatis CP berikutnya (leaderstats + 1), 1 CP per record, CP 1 wajib dari BC
-    local recBtn = awButton(walkContent, 3, "⏺ Record", function()
+    -- ═══ 3. TOMBOL RECORD ═══
+    local recBtn = Instance.new("TextButton")
+    recBtn.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H + 4)
+    recBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+    recBtn.Text = "⏺ Record"
+    recBtn.TextColor3 = Color3.new(1, 1, 1)
+    recBtn.Font = Enum.Font.GothamBlack
+    recBtn.TextSize = CFG.FONT_LABEL
+    recBtn.TextTruncate = Enum.TextTruncate.AtEnd
+    recBtn.AutoButtonColor = false
+    recBtn.BorderSizePixel = 0
+    recBtn.LayoutOrder = 3
+    recBtn.ZIndex = 3
+    recBtn.Parent = walkContent
+    mkCorner(recBtn, 11)
+    local recGrad = mkGrad(recBtn, C.Accent, C.Accent:Lerp(Color3.new(0, 0, 0), 0.5))
+    local recStroke = mkStroke(recBtn, C.Accent2, 1.5, 0.3)
+    local recStyle = nil
+    local function setRecStyle(isRec)
+        if recStyle == isRec then return end
+        recStyle = isRec
+        if isRec then
+            recGrad.Color = ColorSequence.new(Color3.fromRGB(235, 40, 55), Color3.fromRGB(110, 10, 24))
+            recStroke.Color = Color3.fromRGB(255, 120, 130)
+        else
+            recGrad.Color = ColorSequence.new(C.Accent, C.Accent:Lerp(Color3.new(0, 0, 0), 0.5))
+            recStroke.Color = C.Accent2
+        end
+    end
+
+    recBtn.MouseButton1Click:Connect(function()
         local AWm = _G.VRILZ_AutoWalk
         if not AWm then return end
         if AWm.state.recording then
@@ -5676,13 +5746,101 @@ do
         end
     end)
 
-       local resetLbl = text(walkContent, 4, "Reset record (pilih CP):", "Muted")
+    -- ═══ 4. GRID CHIP CP 1..20 + SUMMIT ═══
+    text(walkContent, 4, "Record tersimpan:", "Muted", CFG.FONT_SMALL, 14)
+
+    local chipsFrame = Instance.new("Frame")
+    chipsFrame.Size = UDim2.new(1, 0, 0, 0)
+    chipsFrame.AutomaticSize = Enum.AutomaticSize.Y
+    chipsFrame.BackgroundTransparency = 1
+    chipsFrame.LayoutOrder = 5
+    chipsFrame.ZIndex = 3
+    chipsFrame.Parent = walkContent
+
+    local chipGrid = Instance.new("UIGridLayout")
+    chipGrid.CellSize = UDim2.new(0.2, -4, 0, IS_MOBILE and 22 or 24)
+    chipGrid.CellPadding = UDim2.fromOffset(4, 4)
+    chipGrid.SortOrder = Enum.SortOrder.LayoutOrder
+    chipGrid.Parent = chipsFrame
+
+    local chips = {}
+    for n = 1, 21 do
+        local f = Instance.new("Frame")
+        f.BackgroundColor3 = C.Surface3
+        f.BackgroundTransparency = 0.3
+        f.BorderSizePixel = 0
+        f.LayoutOrder = n
+        f.ZIndex = 4
+        f.Parent = chipsFrame
+        mkCorner(f, 6)
+        local st = mkStroke(f, C.Accent, 1, 0.8)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.fromScale(1, 1)
+        l.BackgroundTransparency = 1
+        l.Text = (n == 21) and "S" or tostring(n)
+        l.TextColor3 = C.Muted
+        l.Font = Enum.Font.GothamBold
+        l.TextSize = CFG.FONT_SMALL
+        l.ZIndex = 5
+        l.Parent = f
+        chips[n] = { f = f, l = l, st = st }
+    end
+
+    local savedLbl = text(walkContent, 6, "Saved: 0/21", "Accent2", CFG.FONT_SMALL, 16)
+
+    -- ═══ 5. SAVE / RESET BERDAMPINGAN ═══
+    local btnRow = slot(walkContent, 7, 34)
+    local function halfBtn(side, label, c1, c2, cb)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(0.5, -3, 1, 0)
+        b.Position = (side == 0) and UDim2.new(0, 0, 0, 0) or UDim2.new(0.5, 3, 0, 0)
+        b.BackgroundColor3 = Color3.new(1, 1, 1)
+        b.Text = label
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = CFG.FONT_SMALL
+        b.TextTruncate = Enum.TextTruncate.AtEnd
+        b.AutoButtonColor = false
+        b.BorderSizePixel = 0
+        b.ZIndex = 4
+        b.Parent = btnRow
+        mkCorner(b, 9)
+        mkGrad(b, c1, c2)
+        mkStroke(b, Color3.new(1, 1, 1), 1, 0.8)
+        b.MouseButton1Click:Connect(cb)
+        return b
+    end
+
+    halfBtn(0, "💾 Save", Color3.fromRGB(70, 210, 120), Color3.fromRGB(28, 115, 66), function()
+        local AWm = _G.VRILZ_AutoWalk
+        if not AWm then return end
+        AWm.save()
+        notify("💾 Record disimpan", "success")
+    end)
+
+    local resetBtn = halfBtn(1, "🗑 Reset: All", Color3.fromRGB(235, 80, 80), Color3.fromRGB(125, 24, 34), function()
+        local AWm = _G.VRILZ_AutoWalk
+        if not AWm then return end
+        if AWm.state.recording or AWm.state.enabled then
+            notify("⚠ Stop record / Auto Walk dulu", "error")
+            return
+        end
+        if resetTarget == nil then
+            AWm.resetAll()
+            notify("🗑 Semua record dihapus", "info")
+        else
+            AWm.resetSeg(resetTarget)
+            notify("🗑 Record " .. (resetTarget == 21 and "Summit" or ("CP " .. resetTarget)) .. " dihapus", "info")
+        end
+    end)
+
+    -- ═══ 6. DROPDOWN PILIH TARGET RESET ═══
+    local resetLbl = text(walkContent, 8, "Reset record (pilih CP):", "Muted", CFG.FONT_SMALL, 14)
     resetLbl.Visible = false
-    local walkHolder = slot(walkContent, 5, CFG.DROPDOWN_H)
+    local walkHolder = slot(walkContent, 9, CFG.DROPDOWN_H)
     walkHolder.Visible = false
     local walkSig = ""
 
-    -- dropdown dibangun ulang tiap daftar CP yang tersimpan berubah
     local function rebuildWalkDropdown(AWm)
         local items, sig = {}, ""
         for n = 1, 21 do
@@ -5699,6 +5857,7 @@ do
         end
         for _, c in ipairs(walkHolder:GetChildren()) do c:Destroy() end
         resetTarget = nil
+        resetBtn.Text = "🗑 Reset: All"
 
         if #items == 0 then
             resetLbl.Visible = false
@@ -5711,45 +5870,31 @@ do
         walkHolder.Visible = true
         makeDropdownGlobal(walkHolder, items, "All", function(selected)
             resetTarget = parseTarget(selected)
+            resetBtn.Text = "🗑 Reset: " .. selected
             notify("🗑 Target reset: " .. selected, "info")
         end)
     end
 
-    local savedLbl = text(walkContent, 6, "Saved: 0/21", "Accent2", CFG.FONT_SMALL, 16)
-
-    awButton(walkContent, 7, "💾 Save Record", function()
-        local AWm = _G.VRILZ_AutoWalk
-        if not AWm then return end
-        AWm.save()
-        notify("💾 Record disimpan", "success")
-    end)
-
-    awButton(walkContent, 8, "🗑 Reset (sesuai pilihan)", function()
-        local AWm = _G.VRILZ_AutoWalk
-        if not AWm then return end
-        if AWm.state.recording or AWm.state.enabled then
-            notify("⚠ Stop record / Auto Walk dulu", "error")
-            return
-        end
-        if resetTarget == nil then
-            AWm.resetAll()
-            notify("🗑 Semua record dihapus", "info")
-        else
-            AWm.resetSeg(resetTarget)
-            notify("🗑 Record " .. (resetTarget == 21 and "Summit" or ("CP " .. resetTarget)) .. " dihapus", "info")
-        end
-    end)
-
-    -- update label, tombol, dan lock toggle (kekunci kalau belum ada record)
+    -- ═══ 7. LOOP UPDATE UI ═══
     task.spawn(function()
         while walkContent.Parent do
             task.wait(0.3)
             local AWm = _G.VRILZ_AutoWalk
             if AWm then
                 local st = AWm.state
-                walkStatus.Text = "Walk: " .. tostring(st.status)
+                walkStatus.Text = tostring(st.status)
 
-                -- label tombol record = CP yang bakal direkam berikutnya
+                -- dot status: merah = record, hijau = jalan, abu = idle
+                if st.recording then
+                    walkDot.BackgroundColor3 = Color3.fromRGB(255, 70, 85)
+                elseif st.enabled then
+                    walkDot.BackgroundColor3 = C.Success
+                else
+                    walkDot.BackgroundColor3 = C.Muted
+                end
+
+                -- tombol record
+                setRecStyle(st.recording)
                 if st.recording then
                     recBtn.Text = "⏹ Batal Record"
                 else
@@ -5757,21 +5902,30 @@ do
                     if nxt then
                         recBtn.Text = "⏺ Record " .. (nxt == 21 and "Summit" or ("CP " .. nxt))
                     else
-                        recBtn.Text = "⏺ Record (balik ke BC dulu)"
+                        recBtn.Text = "⏺ Record (sudah Summit)"
                     end
                 end
 
-                -- yang tampil = cuma yang BENAR-BENAR sudah direkam
-                local cnt, list = 0, {}
+                -- chip + counter
+                local cnt = 0
                 for n = 1, 21 do
+                    local ch = chips[n]
                     if AWm.hasSeg(n) then
                         cnt += 1
-                        list[#list + 1] = (n == 21) and "S" or tostring(n)
+                        ch.f.BackgroundColor3 = C.Accent
+                        ch.f.BackgroundTransparency = 0
+                        ch.l.TextColor3 = Color3.new(1, 1, 1)
+                        ch.st.Transparency = 0.2
+                    else
+                        ch.f.BackgroundColor3 = C.Surface3
+                        ch.f.BackgroundTransparency = 0.3
+                        ch.l.TextColor3 = C.Muted
+                        ch.st.Transparency = 0.8
                     end
                 end
-                savedLbl.Text = "Saved: " .. cnt .. "/21" ..
-                    (cnt > 0 and (" • " .. table.concat(list, ",")) or " • belum ada")
-                            rebuildWalkDropdown(AWm)
+                savedLbl.Text = "Saved: " .. cnt .. "/21"
+
+                rebuildWalkDropdown(AWm)
 
                 if _G.VRILZ_LockToggleByKey then
                     local locked = (not AWm.hasRecord()) or st.recording
