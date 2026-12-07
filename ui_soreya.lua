@@ -5522,7 +5522,8 @@ do
     pages.AutoSummit = summitPage
 
     local summitCard, summitContent = makeCard(summitLeft, "🏔 Auto Summit", 1)
-    local cpCard, cpContent = makeCard(summitLeft, "📍 Start CP", 2)
+    local walkCard, walkContent = makeCard(summitLeft, "🚶 Auto Walk", 2)
+    local cpCard, cpContent = makeCard(summitLeft, "📍 Start CP", 3)
     local speedCard, speedContent = makeCard(summitRight, "⚡ Speed Mode", 1)
     local statCard, statContent = makeCard(summitRight, "📊 Live Status", 2)
 
@@ -5605,10 +5606,125 @@ do
         while summitContent.Parent do
             task.wait(0.3)
             if _G.VRILZ_LockToggleByKey then
-                _G.VRILZ_LockToggleByKey("AutoSummit_Enabled", Shared.SoloSummit_Enabled == true,
-                    "Disable Solo Mode first")
-                _G.VRILZ_LockToggleByKey("SoloSummit_Enabled", Shared.AutoSummit_Enabled == true,
-                    "Disable Auto Summit first")
+                _G.VRILZ_LockToggleByKey("AutoSummit_Enabled",
+                    Shared.SoloSummit_Enabled == true or Shared.AutoWalk_Enabled == true, "Locked")
+                _G.VRILZ_LockToggleByKey("SoloSummit_Enabled",
+                    Shared.AutoSummit_Enabled == true or Shared.AutoWalk_Enabled == true, "Locked")
+            end
+        end
+    end)
+
+    -- ═══ KIRI: AUTO WALK (record & replay) ═══
+    local function awButton(parent, order, label, onClick)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H)
+        b.BackgroundColor3 = C.Surface3
+        b.BackgroundTransparency = 0.3
+        b.BorderSizePixel = 0
+        b.Text = label
+        b.TextColor3 = C.Text
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = CFG.FONT_LABEL
+        b.AutoButtonColor = true
+        b.LayoutOrder = order
+        b.ZIndex = 3
+        b.Parent = parent
+        registerTheme(b, "Surface3", "BackgroundColor3")
+        registerTheme(b, "Text", "TextColor3")
+        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 9); c.Parent = b
+        local s = Instance.new("UIStroke"); s.Color = C.Accent; s.Thickness = 1; s.Transparency = 0.5; s.Parent = b
+        registerTheme(s, "Accent", "Color")
+        b.MouseButton1Click:Connect(onClick)
+        return b
+    end
+
+    local walkTarget = nil   -- nil = All, 1..20 = CP, 21 = Summit
+    local function parseTarget(sel)
+        if sel == "All" then return nil end
+        if sel == "Summit" then return 21 end
+        return tonumber(sel:match("%d+"))
+    end
+
+    local walkStatus = text(box(walkContent, 1, 30), 1, "Walk: Idle", "Text", CFG.FONT_SMALL, 30)
+
+    makeToggle(slot(walkContent, 2, CFG.TOGGLE_H), "Enable Auto Walk", false, function(v)
+        Shared.AutoWalk_Enabled = v
+        notify("🚶 Auto Walk: " .. (v and "ON" or "OFF"), v and "success" or "info")
+    end, "AutoWalk_Enabled")
+
+    local recBtn = awButton(walkContent, 3, "⏺ Record Stats", function()
+        local AWm = _G.VRILZ_AutoWalk
+        if not AWm then return end
+        if AWm.state.recording then
+            AWm.stopRecord("⏹ Record dihentikan")
+            notify("⏹ Record stop & tersimpan", "info")
+            return
+        end
+        local ok, err = AWm.startRecord(walkTarget)
+        if ok then
+            notify("🔴 Recording... jalan manual sekarang", "success")
+        else
+            notify("⚠ " .. tostring(err), "error")
+        end
+    end)
+
+    text(walkContent, 4, "Pilih CP (record / reset):", "Muted")
+    local walkItems = { "All" }
+    for i = 1, 20 do walkItems[#walkItems + 1] = "CP " .. i end
+    walkItems[#walkItems + 1] = "Summit"
+    local walkDropdown = makeDropdownGlobal(walkContent, walkItems, "All", function(selected)
+        walkTarget = parseTarget(selected)
+        notify("🚶 Target record: " .. selected, "info")
+    end)
+    walkDropdown.LayoutOrder = 5
+
+    local savedLbl = text(walkContent, 6, "Saved: 0/21", "Accent2", CFG.FONT_SMALL, 16)
+
+    awButton(walkContent, 7, "💾 Save Record", function()
+        local AWm = _G.VRILZ_AutoWalk
+        if not AWm then return end
+        AWm.save()
+        notify("💾 Record disimpan", "success")
+    end)
+
+    awButton(walkContent, 8, "🗑 Reset (sesuai pilihan)", function()
+        local AWm = _G.VRILZ_AutoWalk
+        if not AWm then return end
+        if AWm.state.recording or AWm.state.enabled then
+            notify("⚠ Stop record / Auto Walk dulu", "error")
+            return
+        end
+        if walkTarget == nil then
+            AWm.resetAll()
+            notify("🗑 Semua record dihapus", "info")
+        else
+            AWm.resetSeg(walkTarget)
+            notify("🗑 Record " .. (walkTarget == 21 and "Summit" or ("CP " .. walkTarget)) .. " dihapus", "info")
+        end
+    end)
+
+    -- update label, tombol, dan lock toggle (kekunci kalau belum ada record)
+    task.spawn(function()
+        while walkContent.Parent do
+            task.wait(0.3)
+            local AWm = _G.VRILZ_AutoWalk
+            if AWm then
+                local st = AWm.state
+                walkStatus.Text = "Walk: " .. tostring(st.status)
+                recBtn.Text = st.recording and "⏹ Stop Record" or "⏺ Record Stats"
+
+                local cnt, missing = 0, nil
+                for n = 1, 21 do
+                    if AWm.hasSeg(n) then cnt += 1
+                    elseif not missing then missing = (n == 21) and "Summit" or ("CP " .. n) end
+                end
+                savedLbl.Text = "Saved: " .. cnt .. "/21" .. (missing and (" • kosong: " .. missing) or " ✅")
+
+                if _G.VRILZ_LockToggleByKey then
+                    local locked = (not AWm.hasRecord()) or st.recording
+                        or Shared.AutoSummit_Enabled == true or Shared.SoloSummit_Enabled == true
+                    _G.VRILZ_LockToggleByKey("AutoWalk_Enabled", locked, "Belum ada record")
+                end
             end
         end
     end)
