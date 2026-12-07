@@ -9821,7 +9821,7 @@ local function buildLoadingScreen(parent)
             BorderSizePixel = 0,
             ZIndex = zi or 30,
         }, par)
-        local s = new("UIStroke", { Color = col, Thickness = thick or 2, Transparency = 0 }, r)
+        local s = new("UIStroke", { Color = col, Thickness = (thick or 2) * 0.5, Transparency = 0 }, r)
         tween(r, dur, { Size = UDim2.fromOffset(size, size) }, Enum.EasingStyle.Quart)
         tween(s, dur, { Transparency = 1 })
         task.delay(dur + 0.05, function() r:Destroy() end)
@@ -9926,7 +9926,7 @@ local function buildLoadingScreen(parent)
             BackgroundColor3 = aCols[i],
             BorderSizePixel = 0, ZIndex = 299,
         }, fx)
-        new("UIGradient", { Transparency = taper(i == 3 and 0.8 or 0.9) }, f)
+        new("UIGradient", { Transparency = taper(i == 3 and 0.9 or 0.95) }, f)
         auroras[i] = f
     end
 
@@ -9935,7 +9935,7 @@ local function buildLoadingScreen(parent)
         local h = rr(70, 200)
         local f = new("Frame", {
             AnchorPoint = Vector2.new(0.5, 0),
-            Size = UDim2.fromOffset(rr(1, 2.5), h),
+            Size = UDim2.fromOffset(rr(0.8, 1.5), h),
             BackgroundColor3 = pick(),
             BackgroundTransparency = rr(0.35, 0.8),
             BorderSizePixel = 0, ZIndex = 299,
@@ -9972,7 +9972,7 @@ local function buildLoadingScreen(parent)
         Rotation = 120,
     }, card)
     local cardStroke = new("UIStroke", {
-        Thickness = 2.5, Color = WHITE, Transparency = 0,
+        Thickness = 1.5, Color = WHITE, Transparency = 0,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, card)
     local borderGrad = new("UIGradient", {
@@ -9992,6 +9992,7 @@ local function buildLoadingScreen(parent)
         BorderSizePixel = 0,
         ZIndex = 2,
     }, card)
+    corner(content, 20)
 
     local cAur = {}
     for i = 1, 2 do
@@ -10001,7 +10002,7 @@ local function buildLoadingScreen(parent)
             BackgroundColor3 = (i == 1) and C.Red or C.Gold,
             BorderSizePixel = 0, ZIndex = 1,
         }, content)
-        new("UIGradient", { Transparency = taper(i == 1 and 0.82 or 0.92) }, f)
+        new("UIGradient", { Transparency = taper(i == 1 and 0.9 or 0.95) }, f)
         cAur[i] = f
     end
 
@@ -10012,7 +10013,7 @@ local function buildLoadingScreen(parent)
     }, content)
     corner(innerGlow, 17)
     local innerStroke = new("UIStroke", {
-        Color = C.Glow, Thickness = 2, Transparency = 0.6,
+        Color = C.Glow, Thickness = 1, Transparency = 0.6,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, innerGlow)
 
@@ -10024,14 +10025,13 @@ local function buildLoadingScreen(parent)
         BackgroundColor3 = WHITE,
         BorderSizePixel = 0, ZIndex = 40,
     }, content)
-    new("UIGradient", { Transparency = taper(0.9) }, sweep)
+    new("UIGradient", { Transparency = taper(0.94) }, sweep)
 
-    local logo = new("Frame", {
+    local logo = new("CanvasGroup", {
         Position = UDim2.fromOffset(20, 18),
         Size = UDim2.fromOffset(46, 46),
         BackgroundColor3 = WHITE,
         BorderSizePixel = 0,
-        ClipsDescendants = true,
         ZIndex = 6,
     }, content)
     corner(logo, 12)
@@ -10039,7 +10039,13 @@ local function buildLoadingScreen(parent)
         Color = ColorSequence.new(Color3.fromRGB(130, 18, 34), Color3.fromRGB(26, 5, 10)),
         Rotation = 135,
     }, logo)
-    local logoStroke = stroke(logo, C.Gold, 1.5, 0.2)
+    local logoRing = new("Frame", {
+        Position = UDim2.fromOffset(20, 18),
+        Size = UDim2.fromOffset(46, 46),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 11,
+    }, content)
+    corner(logoRing, 12)
+    local logoStroke = stroke(logoRing, C.Gold, 1, 0.2)
     local vh = label(logo, {
         Size = UDim2.fromScale(1, 1),
         Text = "VH", TextColor3 = WHITE,
@@ -10144,7 +10150,7 @@ local function buildLoadingScreen(parent)
         Position = UDim2.fromOffset(16, 88),
         Size = UDim2.fromOffset(AV + 8, AV + 8),
         BackgroundColor3 = C.Red,
-        BackgroundTransparency = 0.82,
+        BackgroundTransparency = 0.9,
         BorderSizePixel = 0, ZIndex = 5,
     }, content)
     corner(avGlow, 16)
@@ -10169,14 +10175,20 @@ local function buildLoadingScreen(parent)
         BorderSizePixel = 0,
         Image = "rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=150&h=150",
         ScaleType = Enum.ScaleType.Crop,
-        ClipsDescendants = true, ZIndex = 7,
+        ZIndex = 7,
     }, content)
     corner(av, 12)
+    local avClip = new("CanvasGroup", {
+        Position = UDim2.fromOffset(20, 92),
+        Size = UDim2.fromOffset(AV, AV),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 9,
+    }, content)
+    corner(avClip, 12)
     local avScan = new("Frame", {
         Size = UDim2.new(1, 0, 0, 2),
         BackgroundColor3 = WHITE, BackgroundTransparency = 0.3,
         BorderSizePixel = 0, ZIndex = 9,
-    }, av)
+    }, avClip)
 
     local nameLbl = label(content, {
         Position = UDim2.fromOffset(78, 98),
@@ -10408,7 +10420,6 @@ local function buildLoadingScreen(parent)
                 f.Rotation = 16 + i * 10 + math.sin(t * 0.3 + i * 2) * 8
             end
             innerStroke.Transparency = 0.4 + 0.3 * (0.5 + 0.5 * math.sin(t * 2.6))
-            innerStroke.Thickness = 2 + displayP * 1.5
 
             borderGrad.Rotation = (t * 100) % 360
             for i, f in ipairs(cAur) do
@@ -10431,7 +10442,7 @@ local function buildLoadingScreen(parent)
             else
                 holder.Position = UDim2.fromScale(0.5, 0.5)
             end
-            holder.Rotation = math.sin(t * 0.9) * 0.12
+            holder.Rotation = math.sin(t * 1.1) * 1.6
 
             local beat = math.sin(t * 3)
             logoStroke.Transparency = 0.3 + 0.25 * beat
@@ -10439,7 +10450,7 @@ local function buildLoadingScreen(parent)
             glint.Position = (pg < 0.4) and UDim2.new(0, -20 + (pg / 0.4) * 84, 0.5, 0) or UDim2.new(0, -40, 0.5, 0)
             verStroke.Transparency = 0.45 + 0.3 * math.sin(t * 3)
             divGrad.Offset = Vector2.new(math.sin(t * 0.8) * 0.4, 0)
-            avGlow.BackgroundTransparency = 0.8 + 0.08 * math.sin(t * 2)
+            avGlow.BackgroundTransparency = 0.88 + 0.04 * math.sin(t * 2)
             avGrad.Offset = Vector2.new(math.sin(t * 1.3) * 0.5, 0)
             avScan.Position = UDim2.new(0, 0, 0.5 + 0.5 * math.sin(t * 2.2), -1)
 
@@ -10511,7 +10522,7 @@ local function buildLoadingScreen(parent)
         task.wait(0.4)
         ring(content, W / 2, H / 2, C.Gold, 640, 0.9, 2.5, 30)
         ring(content, W / 2, H / 2, C.Red, 440, 0.7, 2, 30)
-        screenFlash(WHITE, 0.88, 0.5)
+        screenFlash(WHITE, 0.94, 0.5)
         shake(0.25, 0.8)
         task.wait(0.7)
 
@@ -10519,7 +10530,7 @@ local function buildLoadingScreen(parent)
             activeIdx = i
             setStatus(ph.text)
             shake(0.25, 0.8)
-            screenFlash(C.Red, 0.88, 0.45)
+            screenFlash(C.Red, 0.94, 0.45)
             ring(content, W / 2, H / 2, C.Glow, 560, 0.8, 2.5, 30)
             burst(content, W / 2, H / 2, 18, 200, 31)
             barFlash.BackgroundTransparency = 0.3
@@ -10544,7 +10555,7 @@ local function buildLoadingScreen(parent)
         setStatus("Ready", true)
         shake(0.3, 1.2)
         popPercent()
-        screenFlash(C.Gold, 0.6, 0.7)
+        screenFlash(C.Gold, 0.82, 0.7)
         ring(content, W / 2, H / 2, C.Gold, 620, 0.8, 3, 60)
         ring(content, W / 2, H / 2, WHITE, 440, 0.6, 2, 60)
         task.delay(0.12, function()
@@ -10555,7 +10566,7 @@ local function buildLoadingScreen(parent)
         burst(content, W / 2, H / 2, 36, 220, 61)
         local flash = new("Frame", {
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = C.Gold, BackgroundTransparency = 0.6,
+            BackgroundColor3 = C.Gold, BackgroundTransparency = 0.85,
             BorderSizePixel = 0, ZIndex = 62,
         }, content)
         tween(flash, 0.7, { BackgroundTransparency = 1 })
