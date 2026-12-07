@@ -5676,15 +5676,44 @@ do
         end
     end)
 
-    text(walkContent, 4, "Reset record (pilih CP):", "Muted")
-    local walkItems = { "All" }
-    for i = 1, 20 do walkItems[#walkItems + 1] = "CP " .. i end
-    walkItems[#walkItems + 1] = "Summit"
-    local walkDropdown = makeDropdownGlobal(walkContent, walkItems, "All", function(selected)
-        resetTarget = parseTarget(selected)
-        notify("🗑 Target reset: " .. selected, "info")
-    end)
-    walkDropdown.LayoutOrder = 5
+       local resetLbl = text(walkContent, 4, "Reset record (pilih CP):", "Muted")
+    resetLbl.Visible = false
+    local walkHolder = slot(walkContent, 5, CFG.DROPDOWN_H)
+    walkHolder.Visible = false
+    local walkSig = ""
+
+    -- dropdown dibangun ulang tiap daftar CP yang tersimpan berubah
+    local function rebuildWalkDropdown(AWm)
+        local items, sig = {}, ""
+        for n = 1, 21 do
+            if AWm.hasSeg(n) then
+                items[#items + 1] = (n == 21) and "Summit" or ("CP " .. n)
+                sig = sig .. n .. ","
+            end
+        end
+        if sig == walkSig then return end
+        walkSig = sig
+
+        if _G.VRILZ_DropdownActive and _G.VRILZ_DropdownActive.close then
+            _G.VRILZ_DropdownActive.close()
+        end
+        for _, c in ipairs(walkHolder:GetChildren()) do c:Destroy() end
+        resetTarget = nil
+
+        if #items == 0 then
+            resetLbl.Visible = false
+            walkHolder.Visible = false
+            return
+        end
+
+        table.insert(items, 1, "All")
+        resetLbl.Visible = true
+        walkHolder.Visible = true
+        makeDropdownGlobal(walkHolder, items, "All", function(selected)
+            resetTarget = parseTarget(selected)
+            notify("🗑 Target reset: " .. selected, "info")
+        end)
+    end
 
     local savedLbl = text(walkContent, 6, "Saved: 0/21", "Accent2", CFG.FONT_SMALL, 16)
 
@@ -5742,6 +5771,7 @@ do
                 end
                 savedLbl.Text = "Saved: " .. cnt .. "/21" ..
                     (cnt > 0 and (" • " .. table.concat(list, ",")) or " • belum ada")
+                            rebuildWalkDropdown(AWm)
 
                 if _G.VRILZ_LockToggleByKey then
                     local locked = (not AWm.hasRecord()) or st.recording
