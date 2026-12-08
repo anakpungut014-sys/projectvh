@@ -2596,6 +2596,92 @@ function ChatClient.start()
     end)
 end
 
+-- ===== CHAT SUPABASE =====
+do
+    local SB_URL = "https://bhfmdennkfgtmyukpvsa.supabase.co"
+    local SB_KEY = "sb_publishable_19SzebQ3lTUid2lmJZMX6g_0TkUCHks"
+
+    local function sbCall(fn, body)
+        local Http = game:GetService("HttpService")
+        local req = getChatHttpRequest()
+        if not req then return nil end
+        local ok, data = pcall(function()
+            local res = req({
+                Url = SB_URL .. "/rest/v1/rpc/" .. fn,
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["apikey"] = SB_KEY },
+                Body = Http:JSONEncode(body),
+            })
+            return Http:JSONDecode(res.Body)
+        end)
+        return ok and data or nil
+    end
+
+    function ChatClient.send(text)
+        if type(text) ~= "string" then return false, "invalid" end
+        text = text:gsub("[\n\r]", " "):sub(1, 200)
+        if text == "" then return false, "empty" end
+
+        local secret = ""
+        pcall(function() secret = (readfile("vrilz_owner.txt"):gsub("%s+", "")) end)
+
+        local data = sbCall("chat_send", {
+            p_user_id = LocalPlayer.UserId,
+            p_username = LocalPlayer.Name,
+            p_display = LocalPlayer.DisplayName,
+            p_text = text,
+            p_tag = getScriptTag() or "",
+            p_secret = secret,
+        })
+        if data and data.success then
+            ChatClient.lastPoll = 0
+            return true
+        end
+        return false, (data and data.message) or "network error"
+    end
+
+    function ChatClient.pollOnce()
+        local data = sbCall("chat_poll", { p_since = ChatClient.lastTs })
+        if not data or not data.success or type(data.messages) ~= "table" then return end
+
+        for _, m in ipairs(data.messages) do
+            local ts = tonumber(m.ts or 0)
+            if ts > ChatClient.lastTs then ChatClient.lastTs = ts end
+            local msg = {
+                userId = tonumber(m.i or 0),
+                username = tostring(m.u or "?"),
+                displayName = tostring(m.d or m.u or "?"),
+                text = tostring(m.t or ""),
+                time = os.date("%H:%M", math.floor(ts / 1000)),
+                ts = ts,
+                scriptTag = tostring(m.g or ""),
+            }
+            table.insert(Shared.LiveChat_Messages, msg)
+            while #Shared.LiveChat_Messages > Shared.LiveChat_MaxMessages do
+                table.remove(Shared.LiveChat_Messages, 1)
+            end
+            for _, cb in ipairs(ChatClient.listeners) do
+                task.spawn(cb, msg)
+            end
+        end
+    end
+
+    function ChatClient.start()
+        if ChatClient.polling then return end
+        ChatClient.polling = true
+        task.spawn(function()
+            while ChatClient.polling do
+                local visible = ChatClient.isVisible and ChatClient.isVisible()
+                if visible and os.clock() - (ChatClient.lastPoll or 0) >= 10 then
+                    ChatClient.lastPoll = os.clock()
+                    pcall(ChatClient.pollOnce)
+                end
+                task.wait(1)
+            end
+        end)
+    end
+end
+
 -- ============================================================
 -- 🎮 GRAPHICS ENGINE — FPS BOOST + 4K HD MODE
 -- ============================================================
@@ -4710,6 +4796,19 @@ ic.Image = "rbxassetid://" .. rawId
     for n, p in pairs(pages) do
         if p and p.Parent then p.Visible = false end
     end
+
+    -- ⭐ Sembunyiin bintang/UFO/petir di tab Live Chat
+    do
+        local onChat = (id == "LiveChat")
+        local lights = main:FindFirstChild("LightsEffectLayer")
+        if lights then
+            lights.Visible = (not onChat) and (Shared.LightsEffect_Enabled ~= false)
+        end
+        local bolt = main:FindFirstChild("LightningEffectLayer")
+        if bolt then
+            bolt.Visible = (not onChat) and (Shared.LightningEffect_Enabled == true)
+        end
+    end
     if pages[id] and pages[id].Parent then
         pages[id].Visible = true
     end
@@ -5466,7 +5565,7 @@ do
         else notify("🏋 Auto Upgrade Stand: OFF", "info") end
     end, "AutoUpgradeStand_Enabled")
 end
-        -- ============================================================
+                       -- ============================================================
         -- 💬 LIVE CHAT TAB — PREMIUM CLEAN v3
         -- Gradient halus · Glow subtle · Simetris · Elegan
         -- ============================================================
@@ -5485,15 +5584,14 @@ end
             local msgCounter = 0
             local OWNER_IDS = { [5126297278] = true }
 
-            -- Warna premium (soft cyan-purple, bukan orange)
-            local PC_ACCENT      = Color3.fromRGB(120, 180, 255)   -- soft blue
-            local PC_ACCENT2     = Color3.fromRGB(180, 140, 255)   -- soft purple
-            local PC_ACCENT_GLOW = Color3.fromRGB(140, 200, 255)
-            local PC_BG_TOP      = Color3.fromRGB(22, 26, 38)
-            local PC_BG_BOT      = Color3.fromRGB(12, 14, 22)
-            local PC_ROW_TOP     = Color3.fromRGB(28, 32, 46)
-            local PC_ROW_BOT     = Color3.fromRGB(18, 22, 32)
-            local PC_BORDER      = Color3.fromRGB(70, 90, 130)
+            local PC_ACCENT      = Color3.fromRGB(235, 40, 55)    -- merah
+            local PC_ACCENT2     = Color3.fromRGB(255, 205, 120)  -- emas
+            local PC_ACCENT_GLOW = Color3.fromRGB(255, 95, 110)   -- merah glow
+            local PC_BG_TOP      = Color3.fromRGB(34, 10, 16)
+            local PC_BG_BOT      = Color3.fromRGB(13, 5, 8)
+            local PC_ROW_TOP     = Color3.fromRGB(48, 14, 22)
+            local PC_ROW_BOT     = Color3.fromRGB(22, 7, 11)
+            local PC_BORDER      = Color3.fromRGB(140, 30, 46)
 
             
             -- ═══════════════════════════════════════════════════════════
@@ -5507,121 +5605,131 @@ end
             content.ZIndex = 2
             content.Parent = liveChatPage
 
-            -- ═══════════════════════════════════════════════════════════
-            -- STATE 1: HERO "TAP TO OPEN" — PREMIUM CARD
-            -- ═══════════════════════════════════════════════════════════
+                        -- ═══ KARTU TOGGLE LIVE CHAT ═══
             local showFrame = Instance.new("Frame")
             showFrame.Name = "ShowFrame"
-            showFrame.Size = UDim2.new(1, 0, 0, 96)
-            showFrame.Position = UDim2.new(0, 0, 0, 0)
+            showFrame.Size = UDim2.new(1, 0, 0, 64)
             showFrame.BackgroundTransparency = 1
             showFrame.ZIndex = 3
             showFrame.Parent = content
 
-local heroCard = Instance.new("TextButton")
-heroCard.Name = "ChatHeroCard"
-heroCard.Size = UDim2.new(1, 0, 1, 0)
-heroCard.BackgroundTransparency = 1
-heroCard.BorderSizePixel = 0
-heroCard.Text = ""
-heroCard.AutoButtonColor = false
-heroCard.ClipsDescendants = true
-heroCard.ZIndex = 4
-heroCard.Parent = showFrame
+            local heroCard = Instance.new("TextButton")
+            heroCard.Name = "ChatToggleCard"
+            heroCard.Size = UDim2.fromScale(1, 1)
+            heroCard.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroCard.BorderSizePixel = 0
+            heroCard.Text = ""
+            heroCard.AutoButtonColor = false
+            heroCard.ClipsDescendants = true
+            heroCard.ZIndex = 4
+            heroCard.Parent = showFrame
 
             local heroCorner = Instance.new("UICorner")
-            heroCorner.CornerRadius = UDim.new(0, 14)
+            heroCorner.CornerRadius = UDim.new(0, 16)
             heroCorner.Parent = heroCard
 
-            -- Gradient 2 arah: soft cyan-purple
             local heroGrad = Instance.new("UIGradient")
             heroGrad.Rotation = 115
             heroGrad.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 34, 52)),
-                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(22, 26, 40)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 18, 28)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 38, 62)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 24, 42)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 14, 25)),
             })
             heroGrad.Parent = heroCard
 
-            -- Border tipis elegan
+            -- border gradient berputar (biru → ungu → emas)
             local heroStroke = Instance.new("UIStroke")
-            heroStroke.Color = PC_ACCENT
-            heroStroke.Thickness = 1
-            heroStroke.Transparency = 0.55
+            heroStroke.Color = Color3.new(1, 1, 1)
+            heroStroke.Thickness = 1.6
+            heroStroke.Transparency = 0.2
+            heroStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             heroStroke.Parent = heroCard
 
-            -- Shine sweep tipis (premium feel, gak norak)
+            local heroStrokeGrad = Instance.new("UIGradient")
+            heroStrokeGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.35, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(0.8, PC_ACCENT2),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            heroStrokeGrad.Parent = heroStroke
+
+            task.spawn(function()
+                while heroCard.Parent do
+                    heroStrokeGrad.Rotation = (os.clock() * 70) % 360
+                    task.wait(0.03)
+                end
+            end)
+
+            -- gloss tipis di atas
+            local heroGloss = Instance.new("Frame")
+            heroGloss.Size = UDim2.new(1, -28, 0, 1)
+            heroGloss.Position = UDim2.fromOffset(14, 1)
+            heroGloss.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroGloss.BackgroundTransparency = 0.8
+            heroGloss.BorderSizePixel = 0
+            heroGloss.ZIndex = 6
+            heroGloss.Parent = heroCard
+
+            -- kilau lewat
             local heroShine = Instance.new("Frame")
-            heroShine.Size = UDim2.new(0, 100, 2, 0)
-            heroShine.Position = UDim2.new(-0.5, 0, -0.5, 0)
-            heroShine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-            heroShine.BackgroundTransparency = 0.94
+            heroShine.Size = UDim2.new(0, 70, 2, 0)
+            heroShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+            heroShine.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroShine.BackgroundTransparency = 0.93
             heroShine.BorderSizePixel = 0
             heroShine.Rotation = 25
             heroShine.ZIndex = 5
             heroShine.Parent = heroCard
-
             task.spawn(function()
                 while heroShine.Parent do
-                    task.wait(3.5)
+                    task.wait(3.2)
                     if not heroShine.Parent then break end
-                    heroShine.Position = UDim2.new(-0.5, 0, -0.5, 0)
-                    TweenService:Create(heroShine, TweenInfo.new(1.3, Enum.EasingStyle.Quad), {
-                        Position = UDim2.new(1.5, 0, 1.5, 0),
+                    heroShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+                    TweenService:Create(heroShine, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {
+                        Position = UDim2.new(1.3, 0, -0.5, 0),
                     }):Play()
-                    task.wait(1.4)
+                    task.wait(1.3)
                 end
             end)
 
-            -- Icon dengan soft glow
-            local iconSize = 44
+            -- icon + glow
             local iconHolder = Instance.new("Frame")
-            iconHolder.Size = UDim2.fromOffset(iconSize, iconSize)
-            iconHolder.Position = UDim2.new(0, 18, 0.5, 0)
+            iconHolder.Size = UDim2.fromOffset(40, 40)
+            iconHolder.Position = UDim2.new(0, 14, 0.5, 0)
             iconHolder.AnchorPoint = Vector2.new(0, 0.5)
-            iconHolder.BackgroundColor3 = PC_ACCENT
+            iconHolder.BackgroundColor3 = Color3.new(1, 1, 1)
             iconHolder.BorderSizePixel = 0
             iconHolder.ZIndex = 6
             iconHolder.Parent = heroCard
-
             local ihCorner = Instance.new("UICorner")
             ihCorner.CornerRadius = UDim.new(0, 12)
             ihCorner.Parent = iconHolder
-
             local ihGrad = Instance.new("UIGradient")
             ihGrad.Rotation = 135
-            ihGrad.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, PC_ACCENT_GLOW),
-                ColorSequenceKeypoint.new(1, PC_ACCENT2),
-            })
+            ihGrad.Color = ColorSequence.new(PC_ACCENT_GLOW, PC_ACCENT2)
             ihGrad.Parent = iconHolder
 
-            -- Soft glow di belakang icon
             local iconGlow = Instance.new("Frame")
             iconGlow.Size = UDim2.new(1, 12, 1, 12)
-            iconGlow.Position = UDim2.new(0.5, 0, 0.5, 0)
+            iconGlow.Position = UDim2.fromScale(0.5, 0.5)
             iconGlow.AnchorPoint = Vector2.new(0.5, 0.5)
             iconGlow.BackgroundColor3 = PC_ACCENT
-            iconGlow.BackgroundTransparency = 0.75
+            iconGlow.BackgroundTransparency = 0.78
             iconGlow.BorderSizePixel = 0
             iconGlow.ZIndex = 5
             iconGlow.Parent = iconHolder
-
             local igCorner = Instance.new("UICorner")
-            igCorner.CornerRadius = UDim.new(0, 12)
+            igCorner.CornerRadius = UDim.new(0, 14)
             igCorner.Parent = iconGlow
-
             task.spawn(function()
                 while iconGlow.Parent do
-                    TweenService:Create(iconGlow, TweenInfo.new(1.6, Enum.EasingStyle.Sine), {
-                        BackgroundTransparency = 0.9,
-                    }):Play()
-                    task.wait(1.6)
+                    TweenService:Create(iconGlow, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.92}):Play()
+                    task.wait(1.5)
                     if not iconGlow.Parent then break end
-                    TweenService:Create(iconGlow, TweenInfo.new(1.6, Enum.EasingStyle.Sine), {
-                        BackgroundTransparency = 0.75,
-                    }):Play()
-                    task.wait(1.6)
+                    TweenService:Create(iconGlow, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.78}):Play()
+                    task.wait(1.5)
                 end
             end)
 
@@ -5629,73 +5737,275 @@ heroCard.Parent = showFrame
             chatEmoji.Size = UDim2.fromScale(1, 1)
             chatEmoji.BackgroundTransparency = 1
             chatEmoji.Text = "💬"
-            chatEmoji.TextSize = 20
+            chatEmoji.TextSize = 19
             chatEmoji.Font = Enum.Font.GothamBold
             chatEmoji.ZIndex = 7
             chatEmoji.Parent = iconHolder
 
-            -- Title + subtitle (center vertikal, simetris)
+            -- teks
             local titleLbl = Instance.new("TextLabel")
-            titleLbl.Size = UDim2.new(1, -(iconSize + 18 + 30), 0, 20)
-            titleLbl.Position = UDim2.new(0, iconSize + 18 + 14, 0.5, -20)
+            titleLbl.Size = UDim2.new(1, -150, 0, 18)
+            titleLbl.Position = UDim2.new(0, 66, 0.5, -19)
             titleLbl.BackgroundTransparency = 1
             titleLbl.Text = "LIVE CHAT"
-            titleLbl.TextColor3 = Color3.fromRGB(240, 245, 255)
+            titleLbl.TextColor3 = Color3.fromRGB(245, 248, 255)
             titleLbl.Font = Enum.Font.GothamBlack
             titleLbl.TextSize = 14
             titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-            titleLbl.TextYAlignment = Enum.TextYAlignment.Center
             titleLbl.ZIndex = 6
             titleLbl.Parent = heroCard
 
             local subLbl = Instance.new("TextLabel")
-            subLbl.Size = UDim2.new(1, -(iconSize + 18 + 30), 0, 16)
-            subLbl.Position = UDim2.new(0, iconSize + 18 + 14, 0.5, 0)
+            subLbl.Size = UDim2.new(1, -150, 0, 14)
+            subLbl.Position = UDim2.new(0, 66, 0.5, 2)
             subLbl.BackgroundTransparency = 1
-            subLbl.Text = "Tap to open"
-            subLbl.TextColor3 = Color3.fromRGB(150, 170, 200)
+            subLbl.Text = ""
             subLbl.Font = Enum.Font.GothamSemibold
-            subLbl.TextSize = 11
+            subLbl.TextSize = 10
             subLbl.TextXAlignment = Enum.TextXAlignment.Left
-            subLbl.TextYAlignment = Enum.TextYAlignment.Center
             subLbl.TextTruncate = Enum.TextTruncate.AtEnd
             subLbl.ZIndex = 6
             subLbl.Parent = heroCard
 
-            -- Chevron kanan (subtle, simetris)
-            local chevron = Instance.new("TextLabel")
-            chevron.Size = UDim2.fromOffset(24, 24)
-            chevron.Position = UDim2.new(1, -30, 0.5, -12)
-            chevron.BackgroundTransparency = 1
-            chevron.Text = "›"
-            chevron.TextColor3 = PC_ACCENT
-            chevron.TextTransparency = 0.3
-            chevron.Font = Enum.Font.GothamBlack
-            chevron.TextSize = 22
-            chevron.ZIndex = 6
-            chevron.Parent = heroCard
+            -- switch toggle
+            local trackGlow = Instance.new("Frame")
+            trackGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+            trackGlow.Position = UDim2.new(1, -39, 0.5, 0)
+            trackGlow.Size = UDim2.fromOffset(62, 38)
+            trackGlow.BackgroundColor3 = PC_ACCENT
+            trackGlow.BackgroundTransparency = 1
+            trackGlow.BorderSizePixel = 0
+            trackGlow.ZIndex = 5
+            trackGlow.Parent = heroCard
+            local tgc = Instance.new("UICorner")
+            tgc.CornerRadius = UDim.new(1, 0)
+            tgc.Parent = trackGlow
 
-            -- Hover: border lebih terang
-            heroCard.MouseLeave:Connect(function()
-                TweenService:Create(heroStroke, TweenInfo.new(0.2), {
-                    Transparency = 0.55,
+            local track = Instance.new("Frame")
+            track.Size = UDim2.fromOffset(50, 26)
+            track.Position = UDim2.new(1, -64, 0.5, -13)
+            track.BackgroundColor3 = Color3.fromRGB(44, 50, 70)
+            track.BorderSizePixel = 0
+            track.ZIndex = 6
+            track.Parent = heroCard
+            local trc = Instance.new("UICorner")
+            trc.CornerRadius = UDim.new(1, 0)
+            trc.Parent = track
+            local trStroke = Instance.new("UIStroke")
+            trStroke.Color = PC_ACCENT
+            trStroke.Thickness = 1
+            trStroke.Transparency = 0.6
+            trStroke.Parent = track
+
+            local knob = Instance.new("Frame")
+            knob.Size = UDim2.fromOffset(20, 20)
+            knob.Position = UDim2.new(0, 3, 0.5, -10)
+            knob.BackgroundColor3 = Color3.new(1, 1, 1)
+            knob.BorderSizePixel = 0
+            knob.ZIndex = 7
+            knob.Parent = track
+            local kc = Instance.new("UICorner")
+            kc.CornerRadius = UDim.new(1, 0)
+            kc.Parent = knob
+
+            local function setToggleVisual(on, instant)
+                local info = TweenInfo.new(instant and 0 or 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                TweenService:Create(track, info, {
+                    BackgroundColor3 = on and PC_ACCENT or Color3.fromRGB(44, 50, 70),
                 }):Play()
-                TweenService:Create(chevron, TweenInfo.new(0.2), {
-                    TextTransparency = 0.3,
-                    Position = UDim2.new(1, -30, 0.5, -12),
+                TweenService:Create(knob, info, {
+                    Position = on and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10),
                 }):Play()
-            end)
+                TweenService:Create(trackGlow, info, {
+                    BackgroundTransparency = on and 0.72 or 1,
+                }):Play()
+                subLbl.Text = on and "● Connected · Global chat" or "Switch on to join global chat"
+                subLbl.TextColor3 = on and Color3.fromRGB(120, 230, 170) or Color3.fromRGB(150, 170, 200)
+            end
+
+            -- panel kosong saat toggle OFF
+            local offFrame = Instance.new("Frame")
+            offFrame.Name = "ChatOffState"
+            offFrame.Position = UDim2.new(0, 0, 0, 72)
+            offFrame.Size = UDim2.new(1, 0, 1, -72)
+            offFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+            offFrame.BackgroundTransparency = 0.25
+            offFrame.BorderSizePixel = 0
+            offFrame.ZIndex = 3
+            offFrame.Parent = content
+            local ofc = Instance.new("UICorner")
+            ofc.CornerRadius = UDim.new(0, 14)
+            ofc.Parent = offFrame
+            local ofs = Instance.new("UIStroke")
+            ofs.Color = PC_BORDER
+            ofs.Thickness = 1
+            ofs.Transparency = 0.65
+            ofs.Parent = offFrame
+
+            local offIcon = Instance.new("TextLabel")
+            offIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            offIcon.Position = UDim2.new(0.5, 0, 0.5, -34)
+            offIcon.Size = UDim2.fromOffset(44, 44)
+            offIcon.BackgroundTransparency = 1
+            offIcon.Text = "💬"
+            offIcon.TextSize = 32
+            offIcon.TextTransparency = 0.45
+            offIcon.Font = Enum.Font.GothamBold
+            offIcon.ZIndex = 4
+            offIcon.Parent = offFrame
+
+            local offTitle = Instance.new("TextLabel")
+            offTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+            offTitle.Position = UDim2.new(0.5, 0, 0.5, 4)
+            offTitle.Size = UDim2.new(1, -24, 0, 18)
+            offTitle.BackgroundTransparency = 1
+            offTitle.Text = "Live Chat is OFF"
+            offTitle.TextColor3 = Color3.fromRGB(220, 230, 250)
+            offTitle.Font = Enum.Font.GothamBlack
+            offTitle.TextSize = 13
+            offTitle.ZIndex = 4
+            offTitle.Parent = offFrame
+
+            local offDesc = Instance.new("TextLabel")
+            offDesc.AnchorPoint = Vector2.new(0.5, 0.5)
+            offDesc.Position = UDim2.new(0.5, 0, 0.5, 28)
+            offDesc.Size = UDim2.new(1, -30, 0, 28)
+            offDesc.BackgroundTransparency = 1
+            offDesc.Text = "Nyalakan switch di atas buat gabung chat global bareng player lain."
+            offDesc.TextColor3 = Color3.fromRGB(130, 150, 180)
+            offDesc.Font = Enum.Font.GothamSemibold
+            offDesc.TextSize = 10
+            offDesc.TextWrapped = true
+            offDesc.ZIndex = 4
+            offDesc.Parent = offFrame
+
+            setToggleVisual(false, true)
 
             -- ═══════════════════════════════════════════════════════════
             -- STATE 2: CHAT FRAME
             -- ═══════════════════════════════════════════════════════════
             local chatFrame = Instance.new("Frame")
             chatFrame.Name = "ChatFrame"
+            chatFrame.Position = UDim2.fromScale(0, 0)
             chatFrame.Size = UDim2.fromScale(1, 1)
-            chatFrame.BackgroundTransparency = 1
+            chatFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+            chatFrame.BackgroundTransparency = 0
+            chatFrame.BorderSizePixel = 0
+            chatFrame.ClipsDescendants = true
             chatFrame.Visible = false
-            chatFrame.ZIndex = 3
+            chatFrame.ZIndex = 8
             chatFrame.Parent = content
+
+            local cfCorner = Instance.new("UICorner")
+            cfCorner.CornerRadius = UDim.new(0, 16)
+            cfCorner.Parent = chatFrame
+
+            local cfGrad = Instance.new("UIGradient")
+            cfGrad.Rotation = 90
+            cfGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 22, 38)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 10, 18)),
+            })
+            cfGrad.Parent = chatFrame
+
+            local cfStroke = Instance.new("UIStroke")
+            cfStroke.Color = Color3.new(1, 1, 1)
+            cfStroke.Thickness = 1.5
+            cfStroke.Transparency = 0.25
+            cfStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            cfStroke.Parent = chatFrame
+
+            local cfStrokeGrad = Instance.new("UIGradient")
+            cfStrokeGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.4, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.65, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            cfStrokeGrad.Parent = cfStroke
+            task.spawn(function()
+                while chatFrame.Parent do
+                    cfStrokeGrad.Rotation = (os.clock() * 60) % 360
+                    task.wait(0.03)
+                end
+            end)
+
+            local cfPad = Instance.new("UIPadding")
+            cfPad.PaddingTop = UDim.new(0, 8)
+            cfPad.PaddingBottom = UDim.new(0, 8)
+            cfPad.PaddingLeft = UDim.new(0, 8)
+            cfPad.PaddingRight = UDim.new(0, 8)
+            cfPad.Parent = chatFrame
+
+            -- 🔥 EMBER MERAH (kayak key system)
+            local emberLayer = Instance.new("Frame")
+            emberLayer.Name = "ChatEmbers"
+            emberLayer.Size = UDim2.fromScale(1, 1)
+            emberLayer.BackgroundTransparency = 1
+            emberLayer.ClipsDescendants = true
+            emberLayer.ZIndex = 1
+            emberLayer.Parent = chatFrame
+
+            for _ = 1, 10 do
+                task.spawn(function()
+                    task.wait(math.random() * 4)
+                    while emberLayer.Parent do
+                        if chatFrame.Visible then
+                            local sz = math.random(2, 3)
+                            local x = math.random(3, 97) / 100
+                            local e = Instance.new("Frame")
+                            e.Size = UDim2.fromOffset(sz, sz)
+                            e.Position = UDim2.new(x, 0, 1, 6)
+                            e.BackgroundColor3 = (math.random() < 0.5) and PC_ACCENT_GLOW or PC_ACCENT2
+                            e.BackgroundTransparency = math.random(35, 65) / 100
+                            e.BorderSizePixel = 0
+                            e.ZIndex = 1
+                            e.Parent = emberLayer
+                            local ec = Instance.new("UICorner")
+                            ec.CornerRadius = UDim.new(1, 0)
+                            ec.Parent = e
+                            local dur = math.random(40, 75) / 10
+                            TweenService:Create(e, TweenInfo.new(dur, Enum.EasingStyle.Sine), {
+                                Position = UDim2.new(math.clamp(x + math.random(-10, 10) / 100, 0, 1), 0, 0, -6),
+                                BackgroundTransparency = 1,
+                            }):Play()
+                            task.wait(dur)
+                            e:Destroy()
+                        else
+                            task.wait(1)
+                        end
+                    end
+                end)
+            end
+
+            -- ✨ KILAU lewat (sheen merah-putih)
+            local chatSheen = Instance.new("Frame")
+            chatSheen.AnchorPoint = Vector2.new(0.5, 0.5)
+            chatSheen.Position = UDim2.new(-0.2, 0, 0.5, 0)
+            chatSheen.Size = UDim2.fromOffset(40, 600)
+            chatSheen.Rotation = 20
+            chatSheen.BackgroundColor3 = Color3.new(1, 1, 1)
+            chatSheen.BackgroundTransparency = 0.95
+            chatSheen.BorderSizePixel = 0
+            chatSheen.ZIndex = 1
+            chatSheen.Parent = chatFrame
+            task.spawn(function()
+                while chatSheen.Parent do
+                    task.wait(5)
+                    if chatFrame.Visible then
+                        chatSheen.Position = UDim2.new(-0.2, 0, 0.5, 0)
+                        TweenService:Create(chatSheen, TweenInfo.new(1.6, Enum.EasingStyle.Quad), {
+                            Position = UDim2.new(1.2, 0, 0.5, 0),
+                        }):Play()
+                    end
+                end
+            end)
+
+            -- ⭐ SAFETY: kartu toggle & panel OFF otomatis hilang kalau chat tampil
+            chatFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+                showFrame.Visible = not chatFrame.Visible
+                offFrame.Visible = not chatFrame.Visible
+            end)
 
             -- Chat Header
             local chatHeader = Instance.new("Frame")
@@ -5717,6 +6027,28 @@ heroCard.Parent = showFrame
                 ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 22, 32)),
             })
             chGrad.Parent = chatHeader
+
+            local chStroke = Instance.new("UIStroke")
+            chStroke.Color = PC_ACCENT
+            chStroke.Thickness = 1
+            chStroke.Transparency = 0.7
+            chStroke.Parent = chatHeader
+
+            local chLine = Instance.new("Frame")
+            chLine.Size = UDim2.new(1, -24, 0, 1)
+            chLine.Position = UDim2.new(0, 12, 1, -1)
+            chLine.BackgroundColor3 = PC_ACCENT
+            chLine.BackgroundTransparency = 0.4
+            chLine.BorderSizePixel = 0
+            chLine.ZIndex = 6
+            chLine.Parent = chatHeader
+            local chLineGrad = Instance.new("UIGradient")
+            chLineGrad.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            chLineGrad.Parent = chLine
 
             local chDot = Instance.new("Frame")
             chDot.Size = UDim2.fromOffset(7, 7)
@@ -5751,7 +6083,7 @@ heroCard.Parent = showFrame
             chTitle.Text = "LIVE CHAT · GLOBAL"
             chTitle.TextColor3 = Color3.fromRGB(230, 240, 255)
             chTitle.Font = Enum.Font.GothamBold
-            chTitle.TextSize = 11
+            chTitle.TextSize = 10
             chTitle.TextXAlignment = Enum.TextXAlignment.Left
             chTitle.TextYAlignment = Enum.TextYAlignment.Center
             chTitle.ZIndex = 5
@@ -5825,8 +6157,8 @@ heroCard.Parent = showFrame
             listFrame.Name = "ChatList"
             listFrame.Size = UDim2.new(1, 0, 1, -(30 + 40 + 12))
             listFrame.Position = UDim2.new(0, 0, 0, 30 + 6)
-            listFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-            listFrame.BackgroundTransparency = 0.25
+            listFrame.BackgroundColor3 = Color3.fromRGB(10, 13, 22)
+            listFrame.BackgroundTransparency = 0
             listFrame.BorderSizePixel = 0
             listFrame.ScrollBarThickness = 3
             listFrame.ScrollBarImageColor3 = PC_ACCENT
@@ -5866,35 +6198,35 @@ heroCard.Parent = showFrame
             emptyLbl.Text = "Belum ada pesan... sapa dulu! 👋"
             emptyLbl.TextColor3 = Color3.fromRGB(130, 150, 180)
             emptyLbl.Font = Enum.Font.GothamSemibold
-            emptyLbl.TextSize = 10
+            emptyLbl.TextSize = 9
             emptyLbl.ZIndex = 5
             emptyLbl.Parent = listFrame
 
             -- Input
-            local inputBg = Instance.new("Frame")
+                        local inputBg = Instance.new("Frame")
             inputBg.Size = UDim2.new(1, 0, 0, 40)
             inputBg.Position = UDim2.new(0, 0, 1, -40)
-            inputBg.BackgroundColor3 = PC_BG_TOP
+            inputBg.BackgroundColor3 = Color3.new(1, 1, 1)
             inputBg.BorderSizePixel = 0
             inputBg.ZIndex = 4
             inputBg.Parent = chatFrame
 
             local ic = Instance.new("UICorner")
-            ic.CornerRadius = UDim.new(0, 10)
+            ic.CornerRadius = UDim.new(0, 20)
             ic.Parent = inputBg
 
             local igrad = Instance.new("UIGradient")
             igrad.Rotation = 90
             igrad.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 30, 46)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 22, 32)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 34, 54)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 20, 34)),
             })
             igrad.Parent = inputBg
 
             local is_ = Instance.new("UIStroke")
-            is_.Color = PC_BORDER
-            is_.Thickness = 1
-            is_.Transparency = 0.5
+            is_.Color = PC_ACCENT
+            is_.Thickness = 1.2
+            is_.Transparency = 0.6
             is_.Parent = inputBg
 
             local box = Instance.new("TextBox")
@@ -5906,11 +6238,18 @@ heroCard.Parent = showFrame
             box.PlaceholderColor3 = Color3.fromRGB(120, 140, 170)
             box.TextColor3 = Color3.fromRGB(230, 240, 255)
             box.Font = Enum.Font.GothamSemibold
-            box.TextSize = 11
+            box.TextSize = 10
             box.TextXAlignment = Enum.TextXAlignment.Left
             box.ClearTextOnFocus = false
             box.ZIndex = 5
             box.Parent = inputBg
+
+            box.Focused:Connect(function()
+                TweenService:Create(is_, TweenInfo.new(0.2), {Transparency = 0, Color = PC_ACCENT_GLOW}):Play()
+            end)
+            box.FocusLost:Connect(function()
+                TweenService:Create(is_, TweenInfo.new(0.2), {Transparency = 0.6, Color = PC_ACCENT}):Play()
+            end)
 
             local sendBtn = Instance.new("TextButton")
             sendBtn.Size = UDim2.fromOffset(56, 28)
@@ -5951,7 +6290,7 @@ heroCard.Parent = showFrame
             box.Size = UDim2.new(1, -(72 + 50), 1, 0)  -- 72 = SEND + gap, 50 = timer + gap
 
             local sc = Instance.new("UICorner")
-            sc.CornerRadius = UDim.new(0, 7)
+            sc.CornerRadius = UDim.new(1, 0)
             sc.Parent = sendBtn
 
             local scGrad = Instance.new("UIGradient")
@@ -5982,256 +6321,221 @@ heroCard.Parent = showFrame
                 end)
             end
 
-local function renderMessage(msg)
+                        local function renderMessage(msg)
                 if emptyLbl.Parent then emptyLbl:Destroy() end
 
                 local isMe = (msg.userId == LocalPlayer.UserId)
                 local isOwner = (OWNER_IDS[msg.userId] == true)
+                local avSize = IS_MOBILE and 24 or 28
 
-                local avatarSize = IS_MOBILE and 24 or 28
+                local ACC, bgTop, bgBot
+                if isOwner then
+                    ACC = Color3.fromRGB(255, 205, 100)
+                    bgTop, bgBot = Color3.fromRGB(74, 54, 20), Color3.fromRGB(30, 22, 10)
+                elseif isMe then
+                    ACC = Color3.fromRGB(255, 95, 110)
+                    bgTop, bgBot = Color3.fromRGB(100, 16, 30), Color3.fromRGB(42, 8, 15)
+                else
+                    ACC = Color3.fromRGB(240, 150, 160)
+                    bgTop, bgBot = Color3.fromRGB(44, 15, 22), Color3.fromRGB(21, 8, 12)
+                end
 
-                local row = Instance.new("Frame")
-                row.Size = UDim2.new(1, 0, 0, 0)
-                row.AutomaticSize = Enum.AutomaticSize.Y
-                row.BackgroundTransparency = 1
-                row.BorderSizePixel = 0
+                local function mk(class, props, parent)
+                    local o = Instance.new(class)
+                    for k, v in pairs(props) do o[k] = v end
+                    o.Parent = parent
+                    return o
+                end
+                local function round(p, r) mk("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+
                 msgCounter = msgCounter + 1
-                row.LayoutOrder = msgCounter
-                row.ZIndex = 5
-                row.Parent = listFrame
+                local row = mk("Frame", {
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    LayoutOrder = msgCounter,
+                    ZIndex = 5,
+                }, listFrame)
+                mk("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalAlignment = isMe and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left,
+                    VerticalAlignment = Enum.VerticalAlignment.Top,
+                    Padding = UDim.new(0, 6),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                }, row)
 
-                local rowLayout = Instance.new("UIListLayout")
-                rowLayout.FillDirection = Enum.FillDirection.Horizontal
-                rowLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-                rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-                rowLayout.Padding = UDim.new(0, 8)
-                rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-                rowLayout.Parent = row
+                -- AVATAR (ring gradient merah-emas)
+                local avRing = mk("Frame", {
+                    Size = UDim2.fromOffset(avSize, avSize),
+                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BorderSizePixel = 0,
+                    LayoutOrder = isMe and 2 or 1,
+                    ZIndex = 6,
+                }, row)
+                round(avRing, avSize)
+                mk("UIGradient", {
+                    Rotation = 45,
+                    Color = ColorSequence.new(ACC, isOwner and Color3.fromRGB(255, 140, 60) or PC_ACCENT2),
+                }, avRing)
+                local avImg = mk("ImageLabel", {
+                    Size = UDim2.new(1, -3, 1, -3),
+                    Position = UDim2.fromOffset(1, 1),
+                    BackgroundColor3 = PC_BG_TOP,
+                    BorderSizePixel = 0,
+                    Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(msg.userId) .. "&w=100&h=100",
+                    ZIndex = 7,
+                }, avRing)
+                round(avImg, avSize)
 
-                -- Avatar dengan ring tipis
-                local avContainer = Instance.new("Frame")
-                avContainer.Size = UDim2.fromOffset(avatarSize, avatarSize)
-                avContainer.BackgroundColor3 = PC_BG_TOP
-                avContainer.BorderSizePixel = 0
-                avContainer.ZIndex = 6
-                avContainer.LayoutOrder = 1
-                avContainer.Parent = row
+                -- BUBBLE
+                local bubble = mk("Frame", {
+                    Size = UDim2.new(0.86, -(avSize + 6), 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    LayoutOrder = isMe and 1 or 2,
+                    ZIndex = 6,
+                }, row)
+                -- sudut: sisi dekat avatar lebih lancip kesannya lewat radius kecil
+                round(bubble, 10)
+                mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(bgTop, bgBot) }, bubble)
+                local bStroke = mk("UIStroke", {
+                    Color = ACC, Thickness = 1, Transparency = 1,
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                }, bubble)
 
-                local avCorner = Instance.new("UICorner")
-                avCorner.CornerRadius = UDim.new(1, 0)
-                avCorner.Parent = avContainer
+                -- garis aksen samping
+                round(mk("Frame", {
+                    Size = UDim2.new(0, 2, 1, -12),
+                    Position = isMe and UDim2.new(1, -4, 0, 6) or UDim2.fromOffset(2, 6),
+                    BackgroundColor3 = ACC,
+                    BorderSizePixel = 0,
+                    ZIndex = 8,
+                }, bubble), 2)
 
-                local avImg = Instance.new("ImageLabel")
-                avImg.Size = UDim2.fromScale(1, 1)
-                avImg.BackgroundTransparency = 1
-                avImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(msg.userId) .. "&w=100&h=100"
-                avImg.ZIndex = 7
-                avImg.Parent = avContainer
+                -- gloss tipis
+                mk("Frame", {
+                    Size = UDim2.new(1, -20, 0, 1),
+                    Position = UDim2.fromOffset(10, 1),
+                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BackgroundTransparency = 0.88,
+                    BorderSizePixel = 0,
+                    ZIndex = 8,
+                }, bubble)
 
-                local avImgCorner = Instance.new("UICorner")
-                avImgCorner.CornerRadius = UDim.new(1, 0)
-                avImgCorner.Parent = avImg
+                local inner = mk("Frame", {
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    ZIndex = 7,
+                }, bubble)
+                mk("UIPadding", {
+                    PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 6),
+                    PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+                }, inner)
+                mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, inner)
 
-                local avStroke = Instance.new("UIStroke")
-                avStroke.Thickness = 1.2
-                avStroke.Transparency = 0.3
-                avStroke.Parent = avContainer
-                if isOwner then
-                    avStroke.Color = Color3.fromRGB(255, 200, 80)
-                elseif isMe then
-                    avStroke.Color = PC_ACCENT2
-                else
-                    avStroke.Color = PC_ACCENT
+                -- BARIS NAMA + BADGE + JAM
+                local head = mk("Frame", {
+                    Size = UDim2.new(1, 0, 0, 13),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = 1,
+                    ZIndex = 8,
+                }, inner)
+                local left = mk("Frame", {
+                    Size = UDim2.new(0, 0, 1, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    ZIndex = 8,
+                }, head)
+                mk("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    Padding = UDim.new(0, 4),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                }, left)
+
+                local function censorName(n)
+                    n = tostring(n or "")
+                    if n == "" then return "**" end
+                    return n:sub(1, 2) .. "***"
+                end
+                local shownName = isOwner and msg.displayName
+                    or (isMe and "You" or censorName(msg.displayName))
+
+                mk("TextLabel", {
+                    Size = UDim2.new(0, 0, 1, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    Text = shownName,
+                    TextColor3 = ACC,
+                    Font = Enum.Font.GothamBlack,
+                    TextSize = IS_MOBILE and 9 or 10,
+                    LayoutOrder = 1,
+                    ZIndex = 9,
+                }, left)
+
+                local function pill(text, col, order)
+                    local p = mk("TextLabel", {
+                        Size = UDim2.new(0, 0, 0, 11),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        BackgroundColor3 = col,
+                        BackgroundTransparency = 0.82,
+                        Text = text,
+                        TextColor3 = col,
+                        Font = Enum.Font.GothamBold,
+                        TextSize = 7,
+                        LayoutOrder = order,
+                        ZIndex = 9,
+                    }, left)
+                    round(p, 4)
+                    mk("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, p)
+                    mk("UIStroke", {
+                        Color = col, Thickness = 1, Transparency = 0.6,
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                    }, p)
                 end
 
-                -- Bubble tipis
-                local bubble = Instance.new("Frame")
-                bubble.Name = "Bubble"
-                bubble.Size = UDim2.new(1, -(avatarSize + 8), 0, 0)
-                bubble.AutomaticSize = Enum.AutomaticSize.Y
-                bubble.BackgroundColor3 = isOwner
-                    and Color3.fromRGB(40, 34, 20)
-                    or (isMe and Color3.fromRGB(30, 40, 60) or PC_ROW_TOP)
-                bubble.BackgroundTransparency = 0.15
-                bubble.BorderSizePixel = 0
-                bubble.ZIndex = 6
-                bubble.LayoutOrder = 2
-                bubble.Parent = row
+                if isOwner then pill("👑 OWNER", Color3.fromRGB(255, 205, 100), 2) end
+                local tag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
+                if tag then pill(tag, Color3.fromRGB(255, 170, 120), 3) end
 
-                local bubbleCorner = Instance.new("UICorner")
-                bubbleCorner.CornerRadius = UDim.new(0, 10)
-                bubbleCorner.Parent = bubble
+                mk("TextLabel", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, 0, 0.5, 0),
+                    Size = UDim2.new(0, 0, 1, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    Text = msg.time or "",
+                    TextColor3 = Color3.fromRGB(176, 130, 138),
+                    Font = Enum.Font.GothamSemibold,
+                    TextSize = IS_MOBILE and 7 or 8,
+                    ZIndex = 9,
+                }, head)
 
-                local bubbleGrad = Instance.new("UIGradient")
-                bubbleGrad.Rotation = 90
-                if isOwner then
-                    bubbleGrad.Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, Color3.fromRGB(46, 40, 24)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 24, 14)),
-                    })
-                elseif isMe then
-                    bubbleGrad.Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 44, 68)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 28, 44)),
-                    })
-                else
-                    bubbleGrad.Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, PC_ROW_TOP),
-                        ColorSequenceKeypoint.new(1, PC_ROW_BOT),
-                    })
-                end
-                bubbleGrad.Parent = bubble
+                -- ISI PESAN (kecil)
+                local body = mk("TextLabel", {
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    Text = msg.text,
+                    TextColor3 = Color3.fromRGB(250, 238, 240),
+                    TextTransparency = 1,
+                    Font = Enum.Font.GothamMedium,
+                    TextSize = IS_MOBILE and 9 or 10,
+                    TextWrapped = true,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    LayoutOrder = 2,
+                    ZIndex = 8,
+                }, inner)
 
-                local bubbleStroke = Instance.new("UIStroke")
-                bubbleStroke.Thickness = 1
-                bubbleStroke.Transparency = 0.6
-                if isOwner then
-                    bubbleStroke.Color = Color3.fromRGB(255, 200, 80)
-                elseif isMe then
-                    bubbleStroke.Color = PC_ACCENT2
-                else
-                    bubbleStroke.Color = PC_BORDER
-                end
-                bubbleStroke.Parent = bubble
-
-                local bp = Instance.new("UIPadding")
-                bp.PaddingTop = UDim.new(0, 6)
-                bp.PaddingBottom = UDim.new(0, 6)
-                bp.PaddingLeft = UDim.new(0, 10)
-                bp.PaddingRight = UDim.new(0, 10)
-                bp.Parent = bubble
-
-                local bl = Instance.new("UIListLayout")
-                bl.Padding = UDim.new(0, 2)
-                bl.SortOrder = Enum.SortOrder.LayoutOrder
-                bl.Parent = bubble
-
-                                -- Name + time (pakai UIListLayout biar owner tag nempel ke nama)
-                local nameRow = Instance.new("Frame")
-                nameRow.Size = UDim2.new(1, 0, 0, 16)
-                nameRow.BackgroundTransparency = 1
-                nameRow.LayoutOrder = 1
-                nameRow.ZIndex = 7
-                nameRow.Parent = bubble
-
-                local nameRowLayout = Instance.new("UIListLayout")
-                nameRowLayout.FillDirection = Enum.FillDirection.Horizontal
-                nameRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-                nameRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-                nameRowLayout.Padding = UDim.new(0, 6)
-                nameRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-                nameRowLayout.Parent = nameRow
-
-                -- ⭐ SENSOR NAMA: 2 huruf depan + ***
-                -- (kecuali diri sendiri & owner, biar tetap kebaca)
-                local function censorName(rawName)
-                    if not rawName or rawName == "" then return "**" end
-                    rawName = tostring(rawName)
-                    if #rawName <= 2 then
-                        return rawName:sub(1, 2) .. "***"
-                    end
-                    return rawName:sub(1, 2) .. "***"
-                end
-
-                local displayText
-                if isOwner then
-                    displayText = msg.displayName  -- owner tetap kebaca
-                elseif isMe then
-                    displayText = "You"            -- diri sendiri tetap "You"
-                else
-                    displayText = censorName(msg.displayName)  -- orang lain disensor
-                end
-
-                -- Nama
-                local nameLbl = Instance.new("TextLabel")
-                nameLbl.Size = UDim2.new(0, 0, 1, 0)
-                nameLbl.AutomaticSize = Enum.AutomaticSize.X
-                nameLbl.BackgroundTransparency = 1
-                nameLbl.Text = displayText
-                nameLbl.TextColor3 = isOwner
-                    and Color3.fromRGB(255, 210, 100)
-                    or (isMe and PC_ACCENT2 or PC_ACCENT)
-                nameLbl.Font = Enum.Font.GothamBold
-                nameLbl.TextSize = IS_MOBILE and 10 or 11
-                nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-                nameLbl.TextYAlignment = Enum.TextYAlignment.Center
-                nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-                nameLbl.LayoutOrder = 1
-                nameLbl.ZIndex = 8
-                nameLbl.Parent = nameRow
-
-                -- Owner tag — NEMPEL PAS DI SAMPING NAMA
-                if isOwner then
-                    local ownerTag = Instance.new("TextLabel")
-                    ownerTag.Size = UDim2.new(0, 0, 0, 14)
-                    ownerTag.AutomaticSize = Enum.AutomaticSize.X
-                    ownerTag.BackgroundTransparency = 1
-                    ownerTag.Text = "👑 OWNER"
-                    ownerTag.TextColor3 = Color3.fromRGB(255, 200, 80)
-                    ownerTag.Font = Enum.Font.GothamBold
-                    ownerTag.TextSize = IS_MOBILE and 8 or 9
-                    ownerTag.TextXAlignment = Enum.TextXAlignment.Left
-                    ownerTag.TextYAlignment = Enum.TextYAlignment.Center
-                    ownerTag.LayoutOrder = 2
-                    ownerTag.ZIndex = 8
-                    ownerTag.Parent = nameRow
-                end
-
--- 🏷 Badge game (MT SOREYA / RAP / TFF)
-local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
-                if msgTag then
-                    local tagLbl = Instance.new("TextLabel")
-                    tagLbl.Size = UDim2.new(0, 0, 0, 14)
-                    tagLbl.AutomaticSize = Enum.AutomaticSize.X
-                    tagLbl.BackgroundTransparency = 1
-                    tagLbl.Text = "[" .. msgTag .. "]"
-                    tagLbl.TextColor3 = Color3.fromRGB(255, 200, 80)
-                    tagLbl.Font = Enum.Font.GothamBold
-                    tagLbl.TextSize = IS_MOBILE and 8 or 9
-                    tagLbl.TextXAlignment = Enum.TextXAlignment.Left
-                    tagLbl.TextYAlignment = Enum.TextYAlignment.Center
-                    tagLbl.LayoutOrder = 3
-                    tagLbl.ZIndex = 8
-                    tagLbl.Parent = nameRow
-                end
-
-                -- Time (dorong ke kanan pakai spacer)
-                local timeSpacer = Instance.new("Frame")
-                timeSpacer.Size = UDim2.new(1, 0, 1, 0)
-                timeSpacer.BackgroundTransparency = 1
-                timeSpacer.LayoutOrder = 4
-                timeSpacer.ZIndex = 7
-                timeSpacer.Parent = nameRow
-
-                local timeLbl = Instance.new("TextLabel")
-                timeLbl.Size = UDim2.new(0, 0, 1, 0)
-                timeLbl.AutomaticSize = Enum.AutomaticSize.X
-                timeLbl.BackgroundTransparency = 1
-                timeLbl.Text = msg.time
-                timeLbl.TextColor3 = Color3.fromRGB(140, 160, 190)
-                timeLbl.Font = Enum.Font.GothamSemibold
-                timeLbl.TextSize = IS_MOBILE and 8 or 9
-                timeLbl.TextXAlignment = Enum.TextXAlignment.Right
-                timeLbl.TextYAlignment = Enum.TextYAlignment.Center
-                timeLbl.LayoutOrder = 5
-                timeLbl.ZIndex = 8
-                timeLbl.Parent = nameRow
-
-                -- Body
-                local bodyLbl = Instance.new("TextLabel")
-                bodyLbl.Size = UDim2.new(1, 0, 0, 0)
-                bodyLbl.AutomaticSize = Enum.AutomaticSize.Y
-                bodyLbl.BackgroundTransparency = 1
-                bodyLbl.Text = msg.text
-                bodyLbl.TextColor3 = Color3.fromRGB(230, 240, 255)
-                bodyLbl.Font = Enum.Font.GothamSemibold
-                bodyLbl.TextSize = IS_MOBILE and 10 or 11
-                bodyLbl.TextWrapped = true
-                bodyLbl.TextXAlignment = Enum.TextXAlignment.Left
-                bodyLbl.TextYAlignment = Enum.TextYAlignment.Top
-                bodyLbl.LayoutOrder = 2
-                bodyLbl.ZIndex = 7
-                bodyLbl.Parent = bubble
+                -- fade-in
+                local ti = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                TweenService:Create(bubble, ti, { BackgroundTransparency = 0.05 }):Play()
+                TweenService:Create(bStroke, ti, { Transparency = 0.55 }):Play()
+                TweenService:Create(body, ti, { TextTransparency = 0 }):Play()
 
                 scrollBottom()
             end
@@ -6303,31 +6607,57 @@ local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
             -- ═══════════════════════════════════════════════════════════
             -- OPEN / CLOSE
             -- ═══════════════════════════════════════════════════════════
+                        local toggleToken = 0
+
             local function openChat()
                 if chatShown then return end
                 chatShown = true
-                showFrame.Visible = false
-                chatFrame.Visible = true
-                pcall(function()
-                    if ChatClient and ChatClient.start then ChatClient.start() end
+                toggleToken = toggleToken + 1
+                local my = toggleToken
+
+                offFrame.Visible = false
+                setToggleVisual(true)          -- switch geser ke ON dulu
+
+                task.delay(0.35, function()    -- baru kartu toggle disembunyikan
+                    if my ~= toggleToken or not chatShown then return end
+                    showFrame.Visible = false
+                    chatFrame.Visible = true
+                    ChatClient.lastPoll = 0
+                    pcall(function()
+                        if ChatClient and ChatClient.start then ChatClient.start() end
+                    end)
+                    task.defer(scrollBottom)
                 end)
-                task.defer(scrollBottom)
             end
 
             local function closeChat()
                 if not chatShown then return end
                 chatShown = false
+                toggleToken = toggleToken + 1
+
                 chatFrame.Visible = false
-                showFrame.Visible = true
-                notify("💬 Live Chat ditutup", "info")
+                showFrame.Visible = true       -- kartu toggle muncul lagi
+                offFrame.Visible = true
+                setToggleVisual(false)
             end
 
             heroCard.MouseButton1Click:Connect(function()
-                openChat()
+                if chatShown then
+                    closeChat()
+                else
+                    openChat()
+                    notify("💬 Live Chat: ON", "success")
+                end
             end)
 
-            chHide.MouseButton1Click:Connect(closeChat)
-        end
+            chHide.MouseButton1Click:Connect(function()
+                closeChat()
+                notify("💬 Live Chat: OFF", "info")
+            end)
+ChatClient.isVisible = function()
+    return chatShown and liveChatPage.Visible and main.Visible
+end
+    end
 
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("AutoThrow", "75410123129821", "Auto Throw", true)
