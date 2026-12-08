@@ -4962,16 +4962,19 @@ end)
         end
     end)
 
+    local savedSize = UDim2.fromOffset(winW, winH)
+
     openBtn.MouseButton1Click:Connect(function()
         openBtn.Visible = false
         main.Visible = true
         main.Size = UDim2.fromOffset(0, 0)
         TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.fromOffset(winW, winH)
+            Size = savedSize
         }):Play()
     end)
 
     minBtn.MouseButton1Click:Connect(function()
+        savedSize = main.Size
         TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
             Size = UDim2.fromOffset(0, 0)
         }):Play()
