@@ -7276,8 +7276,8 @@ heroCard.Parent = showFrame
             -- ═══════════════════════════════════════════════════════════
             local chatFrame = Instance.new("Frame")
             chatFrame.Name = "ChatFrame"
-chatFrame.Position = UDim2.new(0, 0, 0, 72)
-chatFrame.Size = UDim2.new(1, 0, 1, -72)
+chatFrame.Position = UDim2.new(0, 0, 0, 0)
+chatFrame.Size = UDim2.fromScale(1, 1)
 chatFrame.BackgroundTransparency = 1
 chatFrame.Visible = false
             chatFrame.ZIndex = 3
@@ -7889,22 +7889,35 @@ local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
             -- ═══════════════════════════════════════════════════════════
             -- OPEN / CLOSE
             -- ═══════════════════════════════════════════════════════════
+                        local toggleToken = 0
+
             local function openChat()
                 if chatShown then return end
                 chatShown = true
+                toggleToken = toggleToken + 1
+                local my = toggleToken
+
                 offFrame.Visible = false
-                chatFrame.Visible = true
-                setToggleVisual(true)
-                pcall(function()
-                    if ChatClient and ChatClient.start then ChatClient.start() end
+                setToggleVisual(true)          -- switch geser ke ON dulu
+
+                task.delay(0.35, function()    -- baru kartu toggle disembunyikan
+                    if my ~= toggleToken or not chatShown then return end
+                    showFrame.Visible = false
+                    chatFrame.Visible = true
+                    pcall(function()
+                        if ChatClient and ChatClient.start then ChatClient.start() end
+                    end)
+                    task.defer(scrollBottom)
                 end)
-                task.defer(scrollBottom)
             end
 
             local function closeChat()
                 if not chatShown then return end
                 chatShown = false
+                toggleToken = toggleToken + 1
+
                 chatFrame.Visible = false
+                showFrame.Visible = true       -- kartu toggle muncul lagi
                 offFrame.Visible = true
                 setToggleVisual(false)
             end
@@ -7912,11 +7925,15 @@ local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
             heroCard.MouseButton1Click:Connect(function()
                 if chatShown then
                     closeChat()
-                    notify("💬 Live Chat: OFF", "info")
                 else
                     openChat()
                     notify("💬 Live Chat: ON", "success")
                 end
+            end)
+
+            chHide.MouseButton1Click:Connect(function()
+                closeChat()
+                notify("💬 Live Chat: OFF", "info")
             end)
 
             chHide.MouseButton1Click:Connect(function()
