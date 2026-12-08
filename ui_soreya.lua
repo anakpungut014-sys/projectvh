@@ -7721,7 +7721,7 @@ end
             box.Position = UDim2.fromOffset(12, 0)
             box.BackgroundTransparency = 1
             box.Text = ""
-            box.PlaceholderText = "Tulis pesan..."
+            box.PlaceholderText = "Type a message"
             box.PlaceholderColor3 = Color3.fromRGB(120, 140, 170)
             box.TextColor3 = Color3.fromRGB(230, 240, 255)
             box.Font = Enum.Font.GothamSemibold
@@ -7736,6 +7736,15 @@ end
             end)
             box.FocusLost:Connect(function()
                 TweenService:Create(is_, TweenInfo.new(0.2), {Transparency = 0.6, Color = PC_ACCENT}):Play()
+            end)
+            -- placeholder animasi: Type a message. → .. → ... → ....
+            task.spawn(function()
+                local d = 0
+                while box.Parent do
+                    d = d % 4 + 1
+                    box.PlaceholderText = "Type a message" .. string.rep(".", d)
+                    task.wait(0.4)
+                end
             end)
 
             local sendBtn = Instance.new("TextButton")
@@ -7798,6 +7807,40 @@ end
                     BackgroundColor3 = PC_ACCENT,
                 }):Play()
             end)
+            -- ❌ efek gagal kirim (pesan kosong): tombol jadi FAILED + getar
+            local SEND_POS = sendBtn.Position
+            local SEND_TEXT = IS_MOBILE and "▶" or "SEND"
+            local SEND_SIZE = IS_MOBILE and 12 or 10
+            local failBusy = false
+            local function failSend()
+                if failBusy then return end
+                failBusy = true
+                notify("✕ Write a message first!", "error")
+                task.spawn(function()
+                    sendBtn.Text = "FAILED"
+                    sendBtn.TextSize = 9
+                    sendBtn.TextColor3 = Color3.new(1, 1, 1)
+                    sendBtn.BackgroundColor3 = Color3.fromRGB(150, 10, 25)
+                    is_.Color = Color3.fromRGB(255, 60, 75)
+                    is_.Transparency = 0
+
+                    -- getar kiri-kanan
+                    for _, dx in ipairs({ -7, 7, -6, 6, -4, 4, -2, 2, 0 }) do
+                        sendBtn.Position = SEND_POS + UDim2.fromOffset(dx, 0)
+                        task.wait(0.035)
+                    end
+                    sendBtn.Position = SEND_POS
+
+                    task.wait(1.1)
+                    if not sendBtn.Parent then return end
+                    sendBtn.Text = SEND_TEXT
+                    sendBtn.TextSize = SEND_SIZE
+                    sendBtn.TextColor3 = Color3.fromRGB(20, 26, 40)
+                    TweenService:Create(sendBtn, TweenInfo.new(0.2), { BackgroundColor3 = PC_ACCENT }):Play()
+                    TweenService:Create(is_, TweenInfo.new(0.2), { Color = PC_ACCENT, Transparency = 0.6 }):Play()
+                    failBusy = false
+                end)
+            end
 
             -- ═══════════════════════════════════════════════════════════
             -- RENDER MESSAGE — Bubble tipis gradient, avatar ring tipis
@@ -8059,7 +8102,10 @@ end
                 end
 
                 local text = box.Text
-                if text == "" then return end
+                if text:gsub("%s+", "") == "" then
+                    failSend()
+                    return
+                end
 
                 sendBtn.Text = "..."
                 sendBtn.Active = false
