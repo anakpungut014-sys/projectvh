@@ -9089,11 +9089,40 @@ end
                 local tCon = mk("UISizeConstraint", { MaxSize = Vector2.new(maxW - 20, 9999) }, body)
                 table.insert(sizeCons, { c = tCon, off = 20 })
 
-                -- fade-in
+                                -- fade-in
                 local ti = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 TweenService:Create(bubble, ti, { BackgroundTransparency = 0.05 }):Play()
                 TweenService:Create(bStroke, ti, { Transparency = 0.55 }):Play()
                 TweenService:Create(body, ti, { TextTransparency = 0 }):Play()
+
+                -- ✨ 1. TEKS BERKILAU
+                body.TextColor3 = Color3.new(1, 1, 1)
+
+                local base = Color3.fromRGB(250, 238, 240)
+                local textGrad = mk("UIGradient", {
+                    Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, base),
+                        ColorSequenceKeypoint.new(0.35, base),
+                        ColorSequenceKeypoint.new(0.5, ACC),
+                        ColorSequenceKeypoint.new(0.65, base),
+                        ColorSequenceKeypoint.new(1, base),
+                    }),
+                    Offset = Vector2.new(-1, 0),
+                }, body)
+
+                TweenService:Create(textGrad,
+                    TweenInfo.new(1.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+                    { Offset = Vector2.new(1, 0) }
+                ):Play()
+
+                -- ✨ 2. BORDER MENYALA
+                task.delay(0.35, function()
+                    if not bubble.Parent then return end
+                    TweenService:Create(bStroke,
+                        TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+                        { Transparency = 0.05, Thickness = 1.8 }
+                    ):Play()
+                end)
 
                 scrollBottom()
             end
