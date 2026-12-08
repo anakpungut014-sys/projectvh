@@ -4720,7 +4720,7 @@ do
     -- Hit target lebih gede biar gampang di-tap di HP
     local hitPad = Instance.new("TextButton")
     hitPad.AnchorPoint = Vector2.new(1, 1)
-    hitPad.Size = UDim2.fromOffset(handleSize + 14, handleSize + 14)
+    hitPad.Size = UDim2.fromOffset(IS_MOBILE and 24 or 16, IS_MOBILE and 24 or 16)
     hitPad.Position = UDim2.new(1, 0, 1, 0) -- ⭐ Mentok 100% di pojok kanan bawah
     hitPad.BackgroundTransparency = 1
     hitPad.Text = ""
