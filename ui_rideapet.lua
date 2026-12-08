@@ -8481,16 +8481,200 @@ end
                 end
             end)
 
-            -- List Pesan
+            -- ═══════════════════════════════════════════════════════════
+            -- AREA CHAT — BACKGROUND MEWAH (CanvasGroup = efek 100% ke-clip)
+            -- ═══════════════════════════════════════════════════════════
+            local LIST_SIZE = UDim2.new(1, 0, 1, -(30 + 40 + 12))
+            local LIST_POS  = UDim2.new(0, 0, 0, 30 + 6)
+
+            -- border berputar merah-emas (di belakang, gak ngeblok scroll)
+            local listBorder = Instance.new("Frame")
+            listBorder.Size = LIST_SIZE
+            listBorder.Position = LIST_POS
+            listBorder.BackgroundTransparency = 1
+            listBorder.BorderSizePixel = 0
+            listBorder.ZIndex = 2
+            listBorder.Parent = chatFrame
+            Instance.new("UICorner", listBorder).CornerRadius = UDim.new(0, 12)
+            local lbStroke = Instance.new("UIStroke")
+            lbStroke.Color = Color3.new(1, 1, 1)
+            lbStroke.Thickness = 1.3
+            lbStroke.Transparency = 0.2
+            lbStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            lbStroke.Parent = listBorder
+            local borderGrad = Instance.new("UIGradient")
+            borderGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.3, Color3.fromRGB(60, 8, 16)),
+                ColorSequenceKeypoint.new(0.5, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.7, Color3.fromRGB(60, 8, 16)),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            borderGrad.Parent = lbStroke
+
+            -- background (CanvasGroup → clip ikut sudut bulat, efek gak bakal nongol keluar)
+            local listBg = Instance.new("CanvasGroup")
+            listBg.Name = "ChatListBg"
+            listBg.Size = LIST_SIZE
+            listBg.Position = LIST_POS
+            listBg.BackgroundColor3 = Color3.new(1, 1, 1)
+            listBg.BorderSizePixel = 0
+            listBg.ZIndex = 3
+            listBg.Parent = chatFrame
+            Instance.new("UICorner", listBg).CornerRadius = UDim.new(0, 12)
+
+            local bgGrad = Instance.new("UIGradient")
+            bgGrad.Rotation = 125
+            bgGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 10, 20)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 6, 11)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(9, 3, 6)),
+            })
+            bgGrad.Parent = listBg
+
+            local function fx(props)
+                local f = Instance.new("Frame")
+                f.BorderSizePixel = 0
+                f.ZIndex = 3
+                for k, v in pairs(props) do f[k] = v end
+                f.Parent = listBg
+                return f
+            end
+            local function fadeGrad(p, rot, seq)
+                local g = Instance.new("UIGradient")
+                g.Rotation = rot
+                g.Transparency = seq
+                g.Parent = p
+                return g
+            end
+            local beamSeq = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.86),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+
+            -- aurora merah & emas yang goyang pelan
+            local auroraA = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.5, 0, 2.2, 0), BackgroundColor3 = PC_ACCENT })
+            fadeGrad(auroraA, 0, beamSeq)
+            local auroraB = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.4, 0, 2.2, 0), BackgroundColor3 = PC_ACCENT2 })
+            fadeGrad(auroraB, 0, NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.92),
+                NumberSequenceKeypoint.new(1, 1),
+            }))
+
+            -- glow atas (merah) & bawah (emas)
+            local topGlow = fx({ Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = PC_ACCENT })
+            fadeGrad(topGlow, 90, NumberSequence.new(0.72, 1))
+            local botGlow = fx({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = PC_ACCENT2 })
+            fadeGrad(botGlow, 270, NumberSequence.new(0.85, 1))
+
+            -- watermark VRILZHUB samar di tengah
+            local wm = Instance.new("TextLabel")
+            wm.AnchorPoint = Vector2.new(0.5, 0.5)
+            wm.Position = UDim2.fromScale(0.5, 0.5)
+            wm.Size = UDim2.new(1, 0, 0, 60)
+            wm.Rotation = -6
+            wm.BackgroundTransparency = 1
+            wm.Text = "VRILZHUB"
+            wm.TextColor3 = PC_ACCENT2
+            wm.TextTransparency = 0.93
+            wm.Font = Enum.Font.GothamBlack
+            wm.TextSize = IS_MOBILE and 34 or 48
+            wm.ZIndex = 3
+            wm.Parent = listBg
+
+            -- siku emas di 4 pojok
+            local function bracket(sx, sy)
+                local ap = Vector2.new(sx, sy)
+                local pos = UDim2.new(sx, sx == 0 and 7 or -7, sy, sy == 0 and 7 or -7)
+                fx({ AnchorPoint = ap, Position = pos, Size = UDim2.fromOffset(16, 2), BackgroundColor3 = PC_ACCENT2, BackgroundTransparency = 0.2 })
+                fx({ AnchorPoint = ap, Position = pos, Size = UDim2.fromOffset(2, 16), BackgroundColor3 = PC_ACCENT2, BackgroundTransparency = 0.2 })
+            end
+            bracket(0, 0) bracket(1, 0) bracket(0, 1) bracket(1, 1)
+
+            -- bintang kelap-kelip
+            local bgStars = {}
+            for i = 1, 16 do
+                local s = fx({
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(math.random(4, 96) / 100, math.random(4, 96) / 100),
+                    Size = UDim2.fromOffset(3, 3),
+                    Rotation = 45,
+                    BackgroundColor3 = (math.random() < 0.5) and PC_ACCENT2 or Color3.new(1, 1, 1),
+                })
+                bgStars[i] = { f = s, ph = math.random() * 6.28, sp = math.random(8, 20) / 10 }
+            end
+
+            -- kilau lewat
+            local bgSheen = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 60, 2, 0), Rotation = 18, BackgroundColor3 = Color3.new(1, 1, 1) })
+            fadeGrad(bgSheen, 0, NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.9),
+                NumberSequenceKeypoint.new(1, 1),
+            }))
+
+            -- ember naik
+            local function spawnEmber()
+                local sz = math.random(2, 4)
+                local x = math.random(3, 97) / 100
+                local e = fx({
+                    Size = UDim2.fromOffset(sz, sz),
+                    Position = UDim2.new(x, 0, 1, 4),
+                    BackgroundColor3 = (math.random() < 0.5) and PC_ACCENT_GLOW or PC_ACCENT2,
+                    BackgroundTransparency = 0.35,
+                })
+                Instance.new("UICorner", e).CornerRadius = UDim.new(1, 0)
+                local dur = math.random(35, 70) / 10
+                TweenService:Create(e, TweenInfo.new(dur, Enum.EasingStyle.Sine), {
+                    Position = UDim2.new(math.clamp(x + math.random(-8, 8) / 100, 0, 1), 0, 0, -6),
+                    BackgroundTransparency = 1,
+                }):Play()
+                task.delay(dur, function() e:Destroy() end)
+            end
+
+            -- 1 loop animasi (berhenti kalau chat disembunyikan → hemat)
+            task.spawn(function()
+                local lastSheen, lastEmber = 0, 0
+                while listBg.Parent do
+                    if chatFrame.Visible then
+                        local t = os.clock()
+                        auroraA.Position = UDim2.new(0.3 + math.sin(t * 0.35) * 0.2, 0, 0.5, 0)
+                        auroraA.Rotation = 20 + math.sin(t * 0.4) * 10
+                        auroraB.Position = UDim2.new(0.7 + math.cos(t * 0.3) * 0.2, 0, 0.5, 0)
+                        auroraB.Rotation = -25 + math.cos(t * 0.45) * 10
+                        borderGrad.Rotation = (t * 70) % 360
+                        wm.TextTransparency = 0.92 + 0.03 * math.sin(t * 1.5)
+                        for _, s in ipairs(bgStars) do
+                            s.f.BackgroundTransparency = 0.2 + 0.75 * (0.5 + 0.5 * math.sin(t * s.sp + s.ph))
+                        end
+                        if t - lastSheen > 4.5 then
+                            lastSheen = t
+                            bgSheen.Position = UDim2.new(-0.3, 0, 0.5, 0)
+                            TweenService:Create(bgSheen, TweenInfo.new(1.4, Enum.EasingStyle.Quad), {
+                                Position = UDim2.new(1.3, 0, 0.5, 0),
+                            }):Play()
+                        end
+                        if t - lastEmber > 0.45 then
+                            lastEmber = t
+                            spawnEmber()
+                        end
+                        task.wait(0.03)
+                    else
+                        task.wait(0.5)
+                    end
+                end
+            end)
+
+            -- List Pesan (sekarang transparan, nempel di atas background)
             local listFrame = Instance.new("ScrollingFrame")
             listFrame.Name = "ChatList"
-            listFrame.Size = UDim2.new(1, 0, 1, -(30 + 40 + 12))
-            listFrame.Position = UDim2.new(0, 0, 0, 30 + 6)
-            listFrame.BackgroundColor3 = Color3.fromRGB(10, 13, 22)
-            listFrame.BackgroundTransparency = 0
+            listFrame.Size = LIST_SIZE
+            listFrame.Position = LIST_POS
+            listFrame.BackgroundTransparency = 1
             listFrame.BorderSizePixel = 0
             listFrame.ScrollBarThickness = 3
-            listFrame.ScrollBarImageColor3 = PC_ACCENT
+            listFrame.ScrollBarImageColor3 = PC_ACCENT2
             listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
             listFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
             listFrame.ScrollingEnabled = true
@@ -8498,16 +8682,6 @@ end
             listFrame.ElasticBehavior = Enum.ElasticBehavior.Never
             listFrame.ZIndex = 4
             listFrame.Parent = chatFrame
-
-            local lc = Instance.new("UICorner")
-            lc.CornerRadius = UDim.new(0, 10)
-            lc.Parent = listFrame
-
-            local ls = Instance.new("UIStroke")
-            ls.Color = PC_BORDER
-            ls.Thickness = 1
-            ls.Transparency = 0.65
-            ls.Parent = listFrame
 
             local lp = Instance.new("UIPadding")
             lp.PaddingTop = UDim.new(0, 8)
@@ -8563,7 +8737,7 @@ end
             box.Position = UDim2.fromOffset(12, 0)
             box.BackgroundTransparency = 1
             box.Text = ""
-            box.PlaceholderText = "Tulis pesan..."
+            box.PlaceholderText = "Type a message"
             box.PlaceholderColor3 = Color3.fromRGB(120, 140, 170)
             box.TextColor3 = Color3.fromRGB(230, 240, 255)
             box.Font = Enum.Font.GothamSemibold
@@ -8578,6 +8752,15 @@ end
             end)
             box.FocusLost:Connect(function()
                 TweenService:Create(is_, TweenInfo.new(0.2), {Transparency = 0.6, Color = PC_ACCENT}):Play()
+            end)
+            -- placeholder animasi: Type a message. → .. → ... → ....
+            task.spawn(function()
+                local d = 0
+                while box.Parent do
+                    d = d % 4 + 1
+                    box.PlaceholderText = "Type a message" .. string.rep(".", d)
+                    task.wait(0.4)
+                end
             end)
 
             local sendBtn = Instance.new("TextButton")
@@ -8640,6 +8823,40 @@ end
                     BackgroundColor3 = PC_ACCENT,
                 }):Play()
             end)
+            -- ❌ efek gagal kirim (pesan kosong): tombol jadi FAILED + getar
+            local SEND_POS = sendBtn.Position
+            local SEND_TEXT = IS_MOBILE and "▶" or "SEND"
+            local SEND_SIZE = IS_MOBILE and 12 or 10
+            local failBusy = false
+            local function failSend()
+                if failBusy then return end
+                failBusy = true
+                notify("✕ Write a message first!", "error")
+                task.spawn(function()
+                    sendBtn.Text = "FAILED"
+                    sendBtn.TextSize = 9
+                    sendBtn.TextColor3 = Color3.new(1, 1, 1)
+                    sendBtn.BackgroundColor3 = Color3.fromRGB(150, 10, 25)
+                    is_.Color = Color3.fromRGB(255, 60, 75)
+                    is_.Transparency = 0
+
+                    -- getar kiri-kanan
+                    for _, dx in ipairs({ -7, 7, -6, 6, -4, 4, -2, 2, 0 }) do
+                        sendBtn.Position = SEND_POS + UDim2.fromOffset(dx, 0)
+                        task.wait(0.035)
+                    end
+                    sendBtn.Position = SEND_POS
+
+                    task.wait(1.1)
+                    if not sendBtn.Parent then return end
+                    sendBtn.Text = SEND_TEXT
+                    sendBtn.TextSize = SEND_SIZE
+                    sendBtn.TextColor3 = Color3.fromRGB(20, 26, 40)
+                    TweenService:Create(sendBtn, TweenInfo.new(0.2), { BackgroundColor3 = PC_ACCENT }):Play()
+                    TweenService:Create(is_, TweenInfo.new(0.2), { Color = PC_ACCENT, Transparency = 0.6 }):Play()
+                    failBusy = false
+                end)
+            end
 
             -- ═══════════════════════════════════════════════════════════
             -- RENDER MESSAGE — Bubble tipis gradient, avatar ring tipis
@@ -8902,7 +9119,10 @@ end
                 end
 
                 local text = box.Text
-                if text == "" then return end
+                if text:gsub("%s+", "") == "" then
+                    failSend()
+                    return
+                end
 
                 sendBtn.Text = "..."
                 sendBtn.Active = false
