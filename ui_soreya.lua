@@ -1283,29 +1283,153 @@ end
 _G.VRILZ_ToggleRegistry = _G.VRILZ_ToggleRegistry or {}
 
 local function _applyToggleLock(entry, locked, reason)
-    if not entry then return end
+    if not entry or not entry.frame or not entry.frame.Parent then return end
 
-    if locked then
-        -- ⭐ SEMBUNYIIN TOTAL — tapi space tetap (frame tetap ada)
-        entry.btn.Visible = false
-        entry.knob.Visible = false
-        entry.label.Visible = false
-        if entry.reasonLabel then
-            entry.reasonLabel.Visible = false
+    -- dibuat sekali saja (fungsi ini dipanggil tiap 0.3 detik)
+    if not entry.overlay then
+        if not locked then return end
+
+        local function make(class, props, parent)
+            local o = Instance.new(class)
+            for k, v in pairs(props) do o[k] = v end
+            o.Parent = parent
+            return o
         end
-    else
-        -- ⭐ MUNCULIN LAGI — normal
-        entry.btn.Visible = true
-        entry.knob.Visible = true
-        entry.label.Visible = true
-        entry.btn.Interactable = true
-        entry.btn.AutoButtonColor = true
-        entry.label.TextColor3 = C.Text
-        entry.label.Text = entry.baseText
-        if entry.stroke then
-            entry.stroke.Transparency = 0.15
+        local function round(p, r)
+            make("UICorner", { CornerRadius = r or UDim.new(1, 0) }, p)
         end
+        local function grad(p, a, b, rot)
+            make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rot or 90 }, p)
+        end
+        local WHITE = Color3.new(1, 1, 1)
+
+        -- penutup solid: teks + toggle tidak kelihatan, klik juga diblok
+        local cover = make("TextButton", {
+            Name = "LockCover",
+            Position = UDim2.fromOffset(-3, 0),
+            Size = UDim2.new(1, 12, 1, 0),   -- toggle nongol 6px ke kanan
+            BackgroundColor3 = WHITE,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 20,
+        }, entry.frame)
+        round(cover, UDim.new(0, 9))
+        grad(cover, Color3.fromRGB(46, 36, 40), Color3.fromRGB(16, 12, 16))
+        entry.coverStroke = make("UIStroke", {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Thickness = 1.5,
+            Transparency = 0.25,
+        }, cover)
+
+        -- ===== GEMBOK 3D =====
+        local lock = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0, 20, 0.5, 0),
+            Size = UDim2.fromOffset(22, 28),
+            BackgroundTransparency = 1,
+            ZIndex = 21,
+        }, cover)
+
+        -- gagang besi
+        local shackle = make("Frame", {
+            Position = UDim2.fromOffset(6, 4),
+            Size = UDim2.fromOffset(10, 15),
+            BackgroundTransparency = 1,
+            ZIndex = 21,
+        }, lock)
+        round(shackle)
+        local metal = make("UIStroke", { Thickness = 3, Color = WHITE }, shackle)
+        grad(metal, Color3.fromRGB(245, 248, 255), Color3.fromRGB(110, 115, 130), 25)
+
+        -- sisi bawah (efek tebal)
+        local depth = make("Frame", {
+            Position = UDim2.fromOffset(1, 14),
+            Size = UDim2.fromOffset(20, 14),
+            BackgroundColor3 = Color3.fromRGB(125, 72, 10),
+            BorderSizePixel = 0,
+            ZIndex = 22,
+        }, lock)
+        round(depth, UDim.new(0, 5))
+
+        -- badan emas
+        local body = make("Frame", {
+            Position = UDim2.fromOffset(1, 11),
+            Size = UDim2.fromOffset(20, 15),
+            BackgroundColor3 = WHITE,
+            BorderSizePixel = 0,
+            ZIndex = 23,
+        }, lock)
+        round(body, UDim.new(0, 5))
+        grad(body, Color3.fromRGB(255, 232, 140), Color3.fromRGB(214, 138, 22), 100)
+
+        -- kilap
+        local shine = make("Frame", {
+            Position = UDim2.fromOffset(3, 2),
+            Size = UDim2.fromOffset(14, 2),
+            BackgroundColor3 = WHITE,
+            BackgroundTransparency = 0.3,
+            BorderSizePixel = 0,
+            ZIndex = 24,
+        }, body)
+        round(shine)
+
+        -- lubang kunci
+        local hole = make("Frame", {
+            Position = UDim2.fromOffset(8, 5),
+            Size = UDim2.fromOffset(4, 4),
+            BackgroundColor3 = Color3.fromRGB(65, 35, 5),
+            BorderSizePixel = 0,
+            ZIndex = 24,
+        }, body)
+        round(hole)
+        make("Frame", {
+            Position = UDim2.fromOffset(9, 8),
+            Size = UDim2.fromOffset(2, 4),
+            BackgroundColor3 = Color3.fromRGB(65, 35, 5),
+            BorderSizePixel = 0,
+            ZIndex = 24,
+        }, body)
+
+        -- ===== TEKS =====
+        local function text(y, h, size, color, font)
+            return make("TextLabel", {
+                Position = UDim2.new(0, 38, 0.5, y),
+                Size = UDim2.new(1, -42, 0, h),
+                BackgroundTransparency = 1,
+                TextColor3 = color,
+                Font = font,
+                TextSize = size,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                ZIndex = 21,
+            }, cover)
+        end
+        text(-13, 14, 12, Color3.fromRGB(255, 210, 110), Enum.Font.GothamBlack).Text = "LOCKED"
+        entry.reasonLabel = text(1, 12, 9, Color3.fromRGB(190, 175, 180), Enum.Font.GothamSemibold)
+
+        -- diklik: gembok goyang + notif
+        local busy = false
+        cover.MouseButton1Click:Connect(function()
+            if busy then return end
+            busy = true
+            notify("🔒 " .. (entry.reason or "Locked"), "warning")
+            for _, angle in ipairs({ 16, -14, 10, -6, 0 }) do
+                TweenService:Create(lock, TweenInfo.new(0.06), { Rotation = angle }):Play()
+                task.wait(0.06)
+            end
+            task.wait(1)
+            busy = false
+        end)
+
+        entry.overlay = cover
     end
+
+    entry.reason = reason
+    entry.reasonLabel.Text = reason or ""
+    entry.coverStroke.Color = C.Accent   -- ikut tema
+    entry.overlay.Visible = locked
+    entry.btn.Interactable = not locked
 end
 
 _G.VRILZ_LockToggleByKey = function(key, locked, reason)
