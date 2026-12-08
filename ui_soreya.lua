@@ -6995,25 +6995,291 @@ heroCard.Parent = showFrame
             chevron.ZIndex = 6
             chevron.Parent = heroCard
 
-            -- Hover: border lebih terang
-            heroCard.MouseLeave:Connect(function()
-                TweenService:Create(heroStroke, TweenInfo.new(0.2), {
-                    Transparency = 0.55,
-                }):Play()
-                TweenService:Create(chevron, TweenInfo.new(0.2), {
-                    TextTransparency = 0.3,
-                    Position = UDim2.new(1, -30, 0.5, -12),
-                }):Play()
+                        -- ═══ KARTU TOGGLE LIVE CHAT ═══
+            local showFrame = Instance.new("Frame")
+            showFrame.Name = "ShowFrame"
+            showFrame.Size = UDim2.new(1, 0, 0, 64)
+            showFrame.BackgroundTransparency = 1
+            showFrame.ZIndex = 3
+            showFrame.Parent = content
+
+            local heroCard = Instance.new("TextButton")
+            heroCard.Name = "ChatToggleCard"
+            heroCard.Size = UDim2.fromScale(1, 1)
+            heroCard.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroCard.BorderSizePixel = 0
+            heroCard.Text = ""
+            heroCard.AutoButtonColor = false
+            heroCard.ClipsDescendants = true
+            heroCard.ZIndex = 4
+            heroCard.Parent = showFrame
+
+            local heroCorner = Instance.new("UICorner")
+            heroCorner.CornerRadius = UDim.new(0, 16)
+            heroCorner.Parent = heroCard
+
+            local heroGrad = Instance.new("UIGradient")
+            heroGrad.Rotation = 115
+            heroGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 38, 62)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 24, 42)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 14, 25)),
+            })
+            heroGrad.Parent = heroCard
+
+            -- border gradient berputar (biru → ungu → emas)
+            local heroStroke = Instance.new("UIStroke")
+            heroStroke.Color = Color3.new(1, 1, 1)
+            heroStroke.Thickness = 1.6
+            heroStroke.Transparency = 0.2
+            heroStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            heroStroke.Parent = heroCard
+
+            local heroStrokeGrad = Instance.new("UIGradient")
+            heroStrokeGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.35, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 205, 120)),
+                ColorSequenceKeypoint.new(0.8, PC_ACCENT2),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            heroStrokeGrad.Parent = heroStroke
+
+            task.spawn(function()
+                while heroCard.Parent do
+                    heroStrokeGrad.Rotation = (os.clock() * 70) % 360
+                    task.wait(0.03)
+                end
             end)
+
+            -- gloss tipis di atas
+            local heroGloss = Instance.new("Frame")
+            heroGloss.Size = UDim2.new(1, -28, 0, 1)
+            heroGloss.Position = UDim2.fromOffset(14, 1)
+            heroGloss.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroGloss.BackgroundTransparency = 0.8
+            heroGloss.BorderSizePixel = 0
+            heroGloss.ZIndex = 6
+            heroGloss.Parent = heroCard
+
+            -- kilau lewat
+            local heroShine = Instance.new("Frame")
+            heroShine.Size = UDim2.new(0, 70, 2, 0)
+            heroShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+            heroShine.BackgroundColor3 = Color3.new(1, 1, 1)
+            heroShine.BackgroundTransparency = 0.93
+            heroShine.BorderSizePixel = 0
+            heroShine.Rotation = 25
+            heroShine.ZIndex = 5
+            heroShine.Parent = heroCard
+            task.spawn(function()
+                while heroShine.Parent do
+                    task.wait(3.2)
+                    if not heroShine.Parent then break end
+                    heroShine.Position = UDim2.new(-0.4, 0, -0.5, 0)
+                    TweenService:Create(heroShine, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {
+                        Position = UDim2.new(1.3, 0, -0.5, 0),
+                    }):Play()
+                    task.wait(1.3)
+                end
+            end)
+
+            -- icon + glow
+            local iconHolder = Instance.new("Frame")
+            iconHolder.Size = UDim2.fromOffset(40, 40)
+            iconHolder.Position = UDim2.new(0, 14, 0.5, 0)
+            iconHolder.AnchorPoint = Vector2.new(0, 0.5)
+            iconHolder.BackgroundColor3 = Color3.new(1, 1, 1)
+            iconHolder.BorderSizePixel = 0
+            iconHolder.ZIndex = 6
+            iconHolder.Parent = heroCard
+            local ihCorner = Instance.new("UICorner")
+            ihCorner.CornerRadius = UDim.new(0, 12)
+            ihCorner.Parent = iconHolder
+            local ihGrad = Instance.new("UIGradient")
+            ihGrad.Rotation = 135
+            ihGrad.Color = ColorSequence.new(PC_ACCENT_GLOW, PC_ACCENT2)
+            ihGrad.Parent = iconHolder
+
+            local iconGlow = Instance.new("Frame")
+            iconGlow.Size = UDim2.new(1, 12, 1, 12)
+            iconGlow.Position = UDim2.fromScale(0.5, 0.5)
+            iconGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+            iconGlow.BackgroundColor3 = PC_ACCENT
+            iconGlow.BackgroundTransparency = 0.78
+            iconGlow.BorderSizePixel = 0
+            iconGlow.ZIndex = 5
+            iconGlow.Parent = iconHolder
+            local igCorner = Instance.new("UICorner")
+            igCorner.CornerRadius = UDim.new(0, 14)
+            igCorner.Parent = iconGlow
+            task.spawn(function()
+                while iconGlow.Parent do
+                    TweenService:Create(iconGlow, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.92}):Play()
+                    task.wait(1.5)
+                    if not iconGlow.Parent then break end
+                    TweenService:Create(iconGlow, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {BackgroundTransparency = 0.78}):Play()
+                    task.wait(1.5)
+                end
+            end)
+
+            local chatEmoji = Instance.new("TextLabel")
+            chatEmoji.Size = UDim2.fromScale(1, 1)
+            chatEmoji.BackgroundTransparency = 1
+            chatEmoji.Text = "💬"
+            chatEmoji.TextSize = 19
+            chatEmoji.Font = Enum.Font.GothamBold
+            chatEmoji.ZIndex = 7
+            chatEmoji.Parent = iconHolder
+
+            -- teks
+            local titleLbl = Instance.new("TextLabel")
+            titleLbl.Size = UDim2.new(1, -150, 0, 18)
+            titleLbl.Position = UDim2.new(0, 66, 0.5, -19)
+            titleLbl.BackgroundTransparency = 1
+            titleLbl.Text = "LIVE CHAT"
+            titleLbl.TextColor3 = Color3.fromRGB(245, 248, 255)
+            titleLbl.Font = Enum.Font.GothamBlack
+            titleLbl.TextSize = 14
+            titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+            titleLbl.ZIndex = 6
+            titleLbl.Parent = heroCard
+
+            local subLbl = Instance.new("TextLabel")
+            subLbl.Size = UDim2.new(1, -150, 0, 14)
+            subLbl.Position = UDim2.new(0, 66, 0.5, 2)
+            subLbl.BackgroundTransparency = 1
+            subLbl.Text = ""
+            subLbl.Font = Enum.Font.GothamSemibold
+            subLbl.TextSize = 10
+            subLbl.TextXAlignment = Enum.TextXAlignment.Left
+            subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            subLbl.ZIndex = 6
+            subLbl.Parent = heroCard
+
+            -- switch toggle
+            local trackGlow = Instance.new("Frame")
+            trackGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+            trackGlow.Position = UDim2.new(1, -39, 0.5, 0)
+            trackGlow.Size = UDim2.fromOffset(62, 38)
+            trackGlow.BackgroundColor3 = PC_ACCENT
+            trackGlow.BackgroundTransparency = 1
+            trackGlow.BorderSizePixel = 0
+            trackGlow.ZIndex = 5
+            trackGlow.Parent = heroCard
+            local tgc = Instance.new("UICorner")
+            tgc.CornerRadius = UDim.new(1, 0)
+            tgc.Parent = trackGlow
+
+            local track = Instance.new("Frame")
+            track.Size = UDim2.fromOffset(50, 26)
+            track.Position = UDim2.new(1, -64, 0.5, -13)
+            track.BackgroundColor3 = Color3.fromRGB(44, 50, 70)
+            track.BorderSizePixel = 0
+            track.ZIndex = 6
+            track.Parent = heroCard
+            local trc = Instance.new("UICorner")
+            trc.CornerRadius = UDim.new(1, 0)
+            trc.Parent = track
+            local trStroke = Instance.new("UIStroke")
+            trStroke.Color = PC_ACCENT
+            trStroke.Thickness = 1
+            trStroke.Transparency = 0.6
+            trStroke.Parent = track
+
+            local knob = Instance.new("Frame")
+            knob.Size = UDim2.fromOffset(20, 20)
+            knob.Position = UDim2.new(0, 3, 0.5, -10)
+            knob.BackgroundColor3 = Color3.new(1, 1, 1)
+            knob.BorderSizePixel = 0
+            knob.ZIndex = 7
+            knob.Parent = track
+            local kc = Instance.new("UICorner")
+            kc.CornerRadius = UDim.new(1, 0)
+            kc.Parent = knob
+
+            local function setToggleVisual(on, instant)
+                local info = TweenInfo.new(instant and 0 or 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                TweenService:Create(track, info, {
+                    BackgroundColor3 = on and PC_ACCENT or Color3.fromRGB(44, 50, 70),
+                }):Play()
+                TweenService:Create(knob, info, {
+                    Position = on and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10),
+                }):Play()
+                TweenService:Create(trackGlow, info, {
+                    BackgroundTransparency = on and 0.72 or 1,
+                }):Play()
+                subLbl.Text = on and "● Connected · Global chat" or "Switch on to join global chat"
+                subLbl.TextColor3 = on and Color3.fromRGB(120, 230, 170) or Color3.fromRGB(150, 170, 200)
+            end
+
+            -- panel kosong saat toggle OFF
+            local offFrame = Instance.new("Frame")
+            offFrame.Name = "ChatOffState"
+            offFrame.Position = UDim2.new(0, 0, 0, 72)
+            offFrame.Size = UDim2.new(1, 0, 1, -72)
+            offFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+            offFrame.BackgroundTransparency = 0.25
+            offFrame.BorderSizePixel = 0
+            offFrame.ZIndex = 3
+            offFrame.Parent = content
+            local ofc = Instance.new("UICorner")
+            ofc.CornerRadius = UDim.new(0, 14)
+            ofc.Parent = offFrame
+            local ofs = Instance.new("UIStroke")
+            ofs.Color = PC_BORDER
+            ofs.Thickness = 1
+            ofs.Transparency = 0.65
+            ofs.Parent = offFrame
+
+            local offIcon = Instance.new("TextLabel")
+            offIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            offIcon.Position = UDim2.new(0.5, 0, 0.5, -34)
+            offIcon.Size = UDim2.fromOffset(44, 44)
+            offIcon.BackgroundTransparency = 1
+            offIcon.Text = "💬"
+            offIcon.TextSize = 32
+            offIcon.TextTransparency = 0.45
+            offIcon.Font = Enum.Font.GothamBold
+            offIcon.ZIndex = 4
+            offIcon.Parent = offFrame
+
+            local offTitle = Instance.new("TextLabel")
+            offTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+            offTitle.Position = UDim2.new(0.5, 0, 0.5, 4)
+            offTitle.Size = UDim2.new(1, -24, 0, 18)
+            offTitle.BackgroundTransparency = 1
+            offTitle.Text = "Live Chat is OFF"
+            offTitle.TextColor3 = Color3.fromRGB(220, 230, 250)
+            offTitle.Font = Enum.Font.GothamBlack
+            offTitle.TextSize = 13
+            offTitle.ZIndex = 4
+            offTitle.Parent = offFrame
+
+            local offDesc = Instance.new("TextLabel")
+            offDesc.AnchorPoint = Vector2.new(0.5, 0.5)
+            offDesc.Position = UDim2.new(0.5, 0, 0.5, 28)
+            offDesc.Size = UDim2.new(1, -30, 0, 28)
+            offDesc.BackgroundTransparency = 1
+            offDesc.Text = "Nyalakan switch di atas buat gabung chat global bareng player lain."
+            offDesc.TextColor3 = Color3.fromRGB(130, 150, 180)
+            offDesc.Font = Enum.Font.GothamSemibold
+            offDesc.TextSize = 10
+            offDesc.TextWrapped = true
+            offDesc.ZIndex = 4
+            offDesc.Parent = offFrame
+
+            setToggleVisual(false, true)
 
             -- ═══════════════════════════════════════════════════════════
             -- STATE 2: CHAT FRAME
             -- ═══════════════════════════════════════════════════════════
             local chatFrame = Instance.new("Frame")
             chatFrame.Name = "ChatFrame"
-            chatFrame.Size = UDim2.fromScale(1, 1)
-            chatFrame.BackgroundTransparency = 1
-            chatFrame.Visible = false
+chatFrame.Position = UDim2.new(0, 0, 0, 72)
+chatFrame.Size = UDim2.new(1, 0, 1, -72)
+chatFrame.BackgroundTransparency = 1
+chatFrame.Visible = false
             chatFrame.ZIndex = 3
             chatFrame.Parent = content
 
@@ -7626,8 +7892,9 @@ local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
             local function openChat()
                 if chatShown then return end
                 chatShown = true
-                showFrame.Visible = false
+                offFrame.Visible = false
                 chatFrame.Visible = true
+                setToggleVisual(true)
                 pcall(function()
                     if ChatClient and ChatClient.start then ChatClient.start() end
                 end)
@@ -7638,15 +7905,24 @@ local msgTag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
                 if not chatShown then return end
                 chatShown = false
                 chatFrame.Visible = false
-                showFrame.Visible = true
-                notify("💬 Live Chat ditutup", "info")
+                offFrame.Visible = true
+                setToggleVisual(false)
             end
 
             heroCard.MouseButton1Click:Connect(function()
-                openChat()
+                if chatShown then
+                    closeChat()
+                    notify("💬 Live Chat: OFF", "info")
+                else
+                    openChat()
+                    notify("💬 Live Chat: ON", "success")
+                end
             end)
 
-            chHide.MouseButton1Click:Connect(closeChat)
+            chHide.MouseButton1Click:Connect(function()
+                closeChat()
+                notify("💬 Live Chat: OFF", "info")
+            end)
 ChatClient.isVisible = function()
     return chatShown and liveChatPage.Visible and main.Visible
 end
