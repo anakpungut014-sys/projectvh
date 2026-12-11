@@ -35,8 +35,21 @@ function Features.startAntiAFK()
     end
 
     -- ⭐ BONUS: movement + jump (boleh di-skip, bukan syarat anti-kick)
+    -- ⭐ jangan gerakin char kalau fitur lain lagi pakai karakter
+    local function isCharBusy()
+        if Shared and (Shared.AutoFish_Enabled == true
+            or Shared.AutoSummit_Enabled == true
+            or Shared.SoloSummit_Enabled == true
+            or Shared.GhostMode_Enabled == true) then
+            return true
+        end
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        return hrp ~= nil and hrp.Anchored
+    end
+
     local function doMovementBonus()
-        if _movementBusy then return end
+        if _movementBusy or isCharBusy() then return end
         _movementBusy = true
         local ok, err = pcall(function()
             local char = LocalPlayer.Character
@@ -2644,10 +2657,7 @@ function Features.Init(sharedState)
     _G.VRILZ_Shared = Shared
     _G.VRILZ_UI_Shared = Shared
 
-    if not Features._antiAFKStarted then
-        Features._antiAFKStarted = true
-        Features.startAntiAFK()
-    end
+    pcall(Features.startAntiAFK)
 
     -- ⭐ TAMBAH INI
     if not Features._autoFishStarted then
