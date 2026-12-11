@@ -6893,11 +6893,15 @@ end
             heroStrokeGrad.Parent = heroStroke
 
             task.spawn(function()
-                while heroCard.Parent do
-                    heroStrokeGrad.Rotation = (os.clock() * 70) % 360
-                    task.wait(0.03)
-                end
-            end)
+    while heroCard.Parent do
+        if liveChatPage.Visible and main.Visible and showFrame.Visible then
+            heroStrokeGrad.Rotation = (os.clock() * 70) % 360
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
 
             -- gloss tipis di atas
             local heroGloss = Instance.new("Frame")
@@ -7133,6 +7137,10 @@ end
             chatFrame.ZIndex = 8
             chatFrame.Parent = content
 
+local function chatAktif()
+    return chatFrame.Visible and liveChatPage.Visible and main.Visible
+end
+
             local cfCorner = Instance.new("UICorner")
             cfCorner.CornerRadius = UDim.new(0, 16)
             cfCorner.Parent = chatFrame
@@ -7161,11 +7169,15 @@ end
             })
             cfStrokeGrad.Parent = cfStroke
             task.spawn(function()
-                while chatFrame.Parent do
-                    cfStrokeGrad.Rotation = (os.clock() * 60) % 360
-                    task.wait(0.03)
-                end
-            end)
+    while chatFrame.Parent do
+        if chatAktif() then
+            cfStrokeGrad.Rotation = (os.clock() * 60) % 360
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
 
             local cfPad = Instance.new("UIPadding")
             cfPad.PaddingTop = UDim.new(0, 8)
@@ -7187,7 +7199,7 @@ end
                 task.spawn(function()
                     task.wait(math.random() * 4)
                     while emberLayer.Parent do
-                        if chatFrame.Visible then
+                        if chatAktif() then
                             local sz = math.random(2, 3)
                             local x = math.random(3, 97) / 100
                             local e = Instance.new("Frame")
@@ -7229,7 +7241,7 @@ end
             task.spawn(function()
                 while chatSheen.Parent do
                     task.wait(5)
-                    if chatFrame.Visible then
+                    if chatAktif() then
                         chatSheen.Position = UDim2.new(-0.2, 0, 0.5, 0)
                         TweenService:Create(chatSheen, TweenInfo.new(1.6, Enum.EasingStyle.Quad), {
                             Position = UDim2.new(1.2, 0, 0.5, 0),
@@ -7442,7 +7454,7 @@ end
                 local lastShine, lastSpark, lastCount = 0, 0, 0
                 while chatHeader.Parent do
                     local t = os.clock()
-                    if chatFrame.Visible then
+                    if chatAktif() then
                         chGrad.Offset = Vector2.new(math.sin(t * 0.8) * 0.3, 0)
                         chStrokeGrad.Rotation = (t * 90) % 360
                         chTitleGrad.Offset = Vector2.new(((t * 0.5) % 2) - 1, 0)
@@ -7464,7 +7476,7 @@ end
                         lastCount = t
                         updateOnlineCount()
                     end
-                    task.wait(0.03)
+                    task.wait(chatAktif() and 0.03 or 0.5)
                 end
             end)
 
@@ -7624,7 +7636,7 @@ end
             task.spawn(function()
                 local lastSheen, lastEmber = 0, 0
                 while listBg.Parent do
-                    if chatFrame.Visible then
+                    if chatAktif() then
                         local t = os.clock()
                         auroraA.Position = UDim2.new(0.3 + math.sin(t * 0.35) * 0.2, 0, 0.5, 0)
                         auroraA.Rotation = 20 + math.sin(t * 0.4) * 10
@@ -7873,6 +7885,38 @@ end
                 end
             end)
 
+local bubbleFx = {}
+
+task.spawn(function()
+    while listFrame.Parent do
+        if chatAktif() then
+            local now = os.clock()
+            local top = listFrame.AbsolutePosition.Y
+            local bottom = top + listFrame.AbsoluteSize.Y
+
+            for i = #bubbleFx, 1, -1 do
+                local f = bubbleFx[i]
+                if not f.bubble.Parent then
+                    table.remove(bubbleFx, i)
+                else
+                    local y = f.bubble.AbsolutePosition.Y
+                    local t = now - f.start
+                    -- cuma animasikan bubble yang ada di layar
+                    if t > 0 and y < bottom and y + f.bubble.AbsoluteSize.Y > top then
+                        f.grad.Offset = Vector2.new((t / 1.8) % 1 * 2 - 1, 0)
+                        local k = 0.5 - 0.5 * math.cos(t * math.pi)
+                        f.stroke.Transparency = 0.55 - 0.5 * k
+                        f.stroke.Thickness = 1 + 0.8 * k
+                    end
+                end
+            end
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
+
                         local function renderMessage(msg)
                 if emptyLbl.Parent then emptyLbl:Destroy() end
 
@@ -8082,33 +8126,34 @@ end
                 TweenService:Create(body, ti, { TextTransparency = 0 }):Play()
 
                 -- ✨ 1. TEKS BERKILAU
-                body.TextColor3 = Color3.new(1, 1, 1)
+body.TextColor3 = Color3.new(1, 1, 1)
 
-                local base = Color3.fromRGB(250, 238, 240)
-                local textGrad = mk("UIGradient", {
-                    Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, base),
-                        ColorSequenceKeypoint.new(0.35, base),
-                        ColorSequenceKeypoint.new(0.5, ACC),
-                        ColorSequenceKeypoint.new(0.65, base),
-                        ColorSequenceKeypoint.new(1, base),
-                    }),
-                    Offset = Vector2.new(-1, 0),
-                }, body)
+local base = Color3.fromRGB(250, 238, 240)
+local textGrad = mk("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, base),
+        ColorSequenceKeypoint.new(0.35, base),
+        ColorSequenceKeypoint.new(0.5, ACC),
+        ColorSequenceKeypoint.new(0.65, base),
+        ColorSequenceKeypoint.new(1, base),
+    }),
+    Offset = Vector2.new(-1, 0),
+}, body)
 
-                TweenService:Create(textGrad,
-                    TweenInfo.new(1.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
-                    { Offset = Vector2.new(1, 0) }
-                ):Play()
+table.insert(bubbleFx, {
+    bubble = bubble, stroke = bStroke, grad = textGrad,
+    start = os.clock() + 0.35,
+})
 
-                -- ✨ 2. BORDER MENYALA
-                task.delay(0.35, function()
-                    if not bubble.Parent then return end
-                    TweenService:Create(bStroke,
-                        TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-                        { Transparency = 0.05, Thickness = 1.8 }
-                    ):Play()
-                end)
+-- batasi 40 pesan di layar biar nggak menumpuk
+local rows = {}
+for _, c in ipairs(listFrame:GetChildren()) do
+    if c:IsA("Frame") then table.insert(rows, c) end
+end
+table.sort(rows, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+for i = 1, #rows - 40 do
+    rows[i]:Destroy()
+end
 
                 scrollBottom()
             end
