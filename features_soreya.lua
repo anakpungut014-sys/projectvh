@@ -19,28 +19,22 @@ function Features.startAntiAFK()
     Features._antiAFKStarted = true
 
     local VirtualUser = game:GetService("VirtualUser")
+    local UIS = game:GetService("UserInputService")
     if not Shared then Shared = {} end
     if Shared.AntiAFK_Enabled == nil then Shared.AntiAFK_Enabled = true end
 
-    local _movementBusy = false  -- cuma buat movement, BUKAN VirtualUser
+    -- ⭐ catat input asli terakhir (keyboard, mouse, touch)
+    local lastInput = os.clock()
+    UIS.InputBegan:Connect(function() lastInput = os.clock() end)
+    UIS.InputChanged:Connect(function() lastInput = os.clock() end)
 
-    -- ⭐ CORE: VirtualUser — SELALU jalan, jangan pernah di-skip
-    local function pulseVirtualUser()
-        pcall(function()
-            VirtualUser:CaptureController()
-            VirtualUser:Button2Down(Vector2.new(0, 0))
-            task.wait(0.05)
-            VirtualUser:Button2Up(Vector2.new(0, 0))
-        end)
+    local function userIsActive()
+        return os.clock() - lastInput < 50
     end
 
-    -- ⭐ BONUS: movement + jump (boleh di-skip, bukan syarat anti-kick)
-    -- ⭐ jangan gerakin char kalau fitur lain lagi pakai karakter
     local function isCharBusy()
-        if Shared and (Shared.AutoFish_Enabled == true
-            or Shared.AutoSummit_Enabled == true
-            or Shared.SoloSummit_Enabled == true
-            or Shared.GhostMode_Enabled == true) then
+        if Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
+            or Shared.SoloSummit_Enabled == true or Shared.GhostMode_Enabled == true then
             return true
         end
         local char = LocalPlayer.Character
@@ -48,74 +42,47 @@ function Features.startAntiAFK()
         return hrp ~= nil and hrp.Anchored
     end
 
-    local function doMovementBonus()
-        if _movementBusy or isCharBusy() then return end
-        _movementBusy = true
-        local ok, err = pcall(function()
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not hum or hum.Health <= 0 or hum.SeatPart or hum.PlatformStand then return end
+    local function pulseVirtualUser()
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new(0, 0))
+        end)
+    end
 
-            for _, d in ipairs({
-                Vector3.new(0, 0, -1),
-                Vector3.new(1, 0, 0),
-                Vector3.new(0, 0, 1),
-                Vector3.new(-1, 0, 0),
-            }) do
-                local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                if not h or h.SeatPart or h.PlatformStand then break end
-                pcall(function() h:Move(d, false) end)
-                task.wait(0.12)
-            end
-            local h2 = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-            if h2 and not h2.SeatPart then
-                pcall(function() h2:Move(Vector3.zero, false) end)
-            end
-            if hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
-                pcall(function() hum.Jump = true end)
+    local movingBusy = false
+    local function nudgeChar()
+        if movingBusy or isCharBusy() then return end
+        movingBusy = true
+        pcall(function()
+            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
+                hum:Move(Vector3.new(0, 0, -1), false)
+                task.wait(0.15)
+                hum:Move(Vector3.zero, false)
             end
         end)
-        if not ok then warn("[AntiAFK] movement err:", err) end
-        _movementBusy = false
+        movingBusy = false
     end
 
-    -- ⭐ FULL ACTION
-    local function doAntiAFKAction()
-        if Shared.AntiAFK_Enabled == false then return end
-        pulseVirtualUser()          -- WAJIB, jangan di-skip
-        if type(mousemoverel) == "function" then
-            pcall(function() mousemoverel(10, 10) end)
-            task.wait(0.03)
-            pcall(function() mousemoverel(-10, -10) end)
-        end
-        doMovementBonus()           -- bonus, boleh gagal
-    end
-
-    -- ═══ 1. Idled — SELALU respon, tanpa skip
+    -- 1. Idled (Roblox: kamu diam ~2 menit) → pulse + gerak kecil
     LocalPlayer.Idled:Connect(function()
-        task.spawn(doAntiAFKAction)
+        if Shared.AntiAFK_Enabled == false then return end
+        task.spawn(function()
+            pulseVirtualUser()
+            nudgeChar()
+        end)
     end)
 
-    -- ═══ 2. Periodic 45s — di bawah threshold 60s
+    -- 2. Cadangan tiap 60s, TAPI cuma kalau kamu memang diam
     task.spawn(function()
-        task.wait(15)
         while true do
-            task.wait(45)
-            if Shared.AntiAFK_Enabled ~= false then
-                doAntiAFKAction()
+            task.wait(60)
+            if Shared.AntiAFK_Enabled ~= false and not userIsActive() then
+                pulseVirtualUser()
             end
         end
-    end)
-
-    -- ═══ 3. Respawn safety
-    LocalPlayer.CharacterAdded:Connect(function()
-        _movementBusy = false
-        task.delay(2, function()
-            if Shared.AntiAFK_Enabled ~= false then doAntiAFKAction() end
-        end)
     end)
 end
-
 -- ============================================================
 -- 🎣 AUTO FISH v8.1 — HIDE FISHING MINIGAME ONLY (CRASH FIX)
 -- ============================================================
