@@ -2603,6 +2603,62 @@ do
     local SB_URL = "https://bhfmdennkfgtmyukpvsa.supabase.co"
     local SB_KEY = "sb_publishable_19SzebQ3lTUid2lmJZMX6g_0TkUCHks"
 
+    -- ===== FILTER KATA TERLARANG =====
+    local function squeeze(s) -- "anjiiing" -> "anjing"
+        local out, last = {}, nil
+        for c in s:gmatch(".") do
+            if c ~= last then out[#out + 1] = c; last = c end
+        end
+        return table.concat(out)
+    end
+
+    local BAD = {}
+    for w in ([[anjing anjg ajg bangsat bajingan kontol memek pepek ngentot entot ngewe
+        jancok jancuk goblok goblog tolol kampret lonte perek jablay bokep colmek coli
+        kimak puki pantek asu tai taik fuck fucking shit bitch dick pussy nigga nigger porn]]):gmatch("%a+") do
+        BAD[squeeze(w)] = true
+    end
+
+    local function badWord(w)
+        if w == "" then return false end
+        w = squeeze(w)
+        if BAD[w] then return true end
+        for _, suf in ipairs({ "nya", "lu", "lo", "mu" }) do
+            if w:sub(-#suf) == suf and BAD[w:sub(1, -#suf - 1)] then return true end
+        end
+        return false
+    end
+
+    local LEET = { ["4"] = "a", ["@"] = "a", ["3"] = "e", ["1"] = "i", ["0"] = "o", ["5"] = "s", ["$"] = "s" }
+    local TLDS = { "com", "net", "org", "gg", "io", "xyz", "ly", "dev", "app", "site", "link", "my%.id" }
+
+    local function isBlocked(text)
+        local low = tostring(text):lower()
+
+        -- link
+        if low:find("https?%s*:") or low:find("www%.") or low:find("t%.me/") then return true end
+        for _, tld in ipairs(TLDS) do
+            if low:find("[%w%-]%." .. tld .. "%f[%W]") then return true end
+        end
+
+        -- loadstring / httpget
+        local leet = low:gsub("[4@310$5]", LEET)
+        local compact = leet:gsub("%A", "")
+        if compact:find("loadstring") or compact:find("httpget") then return true end
+
+        -- kata jorok (termasuk "a n j i n g")
+        local single = ""
+        for w in leet:gmatch("%a+") do
+            if #w == 1 then
+                single = single .. w
+            else
+                if badWord(single) or badWord(w) then return true end
+                single = ""
+            end
+        end
+        return badWord(single)
+    end
+
     local function sbCall(fn, body)
         local Http = game:GetService("HttpService")
         local req = getChatHttpRequest()
@@ -2623,6 +2679,11 @@ do
         if type(text) ~= "string" then return false, "invalid" end
         text = text:gsub("[\n\r]", " "):sub(1, 200)
         if text == "" then return false, "empty" end
+
+        -- owner bebas filter
+        if LocalPlayer.UserId ~= OWNER_USERID and isBlocked(text) then
+            return false, "Pesan diblokir (link / kata terlarang)"
+        end
 
         local secret = ""
         pcall(function() secret = (readfile("vrilz_owner.txt"):gsub("%s+", "")) end)
@@ -2649,11 +2710,16 @@ do
         for _, m in ipairs(data.messages) do
             local ts = tonumber(m.ts or 0)
             if ts > ChatClient.lastTs then ChatClient.lastTs = ts end
+            local uid = tonumber(m.i or 0)
+            local body = tostring(m.t or "")
+            if uid ~= OWNER_USERID and isBlocked(body) then
+                body = "*** pesan diblokir ***"
+            end
             local msg = {
-                userId = tonumber(m.i or 0),
+                userId = uid,
                 username = tostring(m.u or "?"),
                 displayName = tostring(m.d or m.u or "?"),
-                text = tostring(m.t or ""),
+                text = body,
                 time = os.date("%H:%M", math.floor(ts / 1000)),
                 ts = ts,
                 scriptTag = tostring(m.g or ""),
