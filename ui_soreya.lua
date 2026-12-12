@@ -3086,6 +3086,153 @@ do
     local SB_URL = "https://bhfmdennkfgtmyukpvsa.supabase.co"
     local SB_KEY = "sb_publishable_19SzebQ3lTUid2lmJZMX6g_0TkUCHks"
 
+    -- ===== FILTER KATA TERLARANG =====
+    local function squeeze(s) -- "anjiiing" -> "anjing"
+        local out, last = {}, nil
+        for c in s:gmatch(".") do
+            if c ~= last then out[#out + 1] = c; last = c end
+        end
+        return table.concat(out)
+    end
+
+    local BAD = {}
+    for w in ([[anjing anjg ajg bangsat bajingan kontol memek pepek ngentot entot ngewe
+        jancok jancuk goblok goblog tolol kampret lonte perek jablay bokep colmek coli
+        kimak puki pantek asu tai taik fuck fucking shit bitch dick pussy nigga nigger porn]]):gmatch("%a+") do
+        BAD[squeeze(w)] = true
+    end
+
+    local function badWord(w)
+        if w == "" then return false end
+        w = squeeze(w)
+        if BAD[w] then return true end
+        for _, suf in ipairs({ "nya", "lu", "lo", "mu" }) do
+            if w:sub(-#suf) == suf and BAD[w:sub(1, -#suf - 1)] then return true end
+        end
+        return false
+    end
+
+    local LEET = { ["4"] = "a", ["@"] = "a", ["3"] = "e", ["1"] = "i", ["0"] = "o", ["5"] = "s", ["$"] = "s" }
+    local TLDS = { "com", "net", "org", "gg", "io", "xyz", "ly", "dev", "app", "site", "link", "my%.id" }
+
+    local function isBlocked(text)
+        local low = tostring(text):lower()
+
+        -- link
+        if low:find("https?%s*:") or low:find("www%.") or low:find("t%.me/") then return true end
+        for _, tld in ipairs(TLDS) do
+            if low:find("[%w%-]%." .. tld .. "%f[%W]") then return true end
+        end
+
+        -- loadstring / httpget
+        local leet = low:gsub("[4@310$5]", LEET)
+        local compact = leet:gsub("%A", "")
+        if compact:find("loadstring") or compact:find("httpget") then return true end
+
+        -- kata jorok (termasuk "a n j i n g")
+        local single = ""
+        for w in leet:gmatch("%a+") do
+            if #w == 1 then
+                single = single .. w
+            else
+                if badWord(single) or badWord(w) then return true end
+                single = ""
+            end
+        end
+        return badWord(single)
+    end
+
+    local function sbCall(fn, body)
+        local Http = game:GetService("HttpService")
+        local req = getChatHttpRequest()
+        if not req then return nil end
+        local ok, data = pcall(function()
+            local res = req({
+                Url = SB_URL .. "/rest/v1/rpc/" .. fn,
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["apikey"] = SB_KEY },
+                Body = Http:JSONEncode(body),
+            })
+            return Http:JSONDecode(res.Body)
+        end)
+        return ok and data or nil
+    end
+
+    function ChatClient.send(text)
+        if type(text) ~= "string" then return false, "invalid" end
+        text = text:gsub("[\n\r]", " "):sub(1, 200)
+        if text == "" then return false, "empty" end
+
+        -- owner bebas filter
+        if LocalPlayer.UserId ~= OWNER_USERID and isBlocked(text) then
+            return false, "Pesan diblokir (link / kata terlarang)"
+        end
+
+        local secret = ""
+        pcall(function() secret = (readfile("vrilz_owner.txt"):gsub("%s+", "")) end)
+
+        local data = sbCall("chat_send", {
+            p_user_id = LocalPlayer.UserId,
+            p_username = LocalPlayer.Name,
+            p_display = LocalPlayer.DisplayName,
+            p_text = text,
+            p_tag = getScriptTag() or "",
+            p_secret = secret,
+        })
+        if data and data.success then
+            ChatClient.lastPoll = 0
+            return true
+        end
+        return false, (data and data.message) or "network error"
+    end
+
+    function ChatClient.pollOnce()
+        local data = sbCall("chat_poll", { p_since = ChatClient.lastTs })
+        if not data or not data.success or type(data.messages) ~= "table" then return end
+
+        for _, m in ipairs(data.messages) do
+            local ts = tonumber(m.ts or 0)
+            if ts > ChatClient.lastTs then ChatClient.lastTs = ts end
+            local uid = tonumber(m.i or 0)
+            local body = tostring(m.t or "")
+            if uid ~= OWNER_USERID and isBlocked(body) then
+                body = "*** pesan diblokir ***"
+            end
+            local msg = {
+                userId = uid,
+                username = tostring(m.u or "?"),
+                displayName = tostring(m.d or m.u or "?"),
+                text = body,
+                time = os.date("%H:%M", math.floor(ts / 1000)),
+                ts = ts,
+                scriptTag = tostring(m.g or ""),
+            }
+            table.insert(Shared.LiveChat_Messages, msg)
+            while #Shared.LiveChat_Messages > Shared.LiveChat_MaxMessages do
+                table.remove(Shared.LiveChat_Messages, 1)
+            end
+            for _, cb in ipairs(ChatClient.listeners) do
+                task.spawn(cb, msg)
+            end
+        end
+    end
+
+    function ChatClient.start()
+        if ChatClient.polling then return end
+        ChatClient.polling = true
+        task.spawn(function()
+            while ChatClient.polling do
+                local visible = ChatClient.isVisible and ChatClient.isVisible()
+                if visible and os.clock() - (ChatClient.lastPoll or 0) >= 10 then
+                    ChatClient.lastPoll = os.clock()
+                    pcall(ChatClient.pollOnce)
+                end
+                task.wait(1)
+            end
+        end)
+    end
+end
+
     local function sbCall(fn, body)
         local Http = game:GetService("HttpService")
         local req = getChatHttpRequest()
