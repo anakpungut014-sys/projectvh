@@ -10269,14 +10269,19 @@ else
 end
 
 -- ============================================================
--- 📢 ANNOUNCEMENT dari panel admin
--- Tempel blok ini tepat DI ATAS baris "return UI" (paling bawah)
+-- 📢 ANNOUNCEMENT VrilzHub (Ruby Simetris)
+-- Ganti blok announcement lama dengan ini, tepat DI ATAS "return UI"
 -- ============================================================
 task.spawn(function()
     local URL = "https://key-system.vrilzwops.workers.dev/api/announcement"
     local SEEN_FILE = "vrilz_announce_seen.txt"
     local Http = game:GetService("HttpService")
     local TS = game:GetService("TweenService")
+    local TextService = game:GetService("TextService")
+
+    -- UKURAN (ubah di sini kalau mau disetel)
+    local PANJANG = 410 -- ke samping
+    local TINGGI = 104  -- ke bawah
 
     local env = (getgenv and getgenv()) or _G
     env.VRILZ_AnnToken = (env.VRILZ_AnnToken or 0) + 1 -- matikan loop lama kalau di-execute ulang
@@ -10291,16 +10296,17 @@ task.spawn(function()
         if isfile(SEEN_FILE) then seen = tonumber(readfile(SEEN_FILE)) or 0 end
     end)
 
-    local gui, shownId
+    local gui, holder, shownId
 
-    local function close(markSeen)
-        if markSeen and shownId then
-            seen = shownId
-            pcall(function() writefile(SEEN_FILE, tostring(shownId)) end)
-        end
-        if gui then gui:Destroy() end
-        gui, shownId = nil, nil
-    end
+    local rgb = Color3.fromRGB
+    local WHITE = rgb(255, 255, 255)
+    local CHAMPAGNE = rgb(255, 228, 190)
+    local IVORY = rgb(242, 232, 230)
+    local THEMES = {
+        info    = { label = "INFO",       main = rgb(255, 42, 61),  light = rgb(255, 143, 153), dark = rgb(92, 8, 24) },
+        update  = { label = "UPDATE",     main = rgb(255, 190, 80), light = rgb(255, 226, 164), dark = rgb(96, 62, 10) },
+        warning = { label = "PERINGATAN", main = rgb(255, 126, 36), light = rgb(255, 190, 130), dark = rgb(104, 40, 4) },
+    }
 
     local function new(class, props, par)
         local o = Instance.new(class)
@@ -10309,70 +10315,343 @@ task.spawn(function()
         return o
     end
 
-    local COLORS = {
-        info = Color3.fromRGB(235, 40, 55),
-        update = Color3.fromRGB(255, 205, 120),
-        warning = Color3.fromRGB(255, 140, 40),
-    }
+    local function corner(o, r)
+        new("UICorner", { CornerRadius = UDim.new(0, r) }, o)
+    end
+
+    local function gradient(o, colors, rotation)
+        local keys = {}
+        for i, c in ipairs(colors) do
+            keys[i] = ColorSequenceKeypoint.new((i - 1) / (#colors - 1), c)
+        end
+        return new("UIGradient", { Color = ColorSequence.new(keys), Rotation = rotation or 0 }, o)
+    end
+
+    local function fade(o, values, rotation)
+        local keys = {}
+        for i, v in ipairs(values) do
+            keys[i] = NumberSequenceKeypoint.new((i - 1) / (#values - 1), v)
+        end
+        return new("UIGradient", { Transparency = NumberSequence.new(keys), Rotation = rotation or 0 }, o)
+    end
+
+    local function tween(o, info, goal)
+        local t = TS:Create(o, info, goal)
+        t:Play()
+        return t
+    end
+
+    local function close(markSeen)
+        if markSeen and shownId then
+            seen = shownId
+            pcall(function() writefile(SEEN_FILE, tostring(shownId)) end)
+        end
+        local g, h = gui, holder
+        gui, holder, shownId = nil, nil, nil
+        if not g then return end
+        tween(h, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+            Position = UDim2.new(0.5, 0, 0, -h.Size.Y.Offset - 60),
+        })
+        task.delay(0.45, function() g:Destroy() end)
+    end
+
+    local function clock(s)
+        if s >= 3600 then
+            return string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60)
+        end
+        return string.format("%02d:%02d", s // 60, s % 60)
+    end
+
+    -- logo crest VrilzHub (sama persis dengan website), ditanam sebagai PNG
+    local LOGO_B64 = table.concat({
+        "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",
+    })
+
+    local function decode64(data)
+        local abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local map, out, buf, bits = {}, {}, 0, 0
+        for i = 1, #abc do map[abc:sub(i, i)] = i - 1 end
+        for ch in data:gmatch("[%w%+/]") do
+            buf, bits = buf * 64 + map[ch], bits + 6
+            if bits >= 8 then
+                bits -= 8
+                local byte = math.floor(buf / 2 ^ bits)
+                out[#out + 1] = string.char(byte)
+                buf -= byte * 2 ^ bits
+            end
+        end
+        return table.concat(out)
+    end
+
+    local logoId
+    pcall(function()
+        local asset = getcustomasset or getsynasset
+        writefile("vrilz_logo_v1.png", decode64(LOGO_B64))
+        logoId = asset("vrilz_logo_v1.png")
+    end)
 
     local function show(a)
         close(false)
         shownId = tonumber(a.id)
-        local accent = COLORS[a.type] or COLORS.info
+        local th = THEMES[a.type] or THEMES.info
+        local title = tostring(a.title)
+        local message = tostring(a.message):gsub("%s+", " ")
+        local duration = math.max(1, math.floor(tonumber(a.duration) or 30))
+
         local cam = workspace.CurrentCamera
-        local width = math.min(360, ((cam and cam.ViewportSize.X) or 800) - 24)
+        local view = (cam and cam.ViewportSize) or Vector2.new(800, 600)
+        local W, H = math.min(PANJANG, view.X - 24), TINGGI
+        local areaW = W - 40
 
-        gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2000 }, parent)
+        gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, parent)
+        holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -H - 60), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1 }, gui)
+        -- layar besar (PC) sedikit diperbesar
+        new("UIScale", { Scale = (view.X >= 1100 and view.Y >= 650) and 1.15 or 1 }, holder)
 
-        local card = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, -260),
-            Size = UDim2.fromOffset(width, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = Color3.fromRGB(20, 8, 12),
-            BorderSizePixel = 0,
-        }, gui)
-        new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
-        new("UIStroke", { Color = accent, Thickness = 1.5 }, card)
-        new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, card)
-        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+        -- bayangan lembut, sama rata kiri-kanan
+        for i = 1, 3 do
+            local shadow = new("Frame", { Position = UDim2.fromOffset(-i * 2, -i * 2 + 3), Size = UDim2.new(1, i * 4, 1, i * 4), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.68 + i * 0.08, BorderSizePixel = 0 }, holder)
+            corner(shadow, 8 + i * 2)
+        end
 
-        local function text(order, value, size, color, font)
-            new("TextLabel", {
-                Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-                BackgroundTransparency = 1, Text = value, TextColor3 = color, Font = font,
-                TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-                LayoutOrder = order,
+        local card = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 }, holder)
+        corner(card, 8)
+        gradient(card, { rgb(34, 10, 18), rgb(16, 7, 12), rgb(9, 5, 8) }, 90)
+
+        -- bingkai simetris: gelap di tepi, terang di tengah
+        local border = new("UIStroke", { Color = WHITE, Thickness = 1.5 }, card)
+        gradient(border, { th.dark, th.main, CHAMPAGNE, th.main, th.dark })
+
+        local function frame(x, y, w, h, color, z)
+            return new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z or 1 }, card)
+        end
+        local function label(x, y, w, h, text, font, size, color)
+            return new("TextLabel", {
+                Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Text = text,
+                Font = font, TextSize = size, TextColor3 = color, ZIndex = 3,
             }, card)
         end
-        text(1, "📢  " .. tostring(a.title), 15, accent, Enum.Font.GothamBlack)
-        text(2, tostring(a.message), 13, Color3.fromRGB(250, 240, 242), Enum.Font.GothamMedium)
 
-        local ok = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = accent, BorderSizePixel = 0,
-            Text = "Mengerti", TextColor3 = Color3.fromRGB(20, 8, 12),
-            Font = Enum.Font.GothamBold, TextSize = 12, LayoutOrder = 3,
-        }, card)
-        new("UICorner", { CornerRadius = UDim.new(0, 8) }, ok)
-        ok.MouseButton1Click:Connect(function() close(true) end)
+        -- header
+        local band = frame(0, 0, W, 40, th.dark)
+        fade(band, { 0.85, 0.25, 0.85 })
 
-        -- hitung mundur, lalu tutup sendiri
+        local function shimmer(o, colors, time)
+            local g = gradient(o, colors)
+            g.Offset = Vector2.new(-0.4, 0)
+            tween(g, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0.4, 0) })
+        end
+
+        -- dua kotak kembar: jenis (kiri) dan waktu (kanan)
+        local function box(x)
+            local f = frame(x, 9, 76, 18, rgb(12, 5, 8), 2)
+            corner(f, 4)
+            new("UIStroke", { Color = th.main, Thickness = 1, Transparency = 0.35 }, f)
+        end
+        box(12)
+        box(W - 88)
+        label(12, 9, 76, 18, th.label, Enum.Font.GothamBold, 9, th.light)
+        local timer = label(W - 88, 9, 76, 18, clock(duration), Enum.Font.Code, 12, WHITE)
+
+        -- logo V di tengah atas (di luar kartu supaya tidak terpotong)
+        local props = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, -3), Size = UDim2.fromOffset(50, 47), BackgroundTransparency = 1, ZIndex = 5 }
+        local logo
+        if logoId then
+            props.Image = logoId
+            logo = new("ImageLabel", props, holder)
+        else
+            props.Text, props.Font, props.TextSize, props.TextColor3 = "V", Enum.Font.GothamBlack, 40, th.main
+            logo = new("TextLabel", props, holder)
+        end
+        tween(logo, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, 0.8), { Size = UDim2.fromOffset(3, 47) })
+        tween(logo, TweenInfo.new(1.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.fromOffset(W / 2, 1) })
+
+        local brand = label(W / 2 - 50, 23, 100, 15, "VrilzHub", Enum.Font.Merriweather, 13, WHITE)
+        shimmer(brand, { WHITE, rgb(255, 179, 186), th.main, rgb(255, 179, 186), WHITE }, 1.8)
+
+        -- garis pemisah bercahaya di tengah, berdenyut pelan
+        local divider = frame(0, 40, W, 1, CHAMPAGNE, 2)
+        fade(divider, { 1, 0, 1 })
+        tween(divider, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.65 })
+
+        -- judul
+        local titleLabel = label(20, 45, areaW, 18, "", Enum.Font.GothamBlack, 15, WHITE)
+        titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        shimmer(titleLabel, { th.light, th.main, WHITE, th.main, th.light }, 1.6)
+
+        -- pesan
+        local clip = frame(20, 66, areaW, 30, WHITE, 3)
+        clip.BackgroundTransparency, clip.ClipsDescendants = 1, true
+        local msg = new("TextLabel", {
+            Size = UDim2.fromOffset(areaW, 2000), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, TextSize = 13,
+            TextColor3 = WHITE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 3,
+        }, clip)
+        shimmer(msg, { rgb(255, 214, 120), rgb(255, 170, 178), WHITE, rgb(255, 170, 178), rgb(255, 214, 120) }, 2.4)
+
+        -- garis waktu, menyusut ke tengah
+        local fill = frame(0, 0, areaW, 2, WHITE, 2)
+        fill.AnchorPoint = Vector2.new(0.5, 0)
+        fill.Position = UDim2.fromOffset(W / 2, H - 4)
+        gradient(fill, { th.dark, th.main, CHAMPAGNE, th.main, th.dark })
+        tween(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) })
+
+        -- muncul: turun halus dari atas
+        tween(holder, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 36) })
         local thisGui = gui
-        task.spawn(function()
-            local left = tonumber(a.duration) or 30
-            while left > 0 and gui == thisGui do
-                ok.Text = left >= 60
-                    and string.format("Mengerti (%d:%02d)", math.floor(left / 60), left % 60)
-                    or ("Mengerti (" .. left .. " dtk)")
-                task.wait(1)
-                left = left - 1
+
+        -- efek mengetik huruf per huruf + kursor, lalu diulang
+        local function typeInto(o, text, speed)
+            local typed = ""
+            for _, code in utf8.codes(text) do
+                if gui ~= thisGui then return end
+                typed = typed .. utf8.char(code)
+                o.Text = typed .. "▌"
+                if o == msg then o.Position = UDim2.fromOffset(0, -math.max(0, o.TextBounds.Y - 26)) end
+                task.wait(speed)
             end
-            if gui == thisGui then close(true) end
+        end
+        task.spawn(function()
+            task.wait(0.85)
+            typeInto(titleLabel, title, 0.05)
+            if gui ~= thisGui then return end
+            titleLabel.Text = title
+            while gui == thisGui do
+                typeInto(msg, message, 0.035)
+                for i = 1, 8 do
+                    if gui ~= thisGui then return end
+                    msg.Text = message .. (i % 2 == 0 and "▌" or "")
+                    task.wait(0.45)
+                end
+                if gui ~= thisGui then return end
+                msg.Text, msg.Position = "▌", UDim2.fromOffset(0, 0)
+                task.wait(0.4)
+            end
         end)
 
-        TS:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, 0, 0, 60),
-        }):Play()
+        local deadline = os.clock() + duration
+        task.spawn(function()
+            while gui == thisGui do
+                local left = math.ceil(deadline - os.clock())
+                if left <= 0 then close(true) break end
+                timer.Text = clock(left)
+                task.wait(0.25)
+            end
+        end)
     end
 
     task.wait(5)
