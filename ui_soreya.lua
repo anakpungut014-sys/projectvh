@@ -12925,4 +12925,135 @@ else
    end
 end
 
+-- ============================================================
+-- 📢 ANNOUNCEMENT dari panel admin
+-- Tempel blok ini tepat DI ATAS baris "return UI" (paling bawah)
+-- ============================================================
+task.spawn(function()
+    local URL = "https://key-system.vrilzwops.workers.dev/api/announcement"
+    local SEEN_FILE = "vrilz_announce_seen.txt"
+    local Http = game:GetService("HttpService")
+    local TS = game:GetService("TweenService")
+
+    local env = (getgenv and getgenv()) or _G
+    env.VRILZ_AnnToken = (env.VRILZ_AnnToken or 0) + 1 -- matikan loop lama kalau di-execute ulang
+    local myToken = env.VRILZ_AnnToken
+
+    local parent = (gethui and gethui()) or game:GetService("CoreGui")
+    local old = parent:FindFirstChild("VH_Announcement")
+    if old then old:Destroy() end
+
+    local seen = 0
+    pcall(function()
+        if isfile(SEEN_FILE) then seen = tonumber(readfile(SEEN_FILE)) or 0 end
+    end)
+
+    local gui, shownId
+
+    local function close(markSeen)
+        if markSeen and shownId then
+            seen = shownId
+            pcall(function() writefile(SEEN_FILE, tostring(shownId)) end)
+        end
+        if gui then gui:Destroy() end
+        gui, shownId = nil, nil
+    end
+
+    local function new(class, props, par)
+        local o = Instance.new(class)
+        for k, v in pairs(props) do o[k] = v end
+        o.Parent = par
+        return o
+    end
+
+    local COLORS = {
+        info = Color3.fromRGB(235, 40, 55),
+        update = Color3.fromRGB(255, 205, 120),
+        warning = Color3.fromRGB(255, 140, 40),
+    }
+
+    local function show(a)
+        close(false)
+        shownId = tonumber(a.id)
+        local accent = COLORS[a.type] or COLORS.info
+        local cam = workspace.CurrentCamera
+        local width = math.min(360, ((cam and cam.ViewportSize.X) or 800) - 24)
+
+        gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2000 }, parent)
+
+        local card = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, -260),
+            Size = UDim2.fromOffset(width, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = Color3.fromRGB(20, 8, 12),
+            BorderSizePixel = 0,
+        }, gui)
+        new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
+        new("UIStroke", { Color = accent, Thickness = 1.5 }, card)
+        new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, card)
+        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+
+        local function text(order, value, size, color, font)
+            new("TextLabel", {
+                Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1, Text = value, TextColor3 = color, Font = font,
+                TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+                LayoutOrder = order,
+            }, card)
+        end
+        text(1, "📢  " .. tostring(a.title), 15, accent, Enum.Font.GothamBlack)
+        text(2, tostring(a.message), 13, Color3.fromRGB(250, 240, 242), Enum.Font.GothamMedium)
+
+        local ok = new("TextButton", {
+            Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = accent, BorderSizePixel = 0,
+            Text = "Mengerti", TextColor3 = Color3.fromRGB(20, 8, 12),
+            Font = Enum.Font.GothamBold, TextSize = 12, LayoutOrder = 3,
+        }, card)
+        new("UICorner", { CornerRadius = UDim.new(0, 8) }, ok)
+        ok.MouseButton1Click:Connect(function() close(true) end)
+
+        -- hitung mundur, lalu tutup sendiri
+        local thisGui = gui
+        task.spawn(function()
+            local left = tonumber(a.duration) or 30
+            while left > 0 and gui == thisGui do
+                ok.Text = left >= 60
+                    and string.format("Mengerti (%d:%02d)", math.floor(left / 60), left % 60)
+                    or ("Mengerti (" .. left .. " dtk)")
+                task.wait(1)
+                left = left - 1
+            end
+            if gui == thisGui then close(true) end
+        end)
+
+        TS:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0.5, 0, 0, 60),
+        }):Play()
+    end
+
+    task.wait(5)
+    local wasStarted = false
+    while env.VRILZ_AnnToken == myToken do
+        -- script ditutup lewat tombol X = berhenti juga
+        local started = _G.VRILZ_Presence and _G.VRILZ_Presence.Started
+        if started then wasStarted = true elseif wasStarted then break end
+
+        local ok, data = pcall(function()
+            return Http:JSONDecode(game:HttpGet(URL .. "?t=" .. os.time()))
+        end)
+        if ok and type(data) == "table" and data.success then
+            local a = data.announcement
+            if type(a) == "table" then
+                local id = tonumber(a.id) or 0
+                if id ~= seen and id ~= shownId then show(a) end
+            elseif gui then
+                close(false) -- ditarik admin / masa tayang habis
+            end
+        end
+        task.wait(15)
+    end
+    if env.VRILZ_AnnToken == myToken then close(false) end
+end)
+
 return UI
