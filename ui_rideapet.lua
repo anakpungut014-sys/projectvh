@@ -86,12 +86,6 @@ local KEY_SYSTEM_URL = "https://key-system.vrilzwops.workers.dev"
 -- ⭐ Logo loading screen (sama dengan UI Soreya)
 local VH_AVATAR = "https://raw.githubusercontent.com/vrilz-bot-exploit/vrilzhub/main/WhatsApp%20Image%202026-10-16%20at%2018.56.22.jpeg"
 
--- ============================================================
--- 🌐 PRESENCE CONFIG — jsonbin.io
--- ============================================================
-local JSONBIN_ID  = "6ae883c0ac6210605a65b777"
-local JSONBIN_KEY = "$2a$10$91ForV6oQEOZDxOiokdjRu/lrrb26tyJns1XdLwDXEUFc/Mhkyj6C"
-
 local CFG = IS_MOBILE and UI_CONFIG.MOBILE or UI_CONFIG.PC
 
 -- ====== EGG NAMES (WAJIB SAMA DENGAN NAMA DI GAME) ======
@@ -3927,84 +3921,49 @@ local function buildInfinityJumpSection(speedContent, makeToggle, C, CFG, notify
 end
 
 -- ============================================================
--- 🌐 PLAYER ONLINE PRESENCE — via jsonbin.io
+-- 🌐 USER SCRIPT ONLINE — via Supabase (RPC presence_ping)
 -- ============================================================
-_G.VRILZ_Presence = _G.VRILZ_Presence or {
-    OnlineCount = 0,
-    Started = false,
-}
+_G.VRILZ_Presence = _G.VRILZ_Presence or {}
 
-local function presenceReq(method, body)
-    local HttpService = game:GetService("HttpService")
-    local req = (syn and syn.request) or (http and http.request) or http_request or request
-    if not req then return nil end
+do
+    local P = _G.VRILZ_Presence
+    local SB_URL = "https://bhfmdennkfgtmyukpvsa.supabase.co"
+    local SB_KEY = "sb_publishable_19SzebQ3lTUid2lmJZMX6g_0TkUCHks"
 
-    local url = "https://api.jsonbin.io/v3/b/" .. JSONBIN_ID
-    local opts = {
-        Url = url,
-        Method = method,
-        Headers = {
-            ["Content-Type"] = "application/json",
-            ["X-Master-Key"] = JSONBIN_KEY,
-            ["X-Bin-Meta"] = "false",
-        },
-    }
-    if body then opts.Body = HttpService:JSONEncode(body) end
+    local function ping(leave)
+        local req = getChatHttpRequest()
+        if not req then return nil end
+        local Http = game:GetService("HttpService")
+        local ok, data = pcall(function()
+            local res = req({
+                Url = SB_URL .. "/rest/v1/rpc/presence_ping",
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["apikey"] = SB_KEY },
+                Body = Http:JSONEncode({ p_user_id = LocalPlayer.UserId, p_leave = leave == true }),
+            })
+            return Http:JSONDecode(res.Body or res.body)
+        end)
+        if ok and type(data) == "table" then return tonumber(data.online) end
+        return nil
+    end
 
-    local ok, res = pcall(req, opts)
-    if not ok or not res then return nil end
-    local bodyStr = res.Body or res.body or ""
-    local okDec, data = pcall(function() return HttpService:JSONDecode(bodyStr) end)
-    if not okDec then return nil end
-    return data
-end
-
-function _G.VRILZ_Presence.Start()
-    if _G.VRILZ_Presence.Started then return end
-    _G.VRILZ_Presence.Started = true
-
-    local myId = tostring(LocalPlayer.UserId)
-    local TIMEOUT = 60 -- detik
-
-    -- Heartbeat tiap 25 detik
-    task.spawn(function()
-        while true do
-            pcall(function()
-                local data = presenceReq("GET") or {}
-                if type(data) ~= "table" then data = {} end
-                
-                -- Hapus yang expired
-                local now = os.time()
-                for uid, ts in pairs(data) do
-                    if type(ts) ~= "number" or (now - ts) > TIMEOUT then
-                        data[uid] = nil
-                    end
-                end
-                data[myId] = now
-
-                presenceReq("PUT", data)
-            end)
-            task.wait(25)
-        end
-    end)
-
-    -- Poll count tiap 10 detik
-    task.spawn(function()
-        while true do
-            local data = presenceReq("GET")
-            if type(data) == "table" then
-                local now = os.time()
-                local n = 0
-                for uid, ts in pairs(data) do
-                    if type(ts) == "number" and (now - ts) <= TIMEOUT then
-                        n = n + 1
-                    end
-                end
-                _G.VRILZ_Presence.OnlineCount = n
+    function P.Start()
+        P.Token = (P.Token or 0) + 1 -- matiin loop lama kalau script di-execute ulang
+        local my = P.Token
+        P.Started = true
+        task.spawn(function()
+            while P.Started and P.Token == my do
+                local n = ping(false)
+                if n then P.OnlineCount = n end
+                task.wait(30)
             end
-            task.wait(10)
-        end
-    end)
+        end)
+    end
+
+    function P.Stop()
+        P.Started = false
+        task.spawn(ping, true)
+    end
 end
 
 -- ============================================================
@@ -5201,8 +5160,8 @@ closeBtn.MouseButton1Click:Connect(function()
         end
 
         -- Stop presence heartbeat
-        if _G.VRILZ_Presence then
-            _G.VRILZ_Presence.Started = false
+        if _G.VRILZ_Presence and _G.VRILZ_Presence.Stop then
+            _G.VRILZ_Presence.Stop()
         end
 
         -- Remove title tag above character
@@ -8485,7 +8444,7 @@ end
             playerOnlineLbl.Position = UDim2.new(1, -72, 0.5, 0)
             playerOnlineLbl.Size = UDim2.fromOffset(64, 16)
             playerOnlineLbl.BackgroundTransparency = 1
-            playerOnlineLbl.Text = #Players:GetPlayers() .. " online"
+            playerOnlineLbl.Text = "... online"
             playerOnlineLbl.TextColor3 = Color3.fromRGB(255, 205, 150)
             playerOnlineLbl.Font = Enum.Font.GothamBold
             playerOnlineLbl.TextSize = 9
@@ -8495,11 +8454,10 @@ end
 
             local function updateOnlineCount()
                 if playerOnlineLbl.Parent then
-                    playerOnlineLbl.Text = #Players:GetPlayers() .. " online"
+                    local n = _G.VRILZ_Presence and _G.VRILZ_Presence.OnlineCount
+                    playerOnlineLbl.Text = (n and tostring(n) or "...") .. " online"
                 end
             end
-            Players.PlayerAdded:Connect(updateOnlineCount)
-            Players.PlayerRemoving:Connect(function() task.defer(updateOnlineCount) end)
 
             -- percikan emas naik
             local function headerSpark()
