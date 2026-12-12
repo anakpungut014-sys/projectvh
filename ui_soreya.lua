@@ -12926,14 +12926,15 @@ else
 end
 
 -- ============================================================
--- 📢 ANNOUNCEMENT dari panel admin
--- Tempel blok ini tepat DI ATAS baris "return UI" (paling bawah)
+-- 📢 ANNOUNCEMENT dari panel admin (desain VrilzHub)
+-- Ganti blok announcement lama dengan ini, tepat DI ATAS "return UI"
 -- ============================================================
 task.spawn(function()
     local URL = "https://key-system.vrilzwops.workers.dev/api/announcement"
     local SEEN_FILE = "vrilz_announce_seen.txt"
     local Http = game:GetService("HttpService")
     local TS = game:GetService("TweenService")
+    local TextService = game:GetService("TextService")
 
     local env = (getgenv and getgenv()) or _G
     env.VRILZ_AnnToken = (env.VRILZ_AnnToken or 0) + 1 -- matikan loop lama kalau di-execute ulang
@@ -12948,16 +12949,15 @@ task.spawn(function()
         if isfile(SEEN_FILE) then seen = tonumber(readfile(SEEN_FILE)) or 0 end
     end)
 
-    local gui, shownId
+    local gui, holder, shownId
 
-    local function close(markSeen)
-        if markSeen and shownId then
-            seen = shownId
-            pcall(function() writefile(SEEN_FILE, tostring(shownId)) end)
-        end
-        if gui then gui:Destroy() end
-        gui, shownId = nil, nil
-    end
+    local rgb = Color3.fromRGB
+    local WHITE = rgb(255, 255, 255)
+    local THEMES = {
+        info    = { label = "Info",       main = rgb(255, 42, 61),  light = rgb(255, 143, 153), dark = rgb(143, 8, 23) },
+        update  = { label = "Update",     main = rgb(255, 190, 80), light = rgb(255, 226, 164), dark = rgb(160, 90, 10) },
+        warning = { label = "Peringatan", main = rgb(255, 126, 36), light = rgb(255, 190, 130), dark = rgb(150, 55, 0) },
+    }
 
     local function new(class, props, par)
         local o = Instance.new(class)
@@ -12966,70 +12966,189 @@ task.spawn(function()
         return o
     end
 
-    local COLORS = {
-        info = Color3.fromRGB(235, 40, 55),
-        update = Color3.fromRGB(255, 205, 120),
-        warning = Color3.fromRGB(255, 140, 40),
-    }
+    local function corner(o, r)
+        new("UICorner", { CornerRadius = UDim.new(0, r) }, o)
+    end
+
+    local function gradient(o, colors, rotation)
+        local keys = {}
+        for i, c in ipairs(colors) do
+            keys[i] = ColorSequenceKeypoint.new((i - 1) / (#colors - 1), c)
+        end
+        return new("UIGradient", { Color = ColorSequence.new(keys), Rotation = rotation or 0 }, o)
+    end
+
+    -- semua animasi pakai TweenService (tanpa loop per-frame) supaya ringan
+    local function loop(o, time, goal, style, reverses, delay)
+        local t = TS:Create(o, TweenInfo.new(time, style or Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, reverses or false, delay or 0), goal)
+        t:Play()
+        return t
+    end
+
+    local function close(markSeen)
+        if markSeen and shownId then
+            seen = shownId
+            pcall(function() writefile(SEEN_FILE, tostring(shownId)) end)
+        end
+        local g, h = gui, holder
+        gui, holder, shownId = nil, nil, nil
+        if not g then return end
+        TS:Create(h, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+            Position = UDim2.new(0.5, 0, 0, -h.AbsoluteSize.Y - 40),
+        }):Play()
+        task.delay(0.32, function() g:Destroy() end)
+    end
+
+    local function clock(s)
+        if s >= 3600 then
+            return string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60)
+        end
+        return string.format("%02d:%02d", s // 60, s % 60)
+    end
+
+    -- angka di isi pesan diberi warna emas
+    local function colorize(s)
+        s = s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+        return (s:gsub("%d+[%.,:]?%d*", '<font color="#ffcd78"><b>%0</b></font>'))
+    end
 
     local function show(a)
         close(false)
         shownId = tonumber(a.id)
-        local accent = COLORS[a.type] or COLORS.info
+        local th = THEMES[a.type] or THEMES.info
+        local title = tostring(a.title)
+        local message = tostring(a.message)
+        local duration = math.max(1, math.floor(tonumber(a.duration) or 30))
+
         local cam = workspace.CurrentCamera
-        local width = math.min(360, ((cam and cam.ViewportSize.X) or 800) - 24)
+        local view = (cam and cam.ViewportSize) or Vector2.new(800, 600)
+        local width = math.min(340, view.X - 24)
+        local inner = width - 32
 
-        gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2000 }, parent)
+        local titleH = math.min(44, TextService:GetTextSize(title, 18, Enum.Font.GothamBlack, Vector2.new(inner, 1000)).Y + 2)
+        local fullH = TextService:GetTextSize(message, 13, Enum.Font.GothamBold, Vector2.new(inner - 6, 10000)).Y + 6
+        local msgH = math.min(fullH, math.max(48, view.Y - 210))
+        local msgY = 66 + titleH + 6
+        local height = msgY + msgH + 30
 
-        local card = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, -260),
-            Size = UDim2.fromOffset(width, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = Color3.fromRGB(20, 8, 12),
-            BorderSizePixel = 0,
+        gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999999 }, parent)
+
+        holder = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -height - 40),
+            Size = UDim2.fromOffset(width, height), BackgroundTransparency = 1,
         }, gui)
-        new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
-        new("UIStroke", { Color = accent, Thickness = 1.5 }, card)
-        new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, card)
-        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+        local scale = new("UIScale", { Scale = 0.85 }, holder)
 
-        local function text(order, value, size, color, font)
-            new("TextLabel", {
-                Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-                BackgroundTransparency = 1, Text = value, TextColor3 = color, Font = font,
-                TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-                LayoutOrder = order,
-            }, card)
-        end
-        text(1, "📢  " .. tostring(a.title), 15, accent, Enum.Font.GothamBlack)
-        text(2, tostring(a.message), 13, Color3.fromRGB(250, 240, 242), Enum.Font.GothamMedium)
+        -- cahaya tipis di luar card
+        local halo = new("Frame", { Position = UDim2.fromOffset(-3, -3), Size = UDim2.new(1, 6, 1, 6), BackgroundTransparency = 1 }, holder)
+        corner(halo, 21)
+        local haloStroke = new("UIStroke", { Color = th.main, Thickness = 4, Transparency = 0.88 }, halo)
+        loop(haloStroke, 1.4, { Transparency = 0.65 }, Enum.EasingStyle.Sine, true)
 
-        local ok = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = accent, BorderSizePixel = 0,
-            Text = "Mengerti", TextColor3 = Color3.fromRGB(20, 8, 12),
-            Font = Enum.Font.GothamBold, TextSize = 12, LayoutOrder = 3,
+        local card = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, holder)
+        corner(card, 18)
+        gradient(card, { rgb(46, 10, 18), rgb(20, 7, 10), rgb(9, 3, 5) }, 70)
+
+        -- bingkai cahaya berputar, sama seperti di website
+        local border = new("UIStroke", { Color = WHITE, Thickness = 1.6 }, card)
+        local spin = gradient(border, { th.dark, th.main, rgb(255, 230, 233), th.main, th.dark, th.dark }, 0)
+        loop(spin, 4, { Rotation = 360 })
+
+        -- logo VH
+        local badge = new("Frame", { Position = UDim2.fromOffset(16, 14), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
+        corner(badge, 9)
+        gradient(badge, { th.light, th.main, th.dark }, 90)
+        new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "VH", Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = WHITE, TextStrokeTransparency = 0.6 }, badge)
+
+        new("TextLabel", {
+            Position = UDim2.fromOffset(55, 14), Size = UDim2.new(1, -150, 0, 15), BackgroundTransparency = 1,
+            Text = "VrilzHub", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = rgb(255, 241, 242),
+            TextXAlignment = Enum.TextXAlignment.Left,
         }, card)
-        new("UICorner", { CornerRadius = UDim.new(0, 8) }, ok)
-        ok.MouseButton1Click:Connect(function() close(true) end)
+        new("TextLabel", {
+            Position = UDim2.fromOffset(55, 29), Size = UDim2.new(1, -150, 0, 14), BackgroundTransparency = 1,
+            Text = th.label, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = th.light,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, card)
+
+        -- hitung mundur di kanan atas
+        local chip = new("Frame", {
+            AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 16), Size = UDim2.fromOffset(78, 26),
+            BackgroundColor3 = th.main, BackgroundTransparency = 0.82, BorderSizePixel = 0,
+        }, card)
+        corner(chip, 13)
+        new("UIStroke", { Color = th.main, Thickness = 1, Transparency = 0.4 }, chip)
+        local dot = new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = th.light, BorderSizePixel = 0 }, chip)
+        corner(dot, 3)
+        loop(dot, 0.6, { BackgroundTransparency = 0.8 }, Enum.EasingStyle.Sine, true)
+        local timer = new("TextLabel", {
+            Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1,
+            Text = clock(duration), Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = WHITE,
+        }, chip)
+
+        local line = new("Frame", { Position = UDim2.fromOffset(16, 54), Size = UDim2.new(1, -32, 0, 1), BackgroundColor3 = th.main, BorderSizePixel = 0 }, card)
+        new("UIGradient", {
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+        }, line)
+
+        -- judul warna mengalir
+        local titleLabel = new("TextLabel", {
+            Position = UDim2.fromOffset(16, 66), Size = UDim2.new(1, -32, 0, titleH), BackgroundTransparency = 1,
+            Text = title, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = WHITE, TextWrapped = true,
+            TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left,
+        }, card)
+        local flow = gradient(titleLabel, { th.light, th.main, WHITE, th.main, th.light })
+        flow.Offset = Vector2.new(-0.5, 0)
+        loop(flow, 1.8, { Offset = Vector2.new(0.5, 0) }, Enum.EasingStyle.Sine, true)
+
+        -- isi pesan (bisa di-scroll kalau panjang)
+        local scroll = new("ScrollingFrame", {
+            Position = UDim2.fromOffset(16, msgY), Size = UDim2.new(1, -32, 0, msgH), BackgroundTransparency = 1,
+            BorderSizePixel = 0, CanvasSize = UDim2.fromOffset(0, fullH), ScrollingDirection = Enum.ScrollingDirection.Y,
+            ScrollBarThickness = fullH > msgH and 3 or 0, ScrollBarImageColor3 = th.main,
+        }, card)
+        new("TextLabel", {
+            Size = UDim2.new(1, -6, 0, fullH), BackgroundTransparency = 1, RichText = true, Text = colorize(message),
+            Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = rgb(255, 214, 219), TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+        }, scroll)
+
+        -- garis waktu di bawah
+        local track = new("Frame", { Position = UDim2.new(0, 16, 1, -16), Size = UDim2.new(1, -32, 0, 4), BackgroundColor3 = th.main, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, card)
+        corner(track, 2)
+        local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, track)
+        corner(fill, 2)
+        gradient(fill, { th.dark, th.main, th.light })
+
+        -- kilau yang lewat sesekali
+        local shine = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 5 }, card)
+        corner(shine, 18)
+        local sweep = new("UIGradient", {
+            Rotation = 18, Offset = Vector2.new(-1, 0),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1),
+                NumberSequenceKeypoint.new(0.5, 0.91), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1),
+            }),
+        }, shine)
+        loop(sweep, 1.3, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine, false, 2.5)
+
+        -- muncul
+        local info = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        TS:Create(holder, info, { Position = UDim2.new(0.5, 0, 0, 56) }):Play()
+        TS:Create(scale, info, { Scale = 1 }):Play()
 
         -- hitung mundur, lalu tutup sendiri
+        TS:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) }):Play()
         local thisGui = gui
+        local deadline = os.clock() + duration
         task.spawn(function()
-            local left = tonumber(a.duration) or 30
-            while left > 0 and gui == thisGui do
-                ok.Text = left >= 60
-                    and string.format("Mengerti (%d:%02d)", math.floor(left / 60), left % 60)
-                    or ("Mengerti (" .. left .. " dtk)")
-                task.wait(1)
-                left = left - 1
+            while gui == thisGui do
+                local left = math.ceil(deadline - os.clock())
+                if left <= 0 then close(true) break end
+                timer.Text = clock(left)
+                task.wait(0.25)
             end
-            if gui == thisGui then close(true) end
         end)
-
-        TS:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, 0, 0, 60),
-        }):Play()
     end
 
     task.wait(5)
