@@ -217,6 +217,11 @@ end
 -- TITLE SYSTEM v2 — OWNER + PREMIUM CUSTOM TITLE + SAVE
 -- ============================================================
 local OWNER_USERID = 5126297278
+_G.VRILZ_OwnerSet = {
+    [5126297278] = true,
+    [8798097498] = true,
+}
+_G.VRILZ_IsOwner = function(id) return _G.VRILZ_OwnerSet[id] == true end
 local TITLE_GUI_NAME = "VRILZ_TitleTag"
 local titleGuiRef = nil
 local titleLoopRunning = false
@@ -275,7 +280,7 @@ end
 -- ═══════════════════════════════════════════
 local function canCustomTitle()
     -- Owner = selalu bisa
-    if LocalPlayer.UserId == OWNER_USERID then
+    if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
         return true
     end
     
@@ -295,7 +300,7 @@ end
 -- ═══════════════════════════════════════════
 local function getTitleText()
     -- Owner
-    if LocalPlayer.UserId == OWNER_USERID then
+    if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
         local custom = _G.VRILZ_CustomTitle
         if custom and custom ~= "" then
             return "[👑 " .. custom .. "]"
@@ -317,7 +322,7 @@ end
 
 local function getTitleColors()
     -- Owner ATAU Premium = rainbow
-    if LocalPlayer.UserId == OWNER_USERID or canCustomTitle() then
+    if _G.VRILZ_IsOwner(LocalPlayer.UserId) or canCustomTitle() then
         return {
             Color3.fromRGB(255, 0, 0),
             Color3.fromRGB(255, 127, 0),
@@ -2749,7 +2754,7 @@ do
         if text == "" then return false, "empty" end
 
         -- owner bebas filter
-        if LocalPlayer.UserId ~= OWNER_USERID and isBlocked(text) then
+        if not _G.VRILZ_IsOwner(LocalPlayer.UserId) and isBlocked(text) then
             return false, "Pesan diblokir (link / kata terlarang)"
         end
 
@@ -2780,7 +2785,7 @@ do
             if ts > ChatClient.lastTs then ChatClient.lastTs = ts end
             local uid = tonumber(m.i or 0)
             local body = tostring(m.t or "")
-            if uid ~= OWNER_USERID and isBlocked(body) then
+            if not _G.VRILZ_IsOwner(uid) and isBlocked(body) then
                 body = "*** pesan diblokir ***"
             end
             local msg = {
@@ -3609,7 +3614,7 @@ end, "AutoSeraph_Enabled")
     registerTheme(tpMethodLbl, "Muted", "TextColor3")
 
     local isPrem = false
-    if LocalPlayer.UserId == OWNER_USERID then
+    if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
         isPrem = true
     elseif Shared and Shared.KeyType then
         local kt = tostring(Shared.KeyType):upper()
@@ -7700,7 +7705,7 @@ do
         end
 
         local canCustom = false
-        if LocalPlayer.UserId == OWNER_USERID then
+        if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
             canCustom = true
         elseif Shared and Shared.KeyType then
             local kt = tostring(Shared.KeyType):upper()
@@ -7901,7 +7906,7 @@ end
 
             local chatShown = false
             local msgCounter = 0
-            local OWNER_IDS = { [5126297278] = true }
+            local OWNER_IDS = _G.VRILZ_OwnerSet
 
             local PC_ACCENT      = Color3.fromRGB(235, 40, 55)    -- merah
             local PC_ACCENT2     = Color3.fromRGB(255, 205, 120)  -- emas
@@ -9728,7 +9733,7 @@ end
             for _, c in ipairs(returnModeInner:GetChildren()) do c:Destroy() end
 
             local isPremUser = false
-            if LocalPlayer.UserId == OWNER_USERID then
+            if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
                 isPremUser = true
             elseif Shared and Shared.KeyType then
                 local kt = tostring(Shared.KeyType):upper()
@@ -12422,7 +12427,7 @@ end
 
 -- ⭐ SINKRONISASI JAM: Logic ini disamain persis sama Admin Abuse
 local function isPremiumTimeNow()
-    if LocalPlayer.UserId == OWNER_USERID then
+    if _G.VRILZ_IsOwner(LocalPlayer.UserId) then
         return true
     end
     local ok, result = pcall(function()
