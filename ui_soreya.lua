@@ -12993,10 +12993,11 @@ task.spawn(function()
         local g, h = gui, holder
         gui, holder, shownId = nil, nil, nil
         if not g then return end
-        TS:Create(h, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-            Position = UDim2.new(0.5, 0, 0, -h.AbsoluteSize.Y - 40),
+        TS:Create(h, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), { Size = UDim2.fromOffset(52, 52) }):Play()
+        TS:Create(h, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.3), {
+            Position = UDim2.new(0.5, 0, 0, -70),
         }):Play()
-        task.delay(0.32, function() g:Destroy() end)
+        task.delay(0.65, function() g:Destroy() end)
     end
 
     local function clock(s)
@@ -13155,42 +13156,34 @@ task.spawn(function()
         shownId = tonumber(a.id)
         local th = THEMES[a.type] or THEMES.info
         local title = tostring(a.title)
-        local message = tostring(a.message)
+        local message = tostring(a.message):gsub("%s+", " ")
         local duration = math.max(1, math.floor(tonumber(a.duration) or 30))
 
-        -- banner melebar: pendek dan pas untuk HP landscape
+        -- kapsul tipis: tinggi selalu 52, pesan panjang berjalan ke samping
         local cam = workspace.CurrentCamera
         local view = (cam and cam.ViewportSize) or Vector2.new(800, 600)
-        local width = math.min(400, view.X - 24)
-        local textW = width - 102
-        local fullH = TextService:GetTextSize(message, 13, Enum.Font.GothamBold, Vector2.new(textW - 6, 10000)).Y + 3
-        local msgH = math.clamp(fullH, 18, 46) -- maksimal 3 baris, sisanya di-scroll
-        local height = 60 + msgH + 18
-        local top = view.Y < 500 and 10 or 56
+        local W, H = math.min(290, view.X - 24), 52
+        local areaW = W - 54 - 68
+        local msgW = math.ceil(TextService:GetTextSize(message, 12, Enum.Font.GothamMedium, Vector2.new(100000, 100)).X) + 4
 
         gui = new("ScreenGui", { Name = "VH_Announcement", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, parent)
         holder = new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -height - 30),
-            Size = UDim2.fromOffset(width, height), BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -70),
+            Size = UDim2.fromOffset(H, H), BackgroundTransparency = 1,
         }, gui)
-        local scale = new("UIScale", { Scale = 0.9 }, holder)
 
-        local card = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, holder)
-        corner(card, 18)
-        gradient(card, { rgb(70, 10, 23), rgb(24, 6, 11), rgb(8, 2, 4), rgb(32, 5, 11) }, 18)
+        local card = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true }, holder)
+        corner(card, 26)
+        gradient(card, { rgb(58, 8, 20), rgb(14, 3, 7), rgb(30, 5, 11) }, 0)
 
-        local border = new("UIStroke", { Color = WHITE, Thickness = 1.8 }, card)
+        local border = new("UIStroke", { Color = WHITE, Thickness = 1.5 }, card)
         local spin = gradient(border, { th.dark, th.main, rgb(255, 236, 238), th.main, th.dark, th.dark }, 0)
-        loop(spin, 3.5, { Rotation = 360 })
+        loop(spin, 3, { Rotation = 360 })
 
-        -- teks muncul bergantian
-        local function label(props, par, delay)
+        local function label(props, par)
             props.BackgroundTransparency = 1
             props.TextColor3 = props.TextColor3 or WHITE
-            props.TextTransparency = 1
-            local o = new("TextLabel", props, par or card)
-            TS:Create(o, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, delay or 0.2), { TextTransparency = 0 }):Play()
-            return o
+            return new("TextLabel", props, par or card)
         end
         local function shimmer(o, colors, time)
             local g = gradient(o, colors)
@@ -13198,65 +13191,47 @@ task.spawn(function()
             loop(g, time, { Offset = Vector2.new(0.4, 0) }, Enum.EasingStyle.Sine, true)
         end
 
-        -- medali logo di kiri
-        local medal = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, -3), Size = UDim2.fromOffset(64, 64), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
-        corner(medal, 32)
-        gradient(medal, { rgb(92, 14, 30), rgb(20, 4, 9) }, 90)
-        local ring = new("UIStroke", { Color = WHITE, Thickness = 2 }, medal)
-        local ringG = gradient(ring, { th.main, th.dark, th.dark, rgb(255, 226, 164), th.main }, 0)
-        loop(ringG, 2.4, { Rotation = -360 })
-
-        local props = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 1), Size = UDim2.fromOffset(46, 42), BackgroundTransparency = 1 }
+        -- logo VH berputar di bulatan kiri
+        local medal = new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
+        corner(medal, 20)
+        gradient(medal, { rgb(105, 16, 34), rgb(18, 3, 8) }, 90)
+        new("UIStroke", { Color = th.main, Thickness = 1, Transparency = 0.3 }, medal)
+        local props = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 1), Size = UDim2.fromOffset(30, 28), BackgroundTransparency = 1 }
         local logo
         if logoId then
             props.Image = logoId
             logo = new("ImageLabel", props, medal)
         else
-            props.Text, props.Font, props.TextSize, props.TextColor3 = "V", Enum.Font.GothamBlack, 30, th.main
+            props.Text, props.Font, props.TextSize, props.TextColor3 = "V", Enum.Font.GothamBlack, 20, th.main
             logo = new("TextLabel", props, medal)
         end
-        loop(logo, 1.2, { Size = UDim2.fromOffset(2, 42) }, Enum.EasingStyle.Sine, true, 0.5)
+        loop(logo, 1.1, { Size = UDim2.fromOffset(2, 28) }, Enum.EasingStyle.Sine, true, 0.5)
 
-        -- baris atas: VrilzHub, teks kecil, hitung mundur
-        local brand = label({ Position = UDim2.fromOffset(88, 11), Size = UDim2.fromOffset(76, 20), Text = "VrilzHub", Font = Enum.Font.Merriweather, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, card, 0.15)
-        shimmer(brand, { WHITE, rgb(255, 179, 186), rgb(255, 42, 61), rgb(255, 179, 186), WHITE }, 2)
-        label({ Position = UDim2.fromOffset(169, 12), Size = UDim2.new(1, -240, 0, 19), Text = th.label == "Info" and "Pengumuman" or th.label, Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = th.light, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left }, card, 0.2)
-
-        local chip = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 11), Size = UDim2.fromOffset(56, 20), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
-        corner(chip, 10)
-        gradient(chip, { th.main, th.dark }, 90)
-        new("UIStroke", { Color = th.light, Thickness = 1, Transparency = 0.45 }, chip)
-        local timer = label({ Size = UDim2.fromScale(1, 1), Text = clock(duration), Font = Enum.Font.GothamBlack, TextSize = 11 }, chip)
-
-        local titleLabel = label({ Position = UDim2.fromOffset(88, 36), Size = UDim2.new(1, -102, 0, 20), Text = title, Font = Enum.Font.GothamBlack, TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left }, card, 0.28)
+        local titleLabel = label({ Position = UDim2.fromOffset(54, 9), Size = UDim2.fromOffset(areaW, 17), Text = title, Font = Enum.Font.GothamBlack, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left })
         shimmer(titleLabel, { th.light, th.main, WHITE, th.main, th.light }, 1.8)
 
-        local scroll = new("ScrollingFrame", {
-            Position = UDim2.fromOffset(88, 60), Size = UDim2.fromOffset(textW, msgH), BackgroundTransparency = 1, BorderSizePixel = 0,
-            CanvasSize = UDim2.fromOffset(0, fullH), ScrollingDirection = Enum.ScrollingDirection.Y,
-            ScrollBarThickness = fullH > msgH and 2 or 0, ScrollBarImageColor3 = th.main,
-        }, card)
-        local msg = label({ Size = UDim2.new(1, -6, 0, fullH), Text = message, Font = Enum.Font.GothamBold, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, scroll, 0.36)
-        shimmer(msg, { rgb(255, 214, 120), rgb(255, 160, 168), WHITE, rgb(255, 160, 168), rgb(255, 214, 120) }, 2.6)
-
-        -- kerlip permata
-        for i, p in ipairs({ { 0.44, 0.06 }, { 0.93, 0.56 }, { 0.2, 0.88 } }) do
-            local star = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(p[1], p[2]), Size = UDim2.fromOffset(4, 4), Rotation = 45, BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0 }, card)
-            loop(star, 0.9, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Sine, true, i * 0.6)
+        local clip = new("Frame", { Position = UDim2.fromOffset(54, 28), Size = UDim2.fromOffset(areaW, 15), BackgroundTransparency = 1, ClipsDescendants = true }, card)
+        local msg = label({ Size = UDim2.fromOffset(math.max(msgW, areaW), 15), Text = message, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = rgb(255, 216, 150), TextXAlignment = Enum.TextXAlignment.Left }, clip)
+        if msgW > areaW then
+            loop(msg, (msgW - areaW) / 35, { Position = UDim2.fromOffset(areaW - msgW, 0) }, Enum.EasingStyle.Linear, true, 1.4)
         end
 
-        -- garis waktu
-        local track = new("Frame", { Position = UDim2.new(0, 18, 1, -7), Size = UDim2.new(1, -36, 0, 3), BackgroundColor3 = th.main, BackgroundTransparency = 0.85, BorderSizePixel = 0 }, card)
-        corner(track, 2)
-        local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, track)
-        corner(fill, 2)
+        -- hitung mundur di atas, teks kecil di bawahnya
+        local chip = new("Frame", { Position = UDim2.fromOffset(W - 61, 9), Size = UDim2.fromOffset(47, 18), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
+        corner(chip, 9)
+        gradient(chip, { th.main, th.dark }, 90)
+        local timer = label({ Size = UDim2.fromScale(1, 1), Text = clock(duration), Font = Enum.Font.GothamBlack, TextSize = 10 }, chip)
+        label({ Position = UDim2.fromOffset(W - 61, 30), Size = UDim2.fromOffset(47, 12), Text = "VrilzHub", Font = Enum.Font.Merriweather, TextSize = 9, TextColor3 = th.light })
+
+        local fill = new("Frame", { Position = UDim2.fromOffset(54, H - 5), Size = UDim2.fromOffset(W - 80, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, card)
+        corner(fill, 1)
         gradient(fill, { th.dark, th.main, rgb(255, 226, 164) })
 
-        local info = TweenInfo.new(0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        TS:Create(holder, info, { Position = UDim2.new(0.5, 0, 0, top) }):Play()
-        TS:Create(scale, info, { Scale = 1 }):Play()
+        -- turun sebagai bulatan, lalu melebar
+        TS:Create(holder, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 8) }):Play()
+        TS:Create(holder, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, 0.4), { Size = UDim2.fromOffset(W, H) }):Play()
 
-        TS:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) }):Play()
+        TS:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) }):Play()
         local thisGui = gui
         local deadline = os.clock() + duration
         task.spawn(function()
