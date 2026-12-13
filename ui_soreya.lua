@@ -371,7 +371,7 @@ local function sendFishWebhook(info)
     local divider = "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
 
     local description = table.concat({
-        "> **" .. fishName .. "** baru saja ditangkep! 🎣",
+        "> **" .. fishName .. "** was just caught! 🎣",
         "",
         divider,
         "",
@@ -462,7 +462,7 @@ local function sendTestWebhook()
                 },
                 title = "✅  Webhook Successfully Connected",
                 description = table.concat({
-                    "> Sistem **VRILZHUB** sudah terhubung ke webhook ini.",
+                    "> The **VRILZHUB** system is now connected to this webhook.",
                     "",
                     divider,
                     "",
@@ -472,7 +472,7 @@ local function sendTestWebhook()
                     "",
                     divider,
                     "",
-                    "> Semua notifikasi fishing akan muncul di sini.",
+                    "> All fishing notifications will appear here.",
                 }, "\n"),
                 color = 0x5865F2,
                 fields = {
@@ -3164,7 +3164,7 @@ do
 
         -- owner bebas filter
         if not _G.VRILZ_IsOwner(LocalPlayer.UserId)	 and isBlocked(text) then
-            return false, "Pesan diblokir (link / kata terlarang)"
+            return false, "Message blocked (link / banned word)"
         end
 
         local secret = ""
@@ -3195,7 +3195,7 @@ do
             local uid = tonumber(m.i or 0)
             local body = tostring(m.t or "")
             if not _G.VRILZ_IsOwner(uid) and isBlocked(body) then
-                body = "*** pesan diblokir ***"
+                body = "*** message blocked ***"
             end
             local msg = {
                 userId = uid,
@@ -3607,7 +3607,7 @@ local function gfx_enableHD()
     -- Auto-disable FPS Boost
     if GFX.FPSEnabled then
         gfx_disableFPS()
-        notify("⚠️ FPS Boost dimatiin (bentrok sama 4K HD)", "warning")
+        notify("⚠️ FPS Boost turned off (conflicts with 4K HD)", "warning")
     end
 
     -- Render
@@ -4284,7 +4284,7 @@ local GITHUB_ANIME_CACHE = "vrilz_anime_bg_v5.png"
 local function loadGithubImage()
     -- Cek apakah executor support getcustomasset
     if not (writefile and isfile and getcustomasset) then
-        warn("[BG] Executor gak support getcustomasset")
+        warn("[BG] Executor does not support getcustomasset")
         return nil
     end
     
@@ -4302,7 +4302,7 @@ local function loadGithubImage()
     end)
     
     if not ok or not content then
-        warn("[BG] ❌ Gagal download dari GitHub")
+        warn("[BG] ❌ Failed to download from GitHub")
         return nil
     end
     
@@ -4315,7 +4315,7 @@ local function loadGithubImage()
         return asset
     end
     
-    warn("[BG] ❌ Gagal convert ke asset")
+    warn("[BG] ❌ Failed to convert to asset")
     return nil
 end
 
@@ -5633,7 +5633,7 @@ do
             local hours = math.floor((secondsLeft % 86400) / 3600)
             local mins = math.floor((secondsLeft % 3600) / 60)
             local expiryText = os.date("%d/%m/%Y %H:%M:%S", math.floor(expiresAt / 1000))
-            keyExpiryLbl.Text = string.format("Expired: %s\nRemaining: %dd %02dj %02dm", expiryText, days, hours, mins)
+            keyExpiryLbl.Text = string.format("Expired: %s\nRemaining: %dd %02dh %02dm", expiryText, days, hours, mins)
             if secondsLeft <= 0 then
                 keyExpiryLbl.Text = isAccount and "Expired: BALANCE EXPIRED" or "Expired: KEY EXPIRED"
                 keyExpiryLbl.TextColor3 = C.Error
@@ -5904,10 +5904,10 @@ do
         local info
         makeDropdownGlobal(holder, MODES, Shared[sharedKey], function(selected)
             Shared[sharedKey] = selected
-            info.Text = studs[selected] .. " studs per langkah"
+            info.Text = studs[selected] .. " studs per step"
             notify("⚡ " .. title .. ": " .. selected .. " (" .. studs[selected] .. " studs)", "success")
         end)
-        info = text(speedContent, order + 2, studs[Shared[sharedKey]] .. " studs per langkah", "Muted", CFG.FONT_SMALL, 14)
+        info = text(speedContent, order + 2, studs[Shared[sharedKey]] .. " studs per step", "Muted", CFG.FONT_SMALL, 14)
     end
 
     -- angka studs di sini cuma tampilan; yang dipakai ada di features (SummitCfg)
@@ -6066,7 +6066,7 @@ do
                     notify("⚡ Turbo: ON", "success")
                 else
                     local lastPreset = (Shared and Shared.AutoFish_PresetName) or "Turbo"
-                    notify("⚡ Turbo: OFF (preset " .. lastPreset .. " tersimpan)", "info")
+                    notify("⚡ Turbo: OFF (preset " .. lastPreset .. " saved)", "info")
                 end
             end, "AutoFish_Turbo")
 
@@ -6117,9 +6117,9 @@ do
     end
     -- ⭐ Notif: kasih tau user harus ON Turbo manual
     if Shared and Shared.AutoFish_Turbo then
-        notify("⚡ Speed: " .. p.label .. " (aktif)", "success")
+        notify("⚡ Speed: " .. p.label .. " (active)", "success")
     else
-        notify("⚡ Preset: " .. p.label .. " — ON Turbo buat aktifin", "info")
+        notify("⚡ Preset: " .. p.label .. " — turn Turbo ON to activate", "info")
     end
 end)
 
@@ -6127,7 +6127,7 @@ end)
             local info = Instance.new("TextLabel")
             info.Size = UDim2.new(1, 0, 0, 14)
             info.BackgroundTransparency = 1
-            info.Text = "Makin kanan = makin cepat"
+            info.Text = "Further right = faster"
             info.TextColor3 = C.Muted
             info.Font = Enum.Font.GothamSemibold
             info.TextSize = CFG.FONT_SMALL
@@ -6379,7 +6379,7 @@ do
     makeToggle(toggleContent, "Enable Webhook", false, function(v)
         Shared.WebhookEnabled = v
         if v and Shared.WebhookURL == "" then
-            notify("⚠️ Set URL dulu!", "warning")
+            notify("⚠️ Set the URL first!", "warning")
         else
             notify(v and "🔔 Webhook: ON" or "🔔 Webhook: OFF", v and "success" or "info")
         end
@@ -6403,7 +6403,7 @@ do
     local rarityHint = Instance.new("TextLabel")
     rarityHint.Size = UDim2.new(1, 0, 0, 14)
     rarityHint.BackgroundTransparency = 1
-    rarityHint.Text = "Pilih rarity yang mau dikirim:"
+    rarityHint.Text = "Select rarities to send:"
     rarityHint.TextColor3 = C.Muted
     rarityHint.Font = Enum.Font.GothamSemibold
     rarityHint.TextSize = CFG.FONT_MUTED
@@ -6430,7 +6430,7 @@ do
     makeDropdownMulti(rarityHolder, rarityItems, Shared.WebhookSelectedRarities, nil, function(t)
         local count = 0
         for _, v in pairs(t) do if v == true then count = count + 1 end end
-        if count == 0 then notify("⚠️ Gak ada rarity dipilih", "warning") end
+        if count == 0 then notify("⚠️ No rarity selected", "warning") end
     end)
 
     local btnRow = Instance.new("Frame")
@@ -6473,12 +6473,12 @@ do
 
     selectAllBtn.MouseButton1Click:Connect(function()
         for _, r in ipairs(rarityItems) do Shared.WebhookSelectedRarities[r] = true end
-        notify("✅ Semua rarity dipilih", "success")
+        notify("✅ All rarities selected", "success")
     end)
 
     clearAllBtn.MouseButton1Click:Connect(function()
         for _, r in ipairs(rarityItems) do Shared.WebhookSelectedRarities[r] = false end
-        notify("⚠️ Semua rarity di-uncheck", "warning")
+        notify("⚠️ All rarities unchecked", "warning")
     end)
 
     -- ═══ KANAN: TEST BUTTON ═══
@@ -6487,7 +6487,7 @@ do
     local testDesc = Instance.new("TextLabel")
     testDesc.Size = UDim2.new(1, 0, 0, 28)
     testDesc.BackgroundTransparency = 1
-    testDesc.Text = "Kirim pesan test ke Discord buat mastiin URL valid + mention work."
+    testDesc.Text = "Send a test message to Discord to check the URL and mention work."
     testDesc.TextColor3 = C.Muted
     testDesc.Font = Enum.Font.GothamSemibold
     testDesc.TextSize = CFG.FONT_MUTED
@@ -6535,7 +6535,7 @@ do
 
     testBtn.MouseButton1Click:Connect(function()
         if not Shared.WebhookURL or Shared.WebhookURL == "" then
-            notify("❌ Set URL dulu!", "error")
+            notify("❌ Set the URL first!", "error")
             return
         end
         testLbl.Text = "⏳  SENDING..."
@@ -6543,10 +6543,10 @@ do
             local ok = _G.VRILZ_SendTestWebhook()
             if ok then
                 testLbl.Text = "✅  SENT!"
-                notify("✅ Test terkirim ke Discord", "success")
+                notify("✅ Test sent to Discord", "success")
             else
                 testLbl.Text = "❌  FAILED"
-                notify("❌ Gagal kirim", "error")
+                notify("❌ Failed to send", "error")
             end
             task.wait(2.5)
             testLbl.Text = "🚀  SEND TEST NOTIFICATION"
@@ -6558,14 +6558,14 @@ do
 
     local previewLines = {
         "🐟 **NEW FISH CAUGHT!**", "",
-        "🎣 Ikan: **Magma Swordfish**",
+        "🎣 Fish: **Magma Swordfish**",
         "⭐ Rarity: **Legendary**",
         "🎲 Chance: **0.002%**",
         "🌊 Water: **Lake**",
-        "⚖️ Berat: **63.11 kg**", "",
-        "✨ Mutasi: **Sandy**",
+        "⚖️ Weight: **63.11 kg**", "",
+        "✨ Mutation: **Sandy**",
         "👤 User: **Vri***ub12**", "",
-        "_Gambar ikan muncul sebagai thumbnail_",
+        "_The fish image appears as a thumbnail_",
     }
     for i, line in ipairs(previewLines) do
         local lbl = Instance.new("TextLabel")
@@ -7142,7 +7142,7 @@ end)
             offDesc.Position = UDim2.new(0.5, 0, 0.5, 28)
             offDesc.Size = UDim2.new(1, -30, 0, 28)
             offDesc.BackgroundTransparency = 1
-            offDesc.Text = "Nyalakan switch di atas buat gabung chat global bareng player lain."
+            offDesc.Text = "Turn on the switch above to join global chat with other players."
             offDesc.TextColor3 = Color3.fromRGB(130, 150, 180)
             offDesc.Font = Enum.Font.GothamSemibold
             offDesc.TextSize = 10
@@ -7726,7 +7726,7 @@ end)
             local emptyLbl = Instance.new("TextLabel")
             emptyLbl.Size = UDim2.new(1, 0, 0, 40)
             emptyLbl.BackgroundTransparency = 1
-            emptyLbl.Text = "Belum ada pesan... sapa dulu! 👋"
+            emptyLbl.Text = "No messages yet... say hi! 👋"
             emptyLbl.TextColor3 = Color3.fromRGB(130, 150, 180)
             emptyLbl.Font = Enum.Font.GothamSemibold
             emptyLbl.TextSize = 9
@@ -8293,7 +8293,7 @@ end
                 local now = os.clock()
                 if now < cooldownUntil then
                     local left = math.ceil(cooldownUntil - now)
-                    notify("⏳ Tunggu " .. left .. " detik lagi", "warning")
+                    notify("⏳ Wait " .. left .. " more seconds", "warning")
                     return
                 end
 
@@ -8359,7 +8359,7 @@ end
                 setToggleVisual(true)          -- switch geser ke ON
                 subLbl.TextColor3 = Color3.fromRGB(255, 190, 70)
                 offTitle.Text = "Connecting..."
-                offDesc.Text = "Menghubungkan ke chat global, tunggu sebentar."
+                offDesc.Text = "Connecting to global chat, please wait."
 
                 task.spawn(function()
                     for i = CONNECT_DELAY, 1, -1 do
@@ -8391,7 +8391,7 @@ end
                 showFrame.Visible = true       -- kartu toggle muncul lagi
                 offFrame.Visible = true
                 offTitle.Text = "Live Chat is OFF"
-                offDesc.Text = "Nyalakan switch di atas buat gabung chat global bareng player lain."
+                offDesc.Text = "Turn on the switch above to join global chat with other players."
                 setToggleVisual(false)
             end
 
@@ -8428,7 +8428,7 @@ do
     local sellDesc = Instance.new("TextLabel")
     sellDesc.Size = UDim2.new(1, 0, 0, 26)
     sellDesc.BackgroundTransparency = 1
-    sellDesc.Text = "Jual ikan otomatis by rarity. Pilih rarity dulu di bawah."
+    sellDesc.Text = "Auto-sell fish by rarity. Select rarities below first."
     sellDesc.TextColor3 = C.Muted
     sellDesc.Font = Enum.Font.GothamSemibold
     sellDesc.TextSize = CFG.FONT_MUTED
@@ -8448,7 +8448,7 @@ do
     local rarityHint = Instance.new("TextLabel")
     rarityHint.Size = UDim2.new(1, 0, 0, 16)
     rarityHint.BackgroundTransparency = 1
-    rarityHint.Text = "Rarity yang mau dijual:"
+    rarityHint.Text = "Rarities to sell:"
     rarityHint.TextColor3 = C.Muted
     rarityHint.Font = Enum.Font.GothamSemibold
     rarityHint.TextSize = CFG.FONT_MUTED
@@ -8477,7 +8477,7 @@ do
         local cnt = 0
         for _, v in pairs(t) do if v == true then cnt = cnt + 1 end end
         if cnt == 0 then
-            notify("⚠️ Pilih minimal 1 rarity", "warning")
+            notify("⚠️ Select at least 1 rarity", "warning")
         end
     end)
 
@@ -8500,7 +8500,7 @@ do
             local SS = _G.VRILZ_ShopState
             if SS then
                 local st = SS.stats or {}
-                sellStatusLbl.Text = string.format("%s | Sold:%d +%d Koin",
+                sellStatusLbl.Text = string.format("%s | Sold:%d +%d Coins",
                     SS.status or "Idle", st.sold or 0, st.koinsEarned or 0)
             end
         end
@@ -8511,7 +8511,7 @@ do
     local rodDesc = Instance.new("TextLabel")
     rodDesc.Size = UDim2.new(1, 0, 0, 26)
     rodDesc.BackgroundTransparency = 1
-    rodDesc.Text = "Beli rod baru yang belum punya otomatis."
+    rodDesc.Text = "Automatically buy new rods you don't own yet."
     rodDesc.TextColor3 = C.Muted
     rodDesc.Font = Enum.Font.GothamSemibold
     rodDesc.TextSize = CFG.FONT_MUTED
@@ -8531,7 +8531,7 @@ do
     local skinDesc = Instance.new("TextLabel")
     skinDesc.Size = UDim2.new(1, 0, 0, 26)
     skinDesc.BackgroundTransparency = 1
-    skinDesc.Text = "Beli skin yang belum punya otomatis (yang affordable)."
+    skinDesc.Text = "Automatically buy affordable skins you don't own yet."
     skinDesc.TextColor3 = C.Muted
     skinDesc.Font = Enum.Font.GothamSemibold
     skinDesc.TextSize = CFG.FONT_MUTED
@@ -9583,7 +9583,7 @@ do
                 h2.JumpHeight = savedJump or h2.JumpHeight
             end
             AreaTP.anchored = false
-            AreaTP.status = "✅ Anchor selesai"
+            AreaTP.status = "✅ Anchor finished"
         end)
         return true
     end
@@ -9623,7 +9623,7 @@ do
             rF.AssemblyLinearVelocity = Vector3.zero
         end
         AreaTP.busy = false
-        AreaTP.status = "✅ Sampai di " .. (label or "target")
+        AreaTP.status = "✅ Arrived at " .. (label or "target")
         if AreaTP.anchorAfter then
             task.wait(0.15)
             areaAnchor(AreaTP.anchorSeconds)
@@ -9679,7 +9679,7 @@ do
     hInfo.Size = UDim2.new(1, 0, 0, 18)
     hInfo.Position = UDim2.fromOffset(0, 24)
     hInfo.BackgroundTransparency = 1
-    hInfo.Text = "Klik area → pilih spot → TP"
+    hInfo.Text = "Click an area → pick a spot → TP"
     hInfo.TextColor3 = C.Muted
     hInfo.Font = Enum.Font.GothamSemibold
     hInfo.TextSize = CFG.FONT_MUTED
@@ -10001,15 +10001,15 @@ do
                 return
             end
             setBadgeState(badge, badgeLabel, "loading")
-            notify("🚶 TP ke " .. mapData.name .. " • " .. spot.name, "info")
+            notify("🚶 TP to " .. mapData.name .. " • " .. spot.name, "info")
             task.spawn(function()
                 local ok = _G.VRILZ_AreaTP.TpByStep(spot.pos.X, spot.pos.Y, spot.pos.Z)
                 if ok then
                     setBadgeState(badge, badgeLabel, "success")
-                    notify("✓ Sampai di " .. spot.name, "success")
+                    notify("✓ Arrived at " .. spot.name, "success")
                 else
                     setBadgeState(badge, badgeLabel, "failed")
-                    notify("✗ TP gagal", "error")
+                    notify("✗ TP failed", "error")
                 end
             end)
         end)
@@ -10146,7 +10146,7 @@ do
         sLbl.Size = UDim2.new(1, -(textX + 60), 0, 16)
         sLbl.Position = UDim2.fromOffset(textX, IS_MOBILE and 32 or 37)
         sLbl.BackgroundTransparency = 1
-        sLbl.Text = #mapData.spots .. " spot tersedia"
+        sLbl.Text = #mapData.spots .. " spots available"
         sLbl.TextColor3 = C.Muted
         sLbl.Font = Enum.Font.GothamSemibold
         sLbl.TextSize = IS_MOBILE and 9 or 10
@@ -13068,7 +13068,7 @@ task.spawn(function()
     local THEMES = {
         info    = { label = "INFO",       main = rgb(255, 42, 61),  light = rgb(255, 143, 153), dark = rgb(92, 8, 24) },
         update  = { label = "UPDATE",     main = rgb(255, 190, 80), light = rgb(255, 226, 164), dark = rgb(96, 62, 10) },
-        warning = { label = "PERINGATAN", main = rgb(255, 126, 36), light = rgb(255, 190, 130), dark = rgb(104, 40, 4) },
+        warning = { label = "WARNING", main = rgb(255, 126, 36), light = rgb(255, 190, 130), dark = rgb(104, 40, 4) },
     }
 
     local function new(class, props, par)
