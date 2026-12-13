@@ -8092,6 +8092,61 @@ end)
                     ZIndex = 9,
                 }, head)
 
+                -- ✔ CENTANG MERAH PUTIH (khusus owner)
+                if isOwner then
+                    local RED   = Color3.fromRGB(235, 40, 55)   -- merah live chat
+                    local WHITE = Color3.fromRGB(250, 238, 240) -- putih teks chat
+
+                    local holder = mk("Frame", {
+                        Size = UDim2.fromOffset(12, 12),
+                        BackgroundTransparency = 1,
+                        LayoutOrder = 1, -- pas di samping nama
+                        ZIndex = 9,
+                    }, head)
+
+                    -- dua kotak ditumpuk jadi bentuk badge bergerigi
+                    for _, rot in ipairs({ 0, 45 }) do
+                        local seal = mk("Frame", {
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Position = UDim2.fromScale(0.5, 0.5),
+                            Size = UDim2.fromOffset(10, 10),
+                            Rotation = rot,
+                            BackgroundColor3 = Color3.new(1, 1, 1),
+                            BorderSizePixel = 0,
+                            ZIndex = 9,
+                        }, holder)
+                        round(seal, 3)
+
+                        -- kilau putih berjalan, sama kayak teks chat
+                        local grad = mk("UIGradient", {
+                            Color = ColorSequence.new({
+                                ColorSequenceKeypoint.new(0, RED),
+                                ColorSequenceKeypoint.new(0.35, RED),
+                                ColorSequenceKeypoint.new(0.5, WHITE),
+                                ColorSequenceKeypoint.new(0.65, RED),
+                                ColorSequenceKeypoint.new(1, RED),
+                            }),
+                            Rotation = -rot,
+                            Offset = Vector2.new(-1, 0),
+                        }, seal)
+                        TweenService:Create(grad,
+                            TweenInfo.new(1.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+                            { Offset = Vector2.new(1, 0) }):Play()
+                    end
+
+                    mk("TextLabel", {
+                        Size = UDim2.fromScale(1, 1),
+                        BackgroundTransparency = 1,
+                        Text = "✓",
+                        TextColor3 = Color3.new(1, 1, 1),
+                        TextStrokeColor3 = Color3.fromRGB(95, 10, 20), -- biar centang tetap kelihatan pas kilau lewat
+                        TextStrokeTransparency = 0.3,
+                        Font = Enum.Font.GothamBlack,
+                        TextSize = 9,
+                        ZIndex = 10,
+                    }, holder)
+                end
+
                 local function pill(text, col, order)
                     local p = mk("TextLabel", {
                         Size = UDim2.new(0, 0, 0, 11),
