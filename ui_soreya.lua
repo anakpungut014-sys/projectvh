@@ -8092,19 +8092,19 @@ end)
                     ZIndex = 9,
                 }, head)
 
-                -- ✔ CENTANG MERAH PUTIH (khusus owner)
+                -- ✔ CENTANG MERAH PUTIH, CEKLIS TERGAMBAR (khusus owner)
                 if isOwner then
-                    local RED   = Color3.fromRGB(235, 40, 55)   -- merah live chat
-                    local WHITE = Color3.fromRGB(250, 238, 240) -- putih teks chat
+                    local RED   = Color3.fromRGB(235, 40, 55)
+                    local WHITE = Color3.fromRGB(250, 238, 240)
 
                     local holder = mk("Frame", {
                         Size = UDim2.fromOffset(12, 12),
                         BackgroundTransparency = 1,
-                        LayoutOrder = 1, -- pas di samping nama
+                        LayoutOrder = 1,
                         ZIndex = 9,
                     }, head)
 
-                    -- dua kotak ditumpuk jadi bentuk badge bergerigi
+                    -- badge bergerigi + kilau putih
                     for _, rot in ipairs({ 0, 45 }) do
                         local seal = mk("Frame", {
                             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -8117,7 +8117,6 @@ end)
                         }, holder)
                         round(seal, 3)
 
-                        -- kilau putih berjalan, sama kayak teks chat
                         local grad = mk("UIGradient", {
                             Color = ColorSequence.new({
                                 ColorSequenceKeypoint.new(0, RED),
@@ -8134,17 +8133,53 @@ end)
                             { Offset = Vector2.new(1, 0) }):Play()
                     end
 
-                    mk("TextLabel", {
-                        Size = UDim2.fromScale(1, 1),
-                        BackgroundTransparency = 1,
-                        Text = "✓",
-                        TextColor3 = Color3.new(1, 1, 1),
-                        TextStrokeColor3 = Color3.fromRGB(95, 10, 20), -- biar centang tetap kelihatan pas kilau lewat
-                        TextStrokeTransparency = 0.3,
-                        Font = Enum.Font.GothamBlack,
-                        TextSize = 9,
-                        ZIndex = 10,
-                    }, holder)
+                    -- garis ceklis (koordinat dalam kotak 12x12)
+                    local function line(x1, y1, x2, y2)
+                        local dx, dy = x2 - x1, y2 - y1
+                        local len = math.sqrt(dx * dx + dy * dy)
+                        local f = mk("Frame", {
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Rotation = math.deg(math.atan2(dy, dx)),
+                            BackgroundColor3 = Color3.new(1, 1, 1),
+                            BorderSizePixel = 0,
+                            Visible = false,
+                            ZIndex = 10,
+                        }, holder)
+                        round(f, 1)
+                        mk("UIStroke", {
+                            Color = Color3.fromRGB(95, 10, 20),
+                            Thickness = 0.5,
+                            Transparency = 0.3,
+                        }, f)
+
+                        local from = {
+                            Position = UDim2.fromScale(x1 / 12, y1 / 12),
+                            Size = UDim2.fromScale(0, 1.6 / 12),
+                        }
+                        local to = {
+                            Position = UDim2.fromScale((x1 + x2) / 24, (y1 + y2) / 24),
+                            Size = UDim2.fromScale(len / 12, 1.6 / 12),
+                        }
+
+                        return function(time)
+                            f.Position, f.Size, f.Visible = from.Position, from.Size, true
+                            TweenService:Create(f, TweenInfo.new(time, Enum.EasingStyle.Linear), to):Play()
+                            task.wait(time)
+                        end, f
+                    end
+
+                    local drawA, lineA = line(3, 6.2, 5.2, 8.4)
+                    local drawB, lineB = line(5.2, 8.4, 9, 4.2)
+
+                    task.spawn(function()
+                        task.wait() -- tunggu badge masuk layar
+                        while holder.Parent do
+                            lineA.Visible, lineB.Visible = false, false
+                            drawA(0.15)
+                            drawB(0.25)
+                            task.wait(1.6)
+                        end
+                    end)
                 end
 
                 local function pill(text, col, order)
