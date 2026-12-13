@@ -8080,17 +8080,109 @@ end)
                 local shownName = isOwner and msg.displayName
                     or (isMe and "You" or censorName(msg.displayName))
 
-                mk("TextLabel", {
+                                mk("TextLabel", {
                     Size = UDim2.new(0, 0, 1, 0),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
                     Text = shownName,
-                    TextColor3 = ACC,
+                    TextColor3 = isOwner and Color3.fromRGB(250, 238, 240) or ACC,
                     Font = Enum.Font.GothamBlack,
                     TextSize = IS_MOBILE and 9 or 10,
                     LayoutOrder = 1,
                     ZIndex = 9,
                 }, head)
+
+                -- ✔ CENTANG BERGERIGI MERAH PUTIH (khusus owner)
+                if isOwner then
+                    local WHITE = Color3.new(1, 1, 1)
+
+                    local badge = mk("Frame", {
+                        Size = UDim2.fromOffset(15, 15),
+                        BackgroundTransparency = 1,
+                        LayoutOrder = 2,
+                        ZIndex = 9,
+                    }, head)
+
+                    -- bentuk bergerigi (diam)
+                    local shape = mk("CanvasGroup", {
+                        Size = UDim2.fromScale(1, 1),
+                        BackgroundTransparency = 1,
+                        ZIndex = 9,
+                    }, badge)
+                    mk("UIGradient", {
+                        Rotation = 45,
+                        Color = ColorSequence.new({
+                            ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 238, 240)),
+                            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 95, 110)),
+                            ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 35, 55)),
+                        }),
+                    }, shape)
+
+                    local function dot(x, y, d)
+                        local c = mk("Frame", {
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Position = UDim2.fromScale(x, y),
+                            Size = UDim2.fromScale(d, d),
+                            BackgroundColor3 = WHITE,
+                            BorderSizePixel = 0,
+                        }, shape)
+                        mk("UICorner", { CornerRadius = UDim.new(1, 0) }, c)
+                    end
+
+                    dot(0.5, 0.5, 0.76)
+                    for i = 0, 9 do
+                        local a = math.rad(i * 36)
+                        dot(0.5 + math.cos(a) * 0.35, 0.5 + math.sin(a) * 0.35, 0.3)
+                    end
+
+                    -- garis centang (yang beranimasi)
+                    local function garis(x1, y1, x2, y2)
+                        local f = mk("Frame", {
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Rotation = math.deg(math.atan2(y2 - y1, x2 - x1)),
+                            BackgroundColor3 = WHITE,
+                            BorderSizePixel = 0,
+                            ZIndex = 10,
+                        }, badge)
+                        round(f, 2)
+                        local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+
+                        local function reset()
+                            f.Visible = false
+                            f.Position = UDim2.fromScale(x1 / 13, y1 / 13)
+                            f.Size = UDim2.fromScale(0, 2 / 13)
+                        end
+                        local function draw(t)
+                            f.Visible = true
+                            TweenService:Create(f, TweenInfo.new(t, Enum.EasingStyle.Linear), {
+                                Position = UDim2.fromScale((x1 + x2) / 26, (y1 + y2) / 26),
+                                Size = UDim2.fromScale(len / 13, 2 / 13),
+                            }):Play()
+                        end
+                        reset()
+                        return reset, draw
+                    end
+
+                    local reset1, draw1 = garis(3.3, 6.7, 5.5, 8.9)
+                    local reset2, draw2 = garis(5.5, 8.9, 9.8, 4.4)
+
+                    local function play()
+                        reset1()
+                        reset2()
+                        task.wait(0.2)
+                        draw1(0.15)
+                        task.wait(0.15)
+                        draw2(0.25)
+                    end
+
+                    task.spawn(function()
+                        play()
+                        while badge.Parent do
+                            task.wait(3)
+                            if badge.Parent and chatAktif() then play() end
+                        end
+                    end)
+                end
 
                 local function pill(text, col, order)
                     local p = mk("TextLabel", {
@@ -8113,9 +8205,9 @@ end)
                     }, p)
                 end
 
-                if isOwner then pill("👑 OWNER", Color3.fromRGB(255, 205, 100), 2) end
+                if isOwner then pill("👑 OWNER", Color3.fromRGB(255, 205, 100), 3) end
                 local tag = (msg.scriptTag and msg.scriptTag ~= "") and msg.scriptTag or nil
-                if tag then pill(tag, Color3.fromRGB(255, 170, 120), 3) end
+                if tag then pill(tag, Color3.fromRGB(255, 170, 120), 4) end
 
                 mk("TextLabel", {
                     Size = UDim2.new(0, 0, 1, 0),
