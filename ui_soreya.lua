@@ -12990,8 +12990,8 @@ task.spawn(function()
     restoreSavedKeySync()
 
 -- ⚡ SKIP KEY SYSTEM (tetap seperti sekarang)
-if true then
-    Shared.KeyType = "PREMIUM"
+if false then
+    Shared.KeyType = "FREE"
     Shared.KeyExpiresAt = 0
     startLoading()
 else
