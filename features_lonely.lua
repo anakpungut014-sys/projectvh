@@ -1,6 +1,6 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.0
--- Anti-AFK + Auto Fish (dikontrol dari UI lewat Shared)
+-- VRILZHUB FEATURES — NAME GAME v1.1
+-- Anti-AFK + Auto Fish + Auto Summit (dikontrol dari UI lewat Shared)
 -- ============================================================
 
 local Features = {}
@@ -11,107 +11,55 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
+-- ===== matikan instance lama sebelum jalan lagi =====
+local ENV = (getgenv and getgenv()) or _G
+if ENV.VRILZ_Stop then pcall(ENV.VRILZ_Stop) end
+local RUNNING, conns = true, {}
+local function track(c) table.insert(conns, c) return c end
+ENV.VRILZ_Stop = function()
+    RUNNING = false
+    if Shared then
+        Shared.AutoFish_Enabled = false
+        Shared.AutoSummit_Enabled = false
+    end
+    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+end
+
 -- ============================================================
--- ANTI-AFK (FINAL v5) — SAFE, ANTI-KICK, ANTI-DOUBLE-FIRE
+-- ANTI-AFK v6
 -- ============================================================
 function Features.startAntiAFK()
     if Features._antiAFKStarted then return end
     Features._antiAFKStarted = true
 
     local VirtualUser = game:GetService("VirtualUser")
-    if not Shared then Shared = {} end
     if Shared.AntiAFK_Enabled == nil then Shared.AntiAFK_Enabled = true end
+    local last = 0
 
-    local _actionBusy = false
-
-    -- Anti-AFK jangan ganggu Auto Fish yang lagi jalan
-    -- jangan gerakin char kalau fitur lain lagi pakai karakter
-    local function isAnyFeatureBusy()
-        if Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true then
-            return true
-        end
-        local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        return hrp ~= nil and hrp.Anchored
-    end
-
-    -- CORE: VirtualUser — SELALU jalan, gak ikut dikunci busy
-    local function pulseVirtualUser()
+    local function pulse()
+        if not RUNNING or Shared.AntiAFK_Enabled == false then return end
+        if os.clock() - last < 10 then return end -- anti dobel
+        last = os.clock()
         pcall(function()
+            local cam = Workspace.CurrentCamera
             VirtualUser:CaptureController()
-            VirtualUser:Button2Down(Vector2.new(0, 0))
-            task.wait(0.05)
-            VirtualUser:Button2Up(Vector2.new(0, 0))
+            VirtualUser:Button2Down(Vector2.zero, cam.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button2Up(Vector2.zero, cam.CFrame)
         end)
     end
 
-    -- BONUS: gerak + lompat (boleh di-skip)
-    local function doMovementBonus()
-        if _actionBusy or isAnyFeatureBusy() then return end
-        _actionBusy = true
-        pcall(function()
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not hum or hum.Health <= 0 or hum.SeatPart or hum.PlatformStand then return end
-            for _, d in ipairs({
-                Vector3.new(0, 0, -1), Vector3.new(1, 0, 0),
-                Vector3.new(0, 0, 1),  Vector3.new(-1, 0, 0),
-            }) do
-                local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                if not h or h.SeatPart or h.PlatformStand then break end
-                pcall(function() h:Move(d, false) end)
-                task.wait(0.15)
-            end
-            local h2 = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-            if h2 and not h2.SeatPart then
-                pcall(function() h2:Move(Vector3.zero, false) end)
-                if not isAnyFeatureBusy() then
-                    pcall(function() h2.Jump = true end)
-                end
-            end
-        end)
-        _actionBusy = false
-    end
-
-    local function doAntiAFKAction()
-        if Shared.AntiAFK_Enabled == false then return end
-        pulseVirtualUser()   -- WAJIB
-        if type(mousemoverel) == "function" then
-            pcall(function() mousemoverel(10, 10) end)
-            task.wait(0.05)
-            pcall(function() mousemoverel(-10, -10) end)
-        end
-        doMovementBonus()    -- bonus
-    end
-
-    -- 1. IDLED LISTENER (Roblox fire ~20 detik sekali)
-    LocalPlayer.Idled:Connect(function()
-        task.spawn(function()
-            if Shared.AntiAFK_Enabled == false then return end
-            doAntiAFKAction()
-        end)
-    end)
-
-    -- 2. PERIODIC 60 detik
+    track(LocalPlayer.Idled:Connect(pulse))
     task.spawn(function()
-        task.wait(20)
-        while true do
+        while RUNNING do
             task.wait(60)
-            if Shared.AntiAFK_Enabled ~= false then
-                doAntiAFKAction()
-            end
+            pulse()
         end
-    end)
-
-    -- 3. RESPAWN SAFETY
-    LocalPlayer.CharacterAdded:Connect(function()
-        _actionBusy = false
     end)
 end
 
 -- ============================================================
--- AUTO FISH (dari VRILZ AUTO FISH v6)
--- Auto bawaan game + minigame instan
+-- AUTO FISH
 -- Kontrol: Shared.AutoFish_Enabled  | Status: Shared.AutoFish_Status
 -- ============================================================
 function Features.startAutoFish()
@@ -121,14 +69,14 @@ function Features.startAutoFish()
     local RS = game:GetService("ReplicatedStorage")
     local PG = LocalPlayer:WaitForChild("PlayerGui")
 
-    local DELAY = 0.15   -- jeda sebelum minigame diselesaikan (naikkan kalau server menolak)
-    local EXTRA = 3      -- tap tambahan
+    local DELAY = 0.15
+    local EXTRA = 3
 
     local fish, toggleFn, mini, ms = nil, nil, nil, nil
     local ready = false
     local busy = false
     local lastPress = 0
-    local lastSetup = 0
+    local lastSetup = -100
     local caught = 0
     local wasOn = false
 
@@ -138,7 +86,6 @@ function Features.startAutoFish()
         if Shared then Shared.AutoFish_Status = s end
     end
 
-    -- ===== cari state + toggle milik game =====
     local function hasConst(f, name)
         local ok, c = pcall(debug.getconstants, f)
         if not ok or not c then return false end
@@ -154,22 +101,23 @@ function Features.startAutoFish()
         return s.Name == "FishingSystem" and s:IsA("LocalScript")
     end
 
-    -- ===== selesaikan minigame =====
     local function finishMini()
         if busy then return end
         busy = true
         setStatus("Minigame instan...")
-        task.wait(DELAY)
-        if ms and ms.active then
+        local ok, err = pcall(function()
+            task.wait(DELAY)
+            if not (ms and ms.active) then return end
             local wasAuto = ms.isAutoMode
             ms.isAutoMode = false
-            local need = (tonumber(ms.requiredTaps) or 12) + EXTRA
-            for _ = 1, need do
+            for _ = 1, (tonumber(ms.requiredTaps) or 12) + EXTRA do
                 if not ms.active then break end
                 pcall(mini.HandleClick)
             end
             if ms.active then ms.isAutoMode = wasAuto end
-        end
+        end)
+        if not ok then warn("[VRILZ] minigame:", err) end
+        task.wait(1) -- cooldown
         busy = false
     end
 
@@ -178,7 +126,7 @@ function Features.startAutoFish()
             return false, "Executor tidak support"
         end
 
-        for _, f in ipairs(getgc(true)) do
+        for _, f in ipairs(getgc(false)) do
             if type(f) == "function" and not iscclosure(f) and fromGame(f) then
                 if not toggleFn and hasConst(f, "Auto-Fishing: ON") then
                     toggleFn = f
@@ -214,24 +162,21 @@ function Features.startAutoFish()
         end
         if not ms then return false, "State minigame tidak ketemu" end
 
-        -- hitung ikan
         pcall(function()
-            RS.FishingSystem.FishCaughtResult.OnClientEvent:Connect(function()
+            track(RS.FishingSystem.FishCaughtResult.OnClientEvent:Connect(function()
                 caught = caught + 1
-            end)
+            end))
         end)
 
-        -- deteksi minigame tiap frame
-        RunService.Heartbeat:Connect(function()
+        track(RunService.Heartbeat:Connect(function()
             if Shared.AutoFish_Enabled and ms and ms.active and not ms.finished and not busy then
                 task.spawn(finishMini)
             end
-        end)
+        end))
 
         return true
     end
 
-    -- ===== equip rod =====
     local function isRod(t)
         if not t or not t:IsA("Tool") then return false end
         for _, a in ipairs({"RodType", "RodId", "RodName", "IsRod", "Rod", "FXKey"}) do
@@ -266,18 +211,16 @@ function Features.startAutoFish()
         return false
     end
 
-    -- ===== deteksi rod (jalan terus, walau Auto Fish OFF) =====
     Shared.AutoFish_RodEquipped = false
     task.spawn(function()
         local miss = 0
-        while true do
+        while RUNNING do
             task.wait(0.2)
             if equippedRod() then
                 miss = 0
                 Shared.AutoFish_RodEquipped = true
             else
                 miss = miss + 0.2
-                -- jeda 1 detik biar gak kedip-kedip pas animasi game
                 if miss >= 1 then
                     Shared.AutoFish_RodEquipped = false
                     if Shared.AutoFish_Enabled == true then
@@ -287,8 +230,7 @@ function Features.startAutoFish()
             end
         end
     end)
-    
-    -- ===== nyalakan / matikan Auto bawaan game =====
+
     local function setAuto(want)
         if not fish or fish.isAutoFishing == want then return end
         if toggleFn then
@@ -305,24 +247,24 @@ function Features.startAutoFish()
         end
     end
 
-    -- ===== loop utama =====
     task.spawn(function()
-        while true do
+        while RUNNING or wasOn do
             task.wait(0.2)
-            local on = Shared and Shared.AutoFish_Enabled == true
+            local on = RUNNING and Shared.AutoFish_Enabled == true
 
             if on then
                 if not ready then
-                    if os.clock() - lastSetup > 5 then
+                    if os.clock() - lastSetup > 30 then
                         lastSetup = os.clock()
                         setStatus("Mencari state game...")
-                        local ok, err = setup()
-                        if ok then
+                        local ok, res, err = pcall(setup)
+                        if ok and res then
                             ready = true
                         else
-                            setStatus("❌ " .. tostring(err))
+                            local msg = tostring(ok and err or res)
+                            setStatus("❌ " .. msg)
                             if Shared.Notify then
-                                Shared.Notify("Auto Fish: " .. tostring(err), "error")
+                                Shared.Notify("Auto Fish: " .. msg, "error")
                             end
                         end
                     end
@@ -330,14 +272,12 @@ function Features.startAutoFish()
                     wasOn = true
                     if not equipRod() then
                         setStatus("Rod tidak ketemu")
-                    else
-                        if not fish.isAutoFishing and os.clock() - lastPress > 1.5 then
-                            lastPress = os.clock()
-                            setStatus("Menyalakan Auto...")
-                            setAuto(true)
-                        elseif fish.isAutoFishing and not busy then
-                            setStatus("Jalan | ikan: " .. caught)
-                        end
+                    elseif not fish.isAutoFishing and os.clock() - lastPress > 1.5 then
+                        lastPress = os.clock()
+                        setStatus("Menyalakan Auto...")
+                        setAuto(true)
+                    elseif fish.isAutoFishing and not busy then
+                        setStatus("Jalan | ikan: " .. caught)
                     end
                 end
             elseif wasOn then
@@ -351,9 +291,6 @@ end
 
 -- ============================================================
 -- AUTO SUMMIT (CP1-21, CP21 = Summit)
--- Kontrol: Shared.AutoSummit_Enabled
--- Status : Shared.AutoSummit_Status / CurrentCP / SummitCount / LeaderCP
--- Manual : Shared.AutoSummit_ManualCP (dari dropdown, dipakai sekali lalu di-nil-kan)
 -- ============================================================
 function Features.startAutoSummit()
     if Features._autoSummitStarted then return end
@@ -387,50 +324,22 @@ function Features.startAutoSummit()
     local SUMMIT_N = #CPS
     local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
 
-    -- ⭐ PRESET KECEPATAN (Medium = settingan lama kamu)
     local SPEED_PRESETS = {
-        Low = {
-            StepDistance    = 15,    -- loncat kecil-kecil
-            WaitBetweenStep = 0.15,  -- jeda antar loncat lama
-            WaitBetweenCP   = 5,     -- diem lama di tiap CP
-            SummitHold      = 5,    -- diem di summit
-            BCHold          = 5,    -- diem di BC
-        },
-        Medium = {
-            StepDistance    = 30,
-            WaitBetweenStep = 0.08,
-            WaitBetweenCP   = 2.5,
-            SummitHold      = 5,
-            BCHold          = 5,
-        },
-        High = {
-            StepDistance    = 60,
-            WaitBetweenStep = 0.04,
-            WaitBetweenCP   = 1,
-            SummitHold      = 3,
-            BCHold          = 3,
-        },
+        Low    = {StepDistance=15, WaitBetweenStep=0.15, WaitBetweenCP=5,   SummitHold=5, BCHold=5},
+        Medium = {StepDistance=30, WaitBetweenStep=0.08, WaitBetweenCP=2.5, SummitHold=5, BCHold=5},
+        High   = {StepDistance=60, WaitBetweenStep=0.04, WaitBetweenCP=1,   SummitHold=3, BCHold=3},
     }
 
     local Cfg = {
-        StepDistance     = 30,
         TPHeight         = 5,
-        WaitBetweenStep  = 0.08,
-        WaitBetweenCP    = 2.5,
         CPTolerance      = 30,
         MaxRetryPerCP    = 5,
         StartRenderDelay = 2,
-        SummitHold       = 5,
-        BCHold           = 5,
     }
 
     local function applySpeed()
         local p = SPEED_PRESETS[Shared.AutoSummit_Speed or "Medium"] or SPEED_PRESETS.Medium
-        Cfg.StepDistance    = p.StepDistance
-        Cfg.WaitBetweenStep = p.WaitBetweenStep
-        Cfg.WaitBetweenCP   = p.WaitBetweenCP
-        Cfg.SummitHold      = p.SummitHold
-        Cfg.BCHold          = p.BCHold
+        for k, v in pairs(p) do Cfg[k] = v end
     end
 
     if Shared.AutoSummit_Speed == nil then Shared.AutoSummit_Speed = "Medium" end
@@ -445,7 +354,7 @@ function Features.startAutoSummit()
     Shared.AutoSummit_SummitCount = 0
     Shared.AutoSummit_LeaderCP = nil
 
-    local function on() return Shared and Shared.AutoSummit_Enabled == true end
+    local function on() return RUNNING and Shared.AutoSummit_Enabled == true end
     local function setStatus(s) if Shared then Shared.AutoSummit_Status = s end end
 
     local function getHRP()
@@ -562,11 +471,11 @@ function Features.startAutoSummit()
                     return true
                 end
                 setStatus(string.format("%s ❌ missed (%d), retry %d/%d", label, math.floor(dist), attempt, maxRetry))
-                task.wait(0.3)
             end
+            task.wait(0.3)
         end
         local hrp = getHRP()
-        if hrp then
+        if hrp and on() then
             hrp.CFrame = CFrame.new(goal)
             task.wait(0.3)
         end
@@ -665,11 +574,10 @@ function Features.startAutoSummit()
         end
     end
 
-    -- Watcher: baca toggle dari UI + update leaderstats ke Shared (buat dropdown)
     task.spawn(function()
         local wasOn = false
         local acc = 0
-        while true do
+        while RUNNING or wasOn do
             task.wait(0.2)
 
             acc += 0.2
@@ -684,8 +592,7 @@ function Features.startAutoSummit()
                 wasOn = true
                 runId += 1
                 lockChar()
-                local id = runId
-                task.spawn(mainLoop, id)
+                task.spawn(mainLoop, runId)
             elseif not isOn and wasOn then
                 wasOn = false
                 runId += 1
@@ -695,13 +602,13 @@ function Features.startAutoSummit()
         end
     end)
 
-    LocalPlayer.CharacterAdded:Connect(function()
+    track(LocalPlayer.CharacterAdded:Connect(function()
         saved = {}
         if on() then
             task.wait(2)
             if on() then lockChar() end
         end
-    end)
+    end))
 end
 
 -- ============================================================
@@ -716,9 +623,10 @@ function Features.Init(sharedState)
     if Shared.AutoFish_Enabled == nil then Shared.AutoFish_Enabled = false end
     if Shared.AutoSummit_Enabled == nil then Shared.AutoSummit_Enabled = false end
 
-    pcall(Features.startAntiAFK)
-    pcall(Features.startAutoFish)
-    pcall(Features.startAutoSummit)
+    for _, start in ipairs({Features.startAntiAFK, Features.startAutoFish, Features.startAutoSummit}) do
+        local ok, err = pcall(start)
+        if not ok then warn("[VRILZ] gagal start:", err) end
+    end
 end
 
 _G.VRILZ_Features = Features
