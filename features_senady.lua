@@ -1,6 +1,6 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.1
--- Anti-AFK + Auto Fish (instan, rod = Tool yang dipegang player)
+-- VRILZHUB FEATURES — NAME GAME v1.2
+-- Anti-AFK + Auto Fish (instan, hanya ROD yang terdeteksi)
 -- Dikontrol dari UI lewat Shared
 -- ============================================================
 
@@ -11,6 +11,36 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
+
+-- ============================================================
+-- DAFTAR ROD (dari Rod Shop). Rod baru? tambahkan namanya di sini
+-- ============================================================
+local ROD_NAMES = {
+    "Serpent's Trident", "Ornament Axe", "Dark Matter Scythe", "Cloud Weaver", "Tidal Bloom",
+    "Frozen Krampus Scythe", "Blood Eclipse", "Kitty Guitar", "Butterfly Sword", "Green Retribution",
+    "Eternal Flower", "Heartfelt Blade", "Holy Trident Dive", "Crescendo Scythe", "Candy Cane Trident",
+    "Divine Staff", "1x1x1x1 Ban Hammer", "Blossom Guitar", "Ethereal Sword", "Oceanic Harpoon Dive",
+    "Disco Rod", "Amethyst", "Electric Guitar", "Umbrella", "Katanaa",
+    "Purple Saber", "Megalofriend", "Manifest", "Earthly", "Pirate Octopus",
+    "Flery", "Crystalized", "ZombieRod", "Forsaken", "Aqua Prism",
+    "Loving", "LightingPunk Rod", "Frozen Rod", "GhostRod", "Fluorescent Rod",
+    "Polarized", "Lightning", "Lucky Rod", "Angelic Rod",
+}
+
+-- "[UNKNOWN] Ornament Axe" -> "ornamentaxe"
+local function rodKey(name)
+    return (tostring(name):lower():gsub("%b[]", ""):gsub("[^%w]", ""))
+end
+
+local ROD_SET = {}
+for _, n in ipairs(ROD_NAMES) do ROD_SET[rodKey(n)] = true end
+
+local function isRod(tool)
+    if not (tool and tool:IsA("Tool")) then return false end
+    local k = rodKey(tool.Name)
+    return ROD_SET[k] == true or ROD_SET[k .. "rod"] == true
+        or k:find("rod") ~= nil
+end
 
 -- ===== matikan instance lama sebelum jalan lagi =====
 local ENV = (getgenv and getgenv()) or _G
@@ -111,9 +141,9 @@ end
 -- AUTO FISH (instan)
 -- Kontrol  : Shared.AutoFish_Enabled
 -- Status   : Shared.AutoFish_Status / AutoFish_Rod / AutoFish_Caught
--- Aturan   : ON hanya bisa kalau player sedang memegang Tool.
---            Tool yang dipegang = rod pilihan. Kalau terlepas, dipasang
---            lagi otomatis. Kalau player pegang Tool lain, pilihan pindah.
+-- Aturan   : ON hanya bisa kalau player sedang memegang ROD.
+--            Rod yang dipegang = rod pilihan. Kalau terlepas, dipasang
+--            lagi otomatis. Tool selain rod diabaikan.
 --            Tombol Auto bawaan game baru dinyalakan setelah rod terpegang.
 -- ============================================================
 function Features.startAutoFish()
@@ -235,12 +265,12 @@ function Features.startAutoFish()
         busy = false
     end
 
-    -- ===== rod = Tool yang dipegang player =====
+    -- ===== rod yang sedang dipegang player =====
     local function equippedRod()
         local c = LocalPlayer.Character
         if not c then return nil end
         for _, t in ipairs(c:GetChildren()) do
-            if t:IsA("Tool") then return t end
+            if isRod(t) then return t end
         end
         return nil
     end
@@ -256,7 +286,7 @@ function Features.startAutoFish()
         return nil
     end
 
-    -- rod pilihan: ikut Tool yang dipegang player (kecuali saat script memasang sendiri)
+    -- rod pilihan: ikut rod yang dipegang player (kecuali saat script memasang sendiri)
     local function chosenRod()
         local cur = equippedRod()
         if cur and not scriptEquipping and cur.Name ~= lockedName then
@@ -277,7 +307,7 @@ function Features.startAutoFish()
         return equippedRod() == tool
     end
 
-    -- dipakai UI: tombol ON hanya boleh kalau player sedang pegang Tool
+    -- dipakai UI: tombol ON hanya boleh kalau player sedang pegang rod
     function Features.CanStartAutoFish()
         return equippedRod() ~= nil
     end
@@ -373,6 +403,7 @@ end
 -- ============================================================
 function Features.Init(sharedState)
     Shared = sharedState
+    Shared.IsRod = isRod -- dipakai UI untuk buka gembok
 
     _G.VRILZ_Shared = Shared
     _G.VRILZ_UI_Shared = Shared
