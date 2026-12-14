@@ -2554,6 +2554,7 @@ function ChatClient.send(text)
             username = LocalPlayer.Name,
             displayName = LocalPlayer.DisplayName,
             text = text,
+            scriptTag = getScriptTag() or "",
         }
     )
     if data and data.success then return true end
@@ -2568,13 +2569,14 @@ function ChatClient.pollOnce()
     for _, m in ipairs(data.messages) do
         local ts = tonumber(m.ts or 0)
         if ts > ChatClient.lastTs then ChatClient.lastTs = ts end
-        local msg = {
+            local msg = {
             userId = tonumber(m.i or 0),
             username = tostring(m.u or "?"),
             displayName = tostring(m.d or m.u or "?"),
             text = tostring(m.t or ""),
             time = os.date("%H:%M", math.floor(ts / 1000)),
             ts = ts,
+            scriptTag = tostring(m.g or ""),
         }
         table.insert(Shared.LiveChat_Messages, msg)
         while #Shared.LiveChat_Messages > Shared.LiveChat_MaxMessages do
@@ -2681,7 +2683,7 @@ do
 
         -- owner bebas filter
         if not _G.VRILZ_IsOwner(LocalPlayer.UserId)	 and isBlocked(text) then
-            return false, "Pesan diblokir (link / kata terlarang)"
+            return false, "Message blocked (link / banned word)"
         end
 
         local secret = ""
@@ -2712,7 +2714,7 @@ do
             local uid = tonumber(m.i or 0)
             local body = tostring(m.t or "")
             if not _G.VRILZ_IsOwner(uid) and isBlocked(body) then
-                body = "*** pesan diblokir ***"
+                body = "*** message blocked ***"
             end
             local msg = {
                 userId = uid,
@@ -5337,7 +5339,7 @@ do
     makeToggle(fpsContent, "Lights Effect", true, function(v)
         Shared.LightsEffect_Enabled = v
         if lightsLayer then
-            lightsLayer.Visible = v
+            lightsLayer.Visible = v and not (pages.LiveChat and pages.LiveChat.Visible)
         end
         if v then
             notify("✨ Lights Effect: ON (meteor + stars)", "success")
@@ -5349,7 +5351,7 @@ do
     makeToggle(fpsContent, "Lightning Effect", false, function(v)
         Shared.LightningEffect_Enabled = v
         if lightningLayer then
-            lightningLayer.Visible = v
+            lightningLayer.Visible = v and not (pages.LiveChat and pages.LiveChat.Visible)
         end
         if v then
             notify("⚡ Lightning Effect: ON (red lightning)", "success")
@@ -5450,11 +5452,15 @@ end
             heroStrokeGrad.Parent = heroStroke
 
             task.spawn(function()
-                while heroCard.Parent do
-                    heroStrokeGrad.Rotation = (os.clock() * 70) % 360
-                    task.wait(0.03)
-                end
-            end)
+    while heroCard.Parent do
+        if liveChatPage.Visible and main.Visible and showFrame.Visible then
+            heroStrokeGrad.Rotation = (os.clock() * 70) % 360
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
 
             -- gloss tipis di atas
             local heroGloss = Instance.new("Frame")
@@ -5665,7 +5671,7 @@ end
             offDesc.Position = UDim2.new(0.5, 0, 0.5, 28)
             offDesc.Size = UDim2.new(1, -30, 0, 28)
             offDesc.BackgroundTransparency = 1
-            offDesc.Text = "Nyalakan switch di atas buat gabung chat global bareng player lain."
+            offDesc.Text = "Turn on the switch above to join global chat with other players."
             offDesc.TextColor3 = Color3.fromRGB(130, 150, 180)
             offDesc.Font = Enum.Font.GothamSemibold
             offDesc.TextSize = 10
@@ -5689,6 +5695,10 @@ end
             chatFrame.Visible = false
             chatFrame.ZIndex = 8
             chatFrame.Parent = content
+
+local function chatAktif()
+    return chatFrame.Visible and liveChatPage.Visible and main.Visible
+end
 
             local cfCorner = Instance.new("UICorner")
             cfCorner.CornerRadius = UDim.new(0, 16)
@@ -5718,11 +5728,15 @@ end
             })
             cfStrokeGrad.Parent = cfStroke
             task.spawn(function()
-                while chatFrame.Parent do
-                    cfStrokeGrad.Rotation = (os.clock() * 60) % 360
-                    task.wait(0.03)
-                end
-            end)
+    while chatFrame.Parent do
+        if chatAktif() then
+            cfStrokeGrad.Rotation = (os.clock() * 60) % 360
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
 
             local cfPad = Instance.new("UIPadding")
             cfPad.PaddingTop = UDim.new(0, 8)
@@ -5744,7 +5758,7 @@ end
                 task.spawn(function()
                     task.wait(math.random() * 4)
                     while emberLayer.Parent do
-                        if chatFrame.Visible then
+                        if chatAktif() then
                             local sz = math.random(2, 3)
                             local x = math.random(3, 97) / 100
                             local e = Instance.new("Frame")
@@ -5786,7 +5800,7 @@ end
             task.spawn(function()
                 while chatSheen.Parent do
                     task.wait(5)
-                    if chatFrame.Visible then
+                    if chatAktif() then
                         chatSheen.Position = UDim2.new(-0.2, 0, 0.5, 0)
                         TweenService:Create(chatSheen, TweenInfo.new(1.6, Enum.EasingStyle.Quad), {
                             Position = UDim2.new(1.2, 0, 0.5, 0),
@@ -5801,12 +5815,12 @@ end
                 offFrame.Visible = not chatFrame.Visible
             end)
 
-            -- Chat Header
+                        -- ═══ CHAT HEADER — CRIMSON + GOLD (MEWAH) ═══
             local chatHeader = Instance.new("Frame")
             chatHeader.Size = UDim2.new(1, 0, 0, 30)
-            chatHeader.Position = UDim2.new(0, 0, 0, 0)
-            chatHeader.BackgroundColor3 = PC_BG_TOP
+            chatHeader.BackgroundColor3 = Color3.new(1, 1, 1)
             chatHeader.BorderSizePixel = 0
+            chatHeader.ClipsDescendants = true
             chatHeader.ZIndex = 4
             chatHeader.Parent = chatFrame
 
@@ -5814,25 +5828,59 @@ end
             chCorner.CornerRadius = UDim.new(0, 8)
             chCorner.Parent = chatHeader
 
+            -- gradient merah yang "bernafas" (geser pelan kiri-kanan)
             local chGrad = Instance.new("UIGradient")
-            chGrad.Rotation = 90
+            chGrad.Rotation = 0
             chGrad.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, PC_BG_TOP),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 22, 32)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(60, 6, 16)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(165, 20, 40)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 6, 16)),
             })
             chGrad.Parent = chatHeader
 
+            -- border emas-merah berputar
             local chStroke = Instance.new("UIStroke")
-            chStroke.Color = PC_ACCENT
-            chStroke.Thickness = 1
-            chStroke.Transparency = 0.7
+            chStroke.Color = Color3.new(1, 1, 1)
+            chStroke.Thickness = 1.3
+            chStroke.Transparency = 0.15
+            chStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             chStroke.Parent = chatHeader
 
+            local chStrokeGrad = Instance.new("UIGradient")
+            chStrokeGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.5, PC_ACCENT2),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            chStrokeGrad.Parent = chStroke
+
+            -- gloss tipis atas
+            local chGloss = Instance.new("Frame")
+            chGloss.Size = UDim2.new(1, -16, 0, 1)
+            chGloss.Position = UDim2.fromOffset(8, 1)
+            chGloss.BackgroundColor3 = Color3.new(1, 1, 1)
+            chGloss.BackgroundTransparency = 0.8
+            chGloss.BorderSizePixel = 0
+            chGloss.ZIndex = 4
+            chGloss.Parent = chatHeader
+
+            -- kilau lewat
+            local chShine = Instance.new("Frame")
+            chShine.AnchorPoint = Vector2.new(0.5, 0.5)
+            chShine.Position = UDim2.new(-0.1, 0, 0.5, 0)
+            chShine.Size = UDim2.fromOffset(26, 70)
+            chShine.Rotation = 20
+            chShine.BackgroundColor3 = Color3.new(1, 1, 1)
+            chShine.BackgroundTransparency = 0.85
+            chShine.BorderSizePixel = 0
+            chShine.ZIndex = 4
+            chShine.Parent = chatHeader
+
+            -- garis emas bawah
             local chLine = Instance.new("Frame")
             chLine.Size = UDim2.new(1, -24, 0, 1)
             chLine.Position = UDim2.new(0, 12, 1, -1)
-            chLine.BackgroundColor3 = PC_ACCENT
-            chLine.BackgroundTransparency = 0.4
+            chLine.BackgroundColor3 = PC_ACCENT2
             chLine.BorderSizePixel = 0
             chLine.ZIndex = 6
             chLine.Parent = chatHeader
@@ -5844,115 +5892,346 @@ end
             })
             chLineGrad.Parent = chLine
 
+            -- dot live (emas, berdenyut)
             local chDot = Instance.new("Frame")
             chDot.Size = UDim2.fromOffset(7, 7)
             chDot.Position = UDim2.new(0, 12, 0.5, -3.5)
-            chDot.BackgroundColor3 = PC_ACCENT
+            chDot.BackgroundColor3 = PC_ACCENT2
             chDot.BorderSizePixel = 0
             chDot.ZIndex = 5
             chDot.Parent = chatHeader
-
             local chDotCorner = Instance.new("UICorner")
             chDotCorner.CornerRadius = UDim.new(1, 0)
             chDotCorner.Parent = chDot
 
-            task.spawn(function()
-                while chDot.Parent do
-                    TweenService:Create(chDot, TweenInfo.new(0.9, Enum.EasingStyle.Sine), {
-                        BackgroundTransparency = 0.55,
-                    }):Play()
-                    task.wait(0.9)
-                    if not chDot.Parent then break end
-                    TweenService:Create(chDot, TweenInfo.new(0.9, Enum.EasingStyle.Sine), {
-                        BackgroundTransparency = 0,
-                    }):Play()
-                    task.wait(0.9)
-                end
-            end)
-
+            -- judul dengan shimmer emas
             local chTitle = Instance.new("TextLabel")
-            chTitle.Size = UDim2.new(1, -80, 1, 0)
+            chTitle.Size = UDim2.new(1, -150, 1, 0)
             chTitle.Position = UDim2.fromOffset(26, 0)
             chTitle.BackgroundTransparency = 1
             chTitle.Text = "LIVE CHAT · GLOBAL"
-            chTitle.TextColor3 = Color3.fromRGB(230, 240, 255)
-            chTitle.Font = Enum.Font.GothamBold
+            chTitle.TextColor3 = Color3.new(1, 1, 1)
+            chTitle.Font = Enum.Font.GothamBlack
             chTitle.TextSize = 10
             chTitle.TextXAlignment = Enum.TextXAlignment.Left
-            chTitle.TextYAlignment = Enum.TextYAlignment.Center
             chTitle.ZIndex = 5
             chTitle.Parent = chatHeader
+            local chTitleGrad = Instance.new("UIGradient")
+            chTitleGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 240)),
+                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 240, 240)),
+                ColorSequenceKeypoint.new(0.5, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 240, 240)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 240, 240)),
+            })
+            chTitleGrad.Parent = chTitle
+
+            -- tombol HIDE (merah gelap + emas)
+            local HIDE_BG = Color3.fromRGB(70, 10, 22)
+            local HIDE_TX = Color3.fromRGB(255, 215, 160)
 
             local chHide = Instance.new("TextButton")
             chHide.Size = UDim2.fromOffset(58, 20)
             chHide.Position = UDim2.new(1, -66, 0.5, -10)
-            chHide.BackgroundColor3 = Color3.fromRGB(30, 36, 50)
+            chHide.BackgroundColor3 = HIDE_BG
             chHide.Text = "▼ HIDE"
-            chHide.TextColor3 = Color3.fromRGB(150, 170, 200)
+            chHide.TextColor3 = HIDE_TX
             chHide.Font = Enum.Font.GothamBold
             chHide.TextSize = 9
             chHide.BorderSizePixel = 0
             chHide.AutoButtonColor = false
             chHide.ZIndex = 5
             chHide.Parent = chatHeader
-
             local chHideCorner = Instance.new("UICorner")
             chHideCorner.CornerRadius = UDim.new(0, 5)
             chHideCorner.Parent = chHide
-
-            -- ⭐ ONLINE player count — real-time, text kecil, tepat di kiri HIDE
-            local playerOnlineLbl = Instance.new("TextLabel")
-            playerOnlineLbl.Name = "PlayerOnlineLbl"
-            playerOnlineLbl.AnchorPoint = Vector2.new(1, 0.5)
-            playerOnlineLbl.Position = UDim2.new(1, -66 - 6, 0.5, 0)  -- 6px gap dari HIDE
-            playerOnlineLbl.Size = UDim2.fromOffset(64, 16)
-            playerOnlineLbl.BackgroundTransparency = 1
-            playerOnlineLbl.Text = "... online"
-            playerOnlineLbl.TextColor3 = Color3.fromRGB(150, 170, 200)
-            playerOnlineLbl.Font = Enum.Font.GothamBold
-            playerOnlineLbl.TextSize = 9
-            playerOnlineLbl.TextXAlignment = Enum.TextXAlignment.Right
-            playerOnlineLbl.TextYAlignment = Enum.TextYAlignment.Center
-            playerOnlineLbl.ZIndex = 5
-            playerOnlineLbl.Parent = chatHeader
-
-            -- ⭐ Real-time update: join/leave + polling cadangan (ASLI, tanpa fake)
-            local function updateOnlineCount()
-                if playerOnlineLbl and playerOnlineLbl.Parent then
-                    local n = _G.VRILZ_Presence and _G.VRILZ_Presence.OnlineCount
-                    playerOnlineLbl.Text = (n and tostring(n) or "...") .. " online"
-                end
-            end
-            task.spawn(function()
-                while playerOnlineLbl and playerOnlineLbl.Parent do
-                    task.wait(0.5)
-                    updateOnlineCount()
-                end
-            end)
+            local chHideStroke = Instance.new("UIStroke")
+            chHideStroke.Color = PC_ACCENT2
+            chHideStroke.Thickness = 1
+            chHideStroke.Transparency = 0.55
+            chHideStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            chHideStroke.Parent = chHide
 
             chHide.MouseEnter:Connect(function()
                 TweenService:Create(chHide, TweenInfo.new(0.15), {
-                    BackgroundColor3 = PC_ACCENT,
-                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundColor3 = PC_ACCENT, TextColor3 = Color3.new(1, 1, 1),
                 }):Play()
             end)
             chHide.MouseLeave:Connect(function()
                 TweenService:Create(chHide, TweenInfo.new(0.15), {
-                    BackgroundColor3 = Color3.fromRGB(30, 36, 50),
-                    TextColor3 = Color3.fromRGB(150, 170, 200),
+                    BackgroundColor3 = HIDE_BG, TextColor3 = HIDE_TX,
                 }):Play()
             end)
 
-            -- List Pesan
+            -- jumlah online (real-time)
+            local playerOnlineLbl = Instance.new("TextLabel")
+            playerOnlineLbl.AnchorPoint = Vector2.new(1, 0.5)
+            playerOnlineLbl.Position = UDim2.new(1, -72, 0.5, 0)
+            playerOnlineLbl.Size = UDim2.fromOffset(64, 16)
+            playerOnlineLbl.BackgroundTransparency = 1
+            playerOnlineLbl.Text = "... online"
+            playerOnlineLbl.TextColor3 = Color3.fromRGB(255, 205, 150)
+            playerOnlineLbl.Font = Enum.Font.GothamBold
+            playerOnlineLbl.TextSize = 9
+            playerOnlineLbl.TextXAlignment = Enum.TextXAlignment.Right
+            playerOnlineLbl.ZIndex = 5
+            playerOnlineLbl.Parent = chatHeader
+
+            local function updateOnlineCount()
+                if playerOnlineLbl.Parent then
+                    local n = _G.VRILZ_Presence and _G.VRILZ_Presence.OnlineCount
+                    playerOnlineLbl.Text = (n and tostring(n) or "...") .. " online"
+                end
+            end
+
+            -- percikan emas naik
+            local function headerSpark()
+                local sz = math.random(2, 3)
+                local x = math.random(5, 95) / 100
+                local s = Instance.new("Frame")
+                s.Size = UDim2.fromOffset(sz, sz)
+                s.Position = UDim2.new(x, 0, 1, 2)
+                s.BackgroundColor3 = (math.random() < 0.6) and PC_ACCENT2 or PC_ACCENT_GLOW
+                s.BackgroundTransparency = 0.3
+                s.BorderSizePixel = 0
+                s.ZIndex = 4
+                s.Parent = chatHeader
+                local sc = Instance.new("UICorner")
+                sc.CornerRadius = UDim.new(1, 0)
+                sc.Parent = s
+                local dur = math.random(10, 18) / 10
+                TweenService:Create(s, TweenInfo.new(dur, Enum.EasingStyle.Sine), {
+                    Position = UDim2.new(x + math.random(-5, 5) / 100, 0, 0, -3),
+                    BackgroundTransparency = 1,
+                }):Play()
+                task.delay(dur, function() s:Destroy() end)
+            end
+
+            -- 1 loop buat semua animasi header (hemat)
+            task.spawn(function()
+                local lastShine, lastSpark, lastCount = 0, 0, 0
+                while chatHeader.Parent do
+                    local t = os.clock()
+                    if chatAktif() then
+                        chGrad.Offset = Vector2.new(math.sin(t * 0.8) * 0.3, 0)
+                        chStrokeGrad.Rotation = (t * 90) % 360
+                        chTitleGrad.Offset = Vector2.new(((t * 0.5) % 2) - 1, 0)
+                        chDot.BackgroundTransparency = 0.3 + 0.3 * math.sin(t * 3.5)
+
+                        if t - lastShine > 3.5 then
+                            lastShine = t
+                            chShine.Position = UDim2.new(-0.1, 0, 0.5, 0)
+                            TweenService:Create(chShine, TweenInfo.new(1, Enum.EasingStyle.Quad), {
+                                Position = UDim2.new(1.1, 0, 0.5, 0),
+                            }):Play()
+                        end
+                        if t - lastSpark > 0.35 then
+                            lastSpark = t
+                            headerSpark()
+                        end
+                    end
+                    if t - lastCount > 1 then
+                        lastCount = t
+                        updateOnlineCount()
+                    end
+                    task.wait(chatAktif() and 0.03 or 0.5)
+                end
+            end)
+
+            -- ═══════════════════════════════════════════════════════════
+            -- AREA CHAT — BACKGROUND MEWAH (CanvasGroup = efek 100% ke-clip)
+            -- ═══════════════════════════════════════════════════════════
+            local LIST_SIZE = UDim2.new(1, 0, 1, -(30 + 40 + 12))
+            local LIST_POS  = UDim2.new(0, 0, 0, 30 + 6)
+
+            -- border berputar merah-emas (di belakang, gak ngeblok scroll)
+            local listBorder = Instance.new("Frame")
+            listBorder.Size = LIST_SIZE
+            listBorder.Position = LIST_POS
+            listBorder.BackgroundTransparency = 1
+            listBorder.BorderSizePixel = 0
+            listBorder.ZIndex = 2
+            listBorder.Parent = chatFrame
+            Instance.new("UICorner", listBorder).CornerRadius = UDim.new(0, 12)
+            local lbStroke = Instance.new("UIStroke")
+            lbStroke.Color = Color3.new(1, 1, 1)
+            lbStroke.Thickness = 1.3
+            lbStroke.Transparency = 0.2
+            lbStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            lbStroke.Parent = listBorder
+            local borderGrad = Instance.new("UIGradient")
+            borderGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PC_ACCENT),
+                ColorSequenceKeypoint.new(0.3, Color3.fromRGB(60, 8, 16)),
+                ColorSequenceKeypoint.new(0.5, PC_ACCENT2),
+                ColorSequenceKeypoint.new(0.7, Color3.fromRGB(60, 8, 16)),
+                ColorSequenceKeypoint.new(1, PC_ACCENT),
+            })
+            borderGrad.Parent = lbStroke
+
+            -- background (CanvasGroup → clip ikut sudut bulat, efek gak bakal nongol keluar)
+            local listBg = Instance.new("CanvasGroup")
+            listBg.Name = "ChatListBg"
+            listBg.Size = LIST_SIZE
+            listBg.Position = LIST_POS
+            listBg.BackgroundColor3 = Color3.new(1, 1, 1)
+            listBg.BorderSizePixel = 0
+            listBg.ZIndex = 3
+            listBg.Parent = chatFrame
+            Instance.new("UICorner", listBg).CornerRadius = UDim.new(0, 12)
+
+            local bgGrad = Instance.new("UIGradient")
+            bgGrad.Rotation = 125
+            bgGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 10, 20)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 6, 11)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(9, 3, 6)),
+            })
+            bgGrad.Parent = listBg
+
+            local function fx(props)
+                local f = Instance.new("Frame")
+                f.BorderSizePixel = 0
+                f.ZIndex = 3
+                for k, v in pairs(props) do f[k] = v end
+                f.Parent = listBg
+                return f
+            end
+            local function fadeGrad(p, rot, seq)
+                local g = Instance.new("UIGradient")
+                g.Rotation = rot
+                g.Transparency = seq
+                g.Parent = p
+                return g
+            end
+            local beamSeq = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.86),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+
+            -- aurora merah & emas yang goyang pelan
+            local auroraA = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.5, 0, 2.2, 0), BackgroundColor3 = PC_ACCENT })
+            fadeGrad(auroraA, 0, beamSeq)
+            local auroraB = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.4, 0, 2.2, 0), BackgroundColor3 = PC_ACCENT2 })
+            fadeGrad(auroraB, 0, NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.92),
+                NumberSequenceKeypoint.new(1, 1),
+            }))
+
+            -- glow atas (merah) & bawah (emas)
+            local topGlow = fx({ Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = PC_ACCENT })
+            fadeGrad(topGlow, 90, NumberSequence.new(0.72, 1))
+            local botGlow = fx({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = PC_ACCENT2 })
+            fadeGrad(botGlow, 270, NumberSequence.new(0.85, 1))
+
+            -- watermark VRILZHUB samar di tengah
+            local wm = Instance.new("TextLabel")
+            wm.AnchorPoint = Vector2.new(0.5, 0.5)
+            wm.Position = UDim2.fromScale(0.5, 0.5)
+            wm.Size = UDim2.new(1, 0, 0, 60)
+            wm.Rotation = -6
+            wm.BackgroundTransparency = 1
+            wm.Text = "VRILZHUB"
+            wm.TextColor3 = PC_ACCENT2
+            wm.TextTransparency = 0.93
+            wm.Font = Enum.Font.GothamBlack
+            wm.TextSize = IS_MOBILE and 34 or 48
+            wm.ZIndex = 3
+            wm.Parent = listBg
+
+            -- siku emas di 4 pojok
+            local function bracket(sx, sy)
+                local ap = Vector2.new(sx, sy)
+                local pos = UDim2.new(sx, sx == 0 and 7 or -7, sy, sy == 0 and 7 or -7)
+                fx({ AnchorPoint = ap, Position = pos, Size = UDim2.fromOffset(16, 2), BackgroundColor3 = PC_ACCENT2, BackgroundTransparency = 0.2 })
+                fx({ AnchorPoint = ap, Position = pos, Size = UDim2.fromOffset(2, 16), BackgroundColor3 = PC_ACCENT2, BackgroundTransparency = 0.2 })
+            end
+            bracket(0, 0) bracket(1, 0) bracket(0, 1) bracket(1, 1)
+
+            -- bintang kelap-kelip
+            local bgStars = {}
+            for i = 1, 16 do
+                local s = fx({
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(math.random(4, 96) / 100, math.random(4, 96) / 100),
+                    Size = UDim2.fromOffset(3, 3),
+                    Rotation = 45,
+                    BackgroundColor3 = (math.random() < 0.5) and PC_ACCENT2 or Color3.new(1, 1, 1),
+                })
+                bgStars[i] = { f = s, ph = math.random() * 6.28, sp = math.random(8, 20) / 10 }
+            end
+
+            -- kilau lewat
+            local bgSheen = fx({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 60, 2, 0), Rotation = 18, BackgroundColor3 = Color3.new(1, 1, 1) })
+            fadeGrad(bgSheen, 0, NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.9),
+                NumberSequenceKeypoint.new(1, 1),
+            }))
+
+            -- ember naik
+            local function spawnEmber()
+                local sz = math.random(2, 4)
+                local x = math.random(3, 97) / 100
+                local e = fx({
+                    Size = UDim2.fromOffset(sz, sz),
+                    Position = UDim2.new(x, 0, 1, 4),
+                    BackgroundColor3 = (math.random() < 0.5) and PC_ACCENT_GLOW or PC_ACCENT2,
+                    BackgroundTransparency = 0.35,
+                })
+                Instance.new("UICorner", e).CornerRadius = UDim.new(1, 0)
+                local dur = math.random(35, 70) / 10
+                TweenService:Create(e, TweenInfo.new(dur, Enum.EasingStyle.Sine), {
+                    Position = UDim2.new(math.clamp(x + math.random(-8, 8) / 100, 0, 1), 0, 0, -6),
+                    BackgroundTransparency = 1,
+                }):Play()
+                task.delay(dur, function() e:Destroy() end)
+            end
+
+            -- 1 loop animasi (berhenti kalau chat disembunyikan → hemat)
+            task.spawn(function()
+                local lastSheen, lastEmber = 0, 0
+                while listBg.Parent do
+                    if chatAktif() then
+                        local t = os.clock()
+                        auroraA.Position = UDim2.new(0.3 + math.sin(t * 0.35) * 0.2, 0, 0.5, 0)
+                        auroraA.Rotation = 20 + math.sin(t * 0.4) * 10
+                        auroraB.Position = UDim2.new(0.7 + math.cos(t * 0.3) * 0.2, 0, 0.5, 0)
+                        auroraB.Rotation = -25 + math.cos(t * 0.45) * 10
+                        borderGrad.Rotation = (t * 70) % 360
+                        wm.TextTransparency = 0.92 + 0.03 * math.sin(t * 1.5)
+                        for _, s in ipairs(bgStars) do
+                            s.f.BackgroundTransparency = 0.2 + 0.75 * (0.5 + 0.5 * math.sin(t * s.sp + s.ph))
+                        end
+                        if t - lastSheen > 4.5 then
+                            lastSheen = t
+                            bgSheen.Position = UDim2.new(-0.3, 0, 0.5, 0)
+                            TweenService:Create(bgSheen, TweenInfo.new(1.4, Enum.EasingStyle.Quad), {
+                                Position = UDim2.new(1.3, 0, 0.5, 0),
+                            }):Play()
+                        end
+                        if t - lastEmber > 0.45 then
+                            lastEmber = t
+                            spawnEmber()
+                        end
+                        task.wait(0.03)
+                    else
+                        task.wait(0.5)
+                    end
+                end
+            end)
+
+            -- List Pesan (sekarang transparan, nempel di atas background)
             local listFrame = Instance.new("ScrollingFrame")
             listFrame.Name = "ChatList"
-            listFrame.Size = UDim2.new(1, 0, 1, -(30 + 40 + 12))
-            listFrame.Position = UDim2.new(0, 0, 0, 30 + 6)
-            listFrame.BackgroundColor3 = Color3.fromRGB(10, 13, 22)
-            listFrame.BackgroundTransparency = 0
+            listFrame.Size = LIST_SIZE
+            listFrame.Position = LIST_POS
+            listFrame.BackgroundTransparency = 1
             listFrame.BorderSizePixel = 0
             listFrame.ScrollBarThickness = 3
-            listFrame.ScrollBarImageColor3 = PC_ACCENT
+            listFrame.ScrollBarImageColor3 = PC_ACCENT2
             listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
             listFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
             listFrame.ScrollingEnabled = true
@@ -5960,16 +6239,6 @@ end
             listFrame.ElasticBehavior = Enum.ElasticBehavior.Never
             listFrame.ZIndex = 4
             listFrame.Parent = chatFrame
-
-            local lc = Instance.new("UICorner")
-            lc.CornerRadius = UDim.new(0, 10)
-            lc.Parent = listFrame
-
-            local ls = Instance.new("UIStroke")
-            ls.Color = PC_BORDER
-            ls.Thickness = 1
-            ls.Transparency = 0.65
-            ls.Parent = listFrame
 
             local lp = Instance.new("UIPadding")
             lp.PaddingTop = UDim.new(0, 8)
@@ -5986,7 +6255,7 @@ end
             local emptyLbl = Instance.new("TextLabel")
             emptyLbl.Size = UDim2.new(1, 0, 0, 40)
             emptyLbl.BackgroundTransparency = 1
-            emptyLbl.Text = "Belum ada pesan... sapa dulu! 👋"
+            emptyLbl.Text = "No messages yet... say hi! 👋"
             emptyLbl.TextColor3 = Color3.fromRGB(130, 150, 180)
             emptyLbl.Font = Enum.Font.GothamSemibold
             emptyLbl.TextSize = 9
@@ -6025,7 +6294,7 @@ end
             box.Position = UDim2.fromOffset(12, 0)
             box.BackgroundTransparency = 1
             box.Text = ""
-            box.PlaceholderText = "Tulis pesan..."
+            box.PlaceholderText = "Type a message"
             box.PlaceholderColor3 = Color3.fromRGB(120, 140, 170)
             box.TextColor3 = Color3.fromRGB(230, 240, 255)
             box.Font = Enum.Font.GothamSemibold
@@ -6033,6 +6302,7 @@ end
             box.TextXAlignment = Enum.TextXAlignment.Left
             box.ClearTextOnFocus = false
             box.ZIndex = 5
+            box.ClipsDescendants = true -- teks panjang tidak keluar dari kolom ketik
             box.Parent = inputBg
 
             box.Focused:Connect(function()
@@ -6040,6 +6310,15 @@ end
             end)
             box.FocusLost:Connect(function()
                 TweenService:Create(is_, TweenInfo.new(0.2), {Transparency = 0.6, Color = PC_ACCENT}):Play()
+            end)
+            -- placeholder animasi: Type a message. → .. → ... → ....
+            task.spawn(function()
+                local d = 0
+                while box.Parent do
+                    d = d % 4 + 1
+                    box.PlaceholderText = "Type a message" .. string.rep(".", d)
+                    task.wait(0.4)
+                end
             end)
 
             local sendBtn = Instance.new("TextButton")
@@ -6102,6 +6381,40 @@ end
                     BackgroundColor3 = PC_ACCENT,
                 }):Play()
             end)
+            -- ❌ efek gagal kirim (pesan kosong): tombol jadi FAILED + getar
+            local SEND_POS = sendBtn.Position
+            local SEND_TEXT = IS_MOBILE and "▶" or "SEND"
+            local SEND_SIZE = IS_MOBILE and 12 or 10
+            local failBusy = false
+            local function failSend()
+                if failBusy then return end
+                failBusy = true
+                notify("✕ Write a message first!", "error")
+                task.spawn(function()
+                    sendBtn.Text = "FAILED"
+                    sendBtn.TextSize = 9
+                    sendBtn.TextColor3 = Color3.new(1, 1, 1)
+                    sendBtn.BackgroundColor3 = Color3.fromRGB(150, 10, 25)
+                    is_.Color = Color3.fromRGB(255, 60, 75)
+                    is_.Transparency = 0
+
+                    -- getar kiri-kanan
+                    for _, dx in ipairs({ -7, 7, -6, 6, -4, 4, -2, 2, 0 }) do
+                        sendBtn.Position = SEND_POS + UDim2.fromOffset(dx, 0)
+                        task.wait(0.035)
+                    end
+                    sendBtn.Position = SEND_POS
+
+                    task.wait(1.1)
+                    if not sendBtn.Parent then return end
+                    sendBtn.Text = SEND_TEXT
+                    sendBtn.TextSize = SEND_SIZE
+                    sendBtn.TextColor3 = Color3.fromRGB(20, 26, 40)
+                    TweenService:Create(sendBtn, TweenInfo.new(0.2), { BackgroundColor3 = PC_ACCENT }):Play()
+                    TweenService:Create(is_, TweenInfo.new(0.2), { Color = PC_ACCENT, Transparency = 0.6 }):Play()
+                    failBusy = false
+                end)
+            end
 
             -- ═══════════════════════════════════════════════════════════
             -- RENDER MESSAGE — Bubble tipis gradient, avatar ring tipis
@@ -6111,6 +6424,57 @@ end
                     listFrame.CanvasPosition = Vector2.new(0, listFrame.AbsoluteCanvasSize.Y)
                 end)
             end
+            -- lebar maksimal bubble, ikut ukuran list (window bisa di-resize)
+            local sizeCons = {}
+            local function bubbleMaxW()
+                local w = listFrame.AbsoluteSize.X
+                if w < 50 then w = 300 end
+                local av = IS_MOBILE and 24 or 28
+                return math.max(110, math.floor((w - 16) * 0.86) - av - 6)
+            end
+            listFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                local m = bubbleMaxW()
+                for i = #sizeCons, 1, -1 do
+                    local s = sizeCons[i]
+                    if s.c.Parent then
+                        s.c.MaxSize = Vector2.new(m - s.off, 9999)
+                    else
+                        table.remove(sizeCons, i)
+                    end
+                end
+            end)
+
+local bubbleFx = {}
+
+task.spawn(function()
+    while listFrame.Parent do
+        if chatAktif() then
+            local now = os.clock()
+            local top = listFrame.AbsolutePosition.Y
+            local bottom = top + listFrame.AbsoluteSize.Y
+
+            for i = #bubbleFx, 1, -1 do
+                local f = bubbleFx[i]
+                if not f.bubble.Parent then
+                    table.remove(bubbleFx, i)
+                else
+                    local y = f.bubble.AbsolutePosition.Y
+                    local t = now - f.start
+                    -- cuma animasikan bubble yang ada di layar
+                    if t > 0 and y < bottom and y + f.bubble.AbsoluteSize.Y > top then
+                        f.grad.Offset = Vector2.new((t / 1.8) % 1 * 2 - 1, 0)
+                        local k = 0.5 - 0.5 * math.cos(t * math.pi)
+                        f.stroke.Transparency = 0.55 - 0.5 * k
+                        f.stroke.Thickness = 1 + 0.8 * k
+                    end
+                end
+            end
+            task.wait(0.03)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
 
                         local function renderMessage(msg)
                 if emptyLbl.Parent then emptyLbl:Destroy() end
@@ -6178,17 +6542,19 @@ end
                 }, avRing)
                 round(avImg, avSize)
 
-                -- BUBBLE
+                                -- BUBBLE (lebar ngikutin pesan, max ~86% list)
+                local maxW = bubbleMaxW()
                 local bubble = mk("Frame", {
-                    Size = UDim2.new(0.86, -(avSize + 6), 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    Size = UDim2.fromOffset(0, 0),
+                    AutomaticSize = Enum.AutomaticSize.XY,
                     BackgroundColor3 = Color3.new(1, 1, 1),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     LayoutOrder = isMe and 1 or 2,
                     ZIndex = 6,
                 }, row)
-                -- sudut: sisi dekat avatar lebih lancip kesannya lewat radius kecil
+                local bCon = mk("UISizeConstraint", { MaxSize = Vector2.new(maxW, 9999) }, bubble)
+                table.insert(sizeCons, { c = bCon, off = 0 })
                 round(bubble, 10)
                 mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(bgTop, bgBot) }, bubble)
                 local bStroke = mk("UIStroke", {
@@ -6205,19 +6571,9 @@ end
                     ZIndex = 8,
                 }, bubble), 2)
 
-                -- gloss tipis
-                mk("Frame", {
-                    Size = UDim2.new(1, -20, 0, 1),
-                    Position = UDim2.fromOffset(10, 1),
-                    BackgroundColor3 = Color3.new(1, 1, 1),
-                    BackgroundTransparency = 0.88,
-                    BorderSizePixel = 0,
-                    ZIndex = 8,
-                }, bubble)
-
                 local inner = mk("Frame", {
-                    Size = UDim2.new(1, 0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    Size = UDim2.fromOffset(0, 0),
+                    AutomaticSize = Enum.AutomaticSize.XY,
                     BackgroundTransparency = 1,
                     ZIndex = 7,
                 }, bubble)
@@ -6225,27 +6581,26 @@ end
                     PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 6),
                     PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
                 }, inner)
-                mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, inner)
+                mk("UIListLayout", {
+                    Padding = UDim.new(0, 2),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    HorizontalAlignment = isMe and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left,
+                }, inner)
 
-                -- BARIS NAMA + BADGE + JAM
+                -- BARIS NAMA + BADGE + JAM (pendek, ngikutin isi)
                 local head = mk("Frame", {
-                    Size = UDim2.new(1, 0, 0, 13),
+                    Size = UDim2.fromOffset(0, 13),
+                    AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
                     LayoutOrder = 1,
                     ZIndex = 8,
                 }, inner)
-                local left = mk("Frame", {
-                    Size = UDim2.new(0, 0, 1, 0),
-                    AutomaticSize = Enum.AutomaticSize.X,
-                    BackgroundTransparency = 1,
-                    ZIndex = 8,
-                }, head)
                 mk("UIListLayout", {
                     FillDirection = Enum.FillDirection.Horizontal,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
-                    Padding = UDim.new(0, 4),
+                    Padding = UDim.new(0, 5),
                     SortOrder = Enum.SortOrder.LayoutOrder,
-                }, left)
+                }, head)
 
                 local function censorName(n)
                     n = tostring(n or "")
@@ -6265,7 +6620,7 @@ end
                     TextSize = IS_MOBILE and 9 or 10,
                     LayoutOrder = 1,
                     ZIndex = 9,
-                }, left)
+                }, head)
 
                 -- ✔ CENTANG MERAH PUTIH, CEKLIS TERGAMBAR (khusus owner)
                 if isOwner then
@@ -6369,7 +6724,7 @@ end
                         TextSize = 7,
                         LayoutOrder = order,
                         ZIndex = 9,
-                    }, left)
+                    }, head)
                     round(p, 4)
                     mk("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, p)
                     mk("UIStroke", {
@@ -6383,8 +6738,6 @@ end
                 if tag then pill(tag, Color3.fromRGB(255, 170, 120), 3) end
 
                 mk("TextLabel", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, 0, 0.5, 0),
                     Size = UDim2.new(0, 0, 1, 0),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
@@ -6392,13 +6745,14 @@ end
                     TextColor3 = Color3.fromRGB(176, 130, 138),
                     Font = Enum.Font.GothamSemibold,
                     TextSize = IS_MOBILE and 7 or 8,
+                    LayoutOrder = 9,
                     ZIndex = 9,
                 }, head)
 
-                -- ISI PESAN (kecil)
+                -- ISI PESAN (auto lebar, wrap kalau kepanjangan)
                 local body = mk("TextLabel", {
-                    Size = UDim2.new(1, 0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    Size = UDim2.fromOffset(0, 0),
+                    AutomaticSize = Enum.AutomaticSize.XY,
                     BackgroundTransparency = 1,
                     Text = msg.text,
                     TextColor3 = Color3.fromRGB(250, 238, 240),
@@ -6411,12 +6765,44 @@ end
                     LayoutOrder = 2,
                     ZIndex = 8,
                 }, inner)
+                local tCon = mk("UISizeConstraint", { MaxSize = Vector2.new(maxW - 20, 9999) }, body)
+                table.insert(sizeCons, { c = tCon, off = 20 })
 
-                -- fade-in
+                                -- fade-in
                 local ti = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 TweenService:Create(bubble, ti, { BackgroundTransparency = 0.05 }):Play()
                 TweenService:Create(bStroke, ti, { Transparency = 0.55 }):Play()
                 TweenService:Create(body, ti, { TextTransparency = 0 }):Play()
+
+                -- ✨ 1. TEKS BERKILAU
+body.TextColor3 = Color3.new(1, 1, 1)
+
+local base = Color3.fromRGB(250, 238, 240)
+local textGrad = mk("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, base),
+        ColorSequenceKeypoint.new(0.35, base),
+        ColorSequenceKeypoint.new(0.5, ACC),
+        ColorSequenceKeypoint.new(0.65, base),
+        ColorSequenceKeypoint.new(1, base),
+    }),
+    Offset = Vector2.new(-1, 0),
+}, body)
+
+table.insert(bubbleFx, {
+    bubble = bubble, stroke = bStroke, grad = textGrad,
+    start = os.clock() + 0.35,
+})
+
+-- batasi 40 pesan di layar biar nggak menumpuk
+local rows = {}
+for _, c in ipairs(listFrame:GetChildren()) do
+    if c:IsA("Frame") then table.insert(rows, c) end
+end
+table.sort(rows, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+for i = 1, #rows - 40 do
+    rows[i]:Destroy()
+end
 
                 scrollBottom()
             end
@@ -6437,12 +6823,15 @@ end
                 local now = os.clock()
                 if now < cooldownUntil then
                     local left = math.ceil(cooldownUntil - now)
-                    notify("⏳ Tunggu " .. left .. " detik lagi", "warning")
+                    notify("⏳ Wait " .. left .. " more seconds", "warning")
                     return
                 end
 
                 local text = box.Text
-                if text == "" then return end
+                if text:gsub("%s+", "") == "" then
+                    failSend()
+                    return
+                end
 
                 sendBtn.Text = "..."
                 sendBtn.Active = false
@@ -6488,7 +6877,7 @@ end
             -- ═══════════════════════════════════════════════════════════
             -- OPEN / CLOSE
             -- ═══════════════════════════════════════════════════════════
-                        local toggleToken = 0
+            local toggleToken = 0
 
             local function openChat()
                 if chatShown then return end
