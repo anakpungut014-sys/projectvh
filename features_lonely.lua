@@ -1,5 +1,5 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.1
+-- VRILZHUB FEATURES — NAME GAME v1.2
 -- Anti-AFK + Auto Fish + Auto Summit (dikontrol dari UI lewat Shared)
 -- ============================================================
 
@@ -325,9 +325,9 @@ function Features.startAutoSummit()
     local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
 
     local SPEED_PRESETS = {
-        Low    = {StepDistance=15, WaitBetweenStep=0.15, WaitBetweenCP=5,   SummitHold=5, BCHold=5},
-        Medium = {StepDistance=30, WaitBetweenStep=0.08, WaitBetweenCP=2.5, SummitHold=5, BCHold=5},
-        High   = {StepDistance=60, WaitBetweenStep=0.04, WaitBetweenCP=1,   SummitHold=3, BCHold=3},
+        Low    = {WaitBetweenCP=25, SummitHold=5, BCHold=5},
+        Medium = {WaitBetweenCP=18, SummitHold=5, BCHold=5},
+        High   = {WaitBetweenCP=14, SummitHold=3, BCHold=3},
     }
 
     local Cfg = {
@@ -403,33 +403,19 @@ function Features.startAutoSummit()
         saved = {}
     end
 
-    local function tpByStuds(targetPos, label)
+    local function tpDirect(targetPos, label)
         local hrp = getHRP()
         if not hrp then return false end
 
         local target = targetPos + Vector3.new(0, Cfg.TPHeight, 0)
-        local startPos = hrp.Position
-        local totalDist = (target - startPos).Magnitude
-        local steps = math.max(1, math.ceil(totalDist / Cfg.StepDistance))
-
-        local dir = target - startPos
-        dir = Vector3.new(dir.X, 0, dir.Z)
-        if dir.Magnitude < 1 then dir = Vector3.new(0, 0, -1) else dir = dir.Unit end
 
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
+        setStatus(label or "TP")
 
-        for i = 1, steps do
-            if not on() then return false end
-            local r = getHRP()
-            if not r then return false end
-            local dist = math.min(Cfg.StepDistance * i, totalDist)
-            local pos = startPos + dir * dist
-            r.CFrame = CFrame.new(Vector3.new(pos.X, target.Y, pos.Z))
-            r.AssemblyLinearVelocity = Vector3.zero
-            setStatus(string.format("%s [%d/%d]", label or "TP", i, steps))
-            task.wait(Cfg.WaitBetweenStep)
-        end
+        -- muat area tujuan dulu biar gak jatuh tembus map
+        pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 5) end)
+        if not on() then return false end
 
         local r = getHRP()
         if r then
@@ -461,7 +447,7 @@ function Features.startAutoSummit()
         local goal = cp.position + Vector3.new(0, Cfg.TPHeight, 0)
         for attempt = 1, maxRetry do
             if not on() then return false end
-            tpByStuds(cp.position, label .. " (try " .. attempt .. ")")
+            tpDirect(cp.position, label .. " (try " .. attempt .. ")")
             task.wait(0.15)
             local hrp = getHRP()
             if hrp then
@@ -552,7 +538,11 @@ function Features.startAutoSummit()
                 else
                     setStatus("🏔️ Loop #" .. loopCount .. " — CP " .. cp.number)
                     tpToCP(cp, "CP " .. cp.number, Cfg.MaxRetryPerCP)
-                    task.wait(Cfg.WaitBetweenCP)
+                    for s = Cfg.WaitBetweenCP, 1, -1 do
+                        if not alive() then return end
+                        setStatus("⏱️ CP " .. cp.number .. " — jeda " .. s .. "s")
+                        task.wait(1)
+                    end
                 end
             end
 
@@ -561,7 +551,7 @@ function Features.startAutoSummit()
             setStatus("🏠 Reset ke BC...")
             if not resetToBC() then
                 setStatus("⚠️ Remote gagal, TP manual...")
-                tpByStuds(BackBCPos, "🏠 BackBC")
+                tpDirect(BackBCPos, "🏠 BackBC")
             end
 
             for s = Cfg.BCHold, 1, -1 do
