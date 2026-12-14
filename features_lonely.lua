@@ -325,9 +325,9 @@ function Features.startAutoSummit()
     local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
 
     local SPEED_PRESETS = {
-        Low    = {WaitBetweenCP=25, SummitHold=5, BCHold=5},
-        Medium = {WaitBetweenCP=18, SummitHold=5, BCHold=5},
-        High   = {WaitBetweenCP=14, SummitHold=3, BCHold=3},
+        Low    = {WaitBetweenCP=20, SummitHold=5, BCHold=5},
+        Medium = {WaitBetweenCP=15, SummitHold=5, BCHold=5},
+        High   = {WaitBetweenCP=10, SummitHold=3, BCHold=3},
     }
 
     local Cfg = {
