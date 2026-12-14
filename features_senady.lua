@@ -1,5 +1,7 @@
 -- ============================================================
--- VRILZHUB FEATURES — Mount Senady v1.0
+-- VRILZHUB FEATURES — NAME GAME v1.1
+-- Anti-AFK + Auto Fish (instan, rod = Tool yang dipegang player)
+-- Dikontrol dari UI lewat Shared
 -- ============================================================
 
 local Features = {}
@@ -7,35 +9,41 @@ local Shared = nil
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
+-- ===== matikan instance lama sebelum jalan lagi =====
+local ENV = (getgenv and getgenv()) or _G
+if ENV.VRILZ_FeaturesStop then pcall(ENV.VRILZ_FeaturesStop) end
+local RUNNING, conns = true, {}
+local function track(c) table.insert(conns, c) return c end
+ENV.VRILZ_FeaturesStop = function()
+    RUNNING = false
+    if Shared then Shared.AutoFish_Enabled = false end
+    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+end
+
 -- ============================================================
--- ANTI-AFK (FINAL v5) — SAFE, ANTI-KICK, ANTI-DOUBLE-FIRE
+-- ANTI-AFK (v5) — aman, tidak dobel
+-- Saat Auto Fish ON, gerak/lompat dilewati supaya tidak ganggu mancing
 -- ============================================================
 function Features.startAntiAFK()
     if Features._antiAFKStarted then return end
     Features._antiAFKStarted = true
 
     local VirtualUser = game:GetService("VirtualUser")
-    local UserInputService = game:GetService("UserInputService")
-    if not Shared then Shared = {} end
     if Shared.AntiAFK_Enabled == nil then Shared.AntiAFK_Enabled = true end
 
-    -- ⭐ State lokal, aman dari race condition
-    local _actionBusy = false
+    local busy = false
+    local function featureBusy()
+        return Shared.AutoFish_Enabled == true
+    end
 
-local function isAnyFeatureBusy()
-    return false
-end
+    local function doAction()
+        if not RUNNING or Shared.AntiAFK_Enabled == false or busy then return end
+        busy = true
 
-    -- ⭐ ACTION: NGASIH INPUT BENERAN (movement + jump + mouse)
-    local function doAntiAFKAction()
-        if Shared.AntiAFK_Enabled == false then return end
-        if _actionBusy then return end
-        _actionBusy = true
-
-        -- ⭐ 1) VirtualUser capture (wajib, biar Roblox detect activity)
+        -- 1) VirtualUser: biar Roblox mendeteksi aktivitas
         pcall(function()
             VirtualUser:CaptureController()
             VirtualUser:Button2Down(Vector2.new(0, 0))
@@ -43,17 +51,14 @@ end
             VirtualUser:Button2Up(Vector2.new(0, 0))
         end)
 
-        -- ⭐ 2) MOVEMENT BENERAN — gerak karakter, BUKAN cuma mouse
-        if not isAnyFeatureBusy() then
+        -- 2) gerak 4 arah (dilewati kalau Auto Fish sedang jalan)
+        if not featureBusy() then
             local char = LocalPlayer.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
-                -- Gerak ke 4 arah bergantian biar server detect movement
                 local dirs = {
-                    Vector3.new(0, 0, -1),
-                    Vector3.new(1, 0, 0),
-                    Vector3.new(0, 0, 1),
-                    Vector3.new(-1, 0, 0),
+                    Vector3.new(0, 0, -1), Vector3.new(1, 0, 0),
+                    Vector3.new(0, 0, 1),  Vector3.new(-1, 0, 0),
                 }
                 for _, d in ipairs(dirs) do
                     local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -61,16 +66,15 @@ end
                     pcall(function() h:Move(d, false) end)
                     task.wait(0.15)
                 end
-                -- Reset movement
                 local h2 = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
                 if h2 and not h2.SeatPart then
-                    pcall(function() h2:Move(Vector3.new(0,0,0), false) end)
+                    pcall(function() h2:Move(Vector3.zero, false) end)
                 end
             end
         end
 
-        -- ⭐ 3) Jump sekali (kalo aman) — bikin server detect "player aktif"
-        if not isAnyFeatureBusy() then
+        -- 3) lompat sekali (dilewati kalau Auto Fish sedang jalan)
+        if not featureBusy() then
             local char = LocalPlayer.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
@@ -78,38 +82,289 @@ end
             end
         end
 
-        -- ⭐ 4) Mouse move (kalo ada)
+        -- 4) mouse (kalau executor support)
         if type(mousemoverel) == "function" then
             pcall(function() mousemoverel(10, 10) end)
             task.wait(0.05)
             pcall(function() mousemoverel(-10, -10) end)
         end
 
-        task.delay(0.3, function() _actionBusy = false end)
+        task.delay(0.3, function() busy = false end)
     end
 
-    -- ═══ 1. IDLED LISTENER — TANPA THROTTLE 30s ═══
-    -- ⭐ Roblox fire Idled ~20s sekali. Jangan pernah skip.
-    LocalPlayer.Idled:Connect(function()
-        task.spawn(function()
-            if Shared.AntiAFK_Enabled == false then return end
-            doAntiAFKAction()
-        end)
-    end)
+    track(LocalPlayer.Idled:Connect(function()
+        task.spawn(doAction)
+    end))
 
-    -- ═══ 2. PERIODIC 60s — lebih aman dari 90s ═══
     task.spawn(function()
-        task.wait(20) -- delay awal
-        while true do
+        task.wait(20)
+        while RUNNING do
             task.wait(60)
-            if Shared.AntiAFK_Enabled == false then continue end
-            doAntiAFKAction()  -- ⭐ LANGSUNG panggil, jangan task.spawn (biar gak numpuk)
+            doAction()
         end
     end)
 
-    -- ═══ 3. RESPAWN SAFETY ═══
-    LocalPlayer.CharacterAdded:Connect(function()
-        _actionBusy = false
+    track(LocalPlayer.CharacterAdded:Connect(function() busy = false end))
+end
+
+-- ============================================================
+-- AUTO FISH (instan)
+-- Kontrol  : Shared.AutoFish_Enabled
+-- Status   : Shared.AutoFish_Status / AutoFish_Rod / AutoFish_Caught
+-- Aturan   : ON hanya bisa kalau player sedang memegang Tool.
+--            Tool yang dipegang = rod pilihan. Kalau terlepas, dipasang
+--            lagi otomatis. Kalau player pegang Tool lain, pilihan pindah.
+--            Tombol Auto bawaan game baru dinyalakan setelah rod terpegang.
+-- ============================================================
+function Features.startAutoFish()
+    if Features._autoFishStarted then return end
+    Features._autoFishStarted = true
+
+    local RS = ReplicatedStorage
+    local PG = LocalPlayer:WaitForChild("PlayerGui")
+
+    local EXTRA = 3
+    local fish, toggleFn, mini, ms
+    local busy, lastPress, caught = false, 0, 0
+    local lockedName
+    local scriptEquipping = false
+
+    Shared.AutoFish_Status = "Mati"
+    Shared.AutoFish_Rod = "-"
+    Shared.AutoFish_Caught = 0
+
+    local function setStatus(s)
+        if Shared then Shared.AutoFish_Status = s end
+    end
+
+    local function hasConst(f, name)
+        local ok, c = pcall(debug.getconstants, f)
+        if not ok or not c then return false end
+        for _, v in pairs(c) do
+            if v == name then return true end
+        end
+        return false
+    end
+
+    local function fromGame(f)
+        local ok, s = pcall(function() return getfenv(f).script end)
+        return ok and typeof(s) == "Instance" and s.Name == "FishingSystem" and s:IsA("LocalScript")
+    end
+
+    -- ===== cari state game =====
+    local function setup()
+        if not (getgc and debug and debug.getconstants and debug.getupvalues and getfenv and iscclosure) then
+            return false, "Executor tidak support"
+        end
+
+        for _, f in ipairs(getgc(false)) do
+            if type(f) == "function" and not iscclosure(f) and fromGame(f) then
+                if not toggleFn and hasConst(f, "Auto-Fishing: ON") then
+                    toggleFn = f
+                end
+                if not fish and hasConst(f, "isAutoFishing") then
+                    local ok, ups = pcall(debug.getupvalues, f)
+                    if ok and ups then
+                        for _, u in pairs(ups) do
+                            if type(u) == "table" and rawget(u, "isAutoFishing") ~= nil then
+                                fish = u
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+            if fish and toggleFn then break end
+        end
+        if not fish then return false, "State auto fishing tidak ketemu" end
+
+        local okm, m = pcall(function()
+            return require(RS.FishingSystem.FishingModules.MinigameSystem)
+        end)
+        if okm then mini = m end
+        if mini and mini.HandleClick then
+            local ok, ups = pcall(debug.getupvalues, mini.HandleClick)
+            if ok and ups then
+                for _, u in pairs(ups) do
+                    if type(u) == "table" and rawget(u, "requiredTaps") ~= nil then
+                        ms = u
+                    end
+                end
+            end
+        end
+        if not ms then return false, "State minigame tidak ketemu" end
+
+        pcall(function()
+            local ev = RS.FishingSystem:FindFirstChild("CatchResult")
+            if ev and ev:IsA("RemoteEvent") then
+                track(ev.OnClientEvent:Connect(function()
+                    caught += 1
+                    Shared.AutoFish_Caught = caught
+                end))
+            end
+        end)
+
+        return true
+    end
+
+    -- ===== selesaikan minigame: bar langsung penuh =====
+    local function finishMini()
+        if busy then return end
+        busy = true
+        setStatus("Minigame instan...")
+        pcall(function()
+            if not (ms and ms.active) then return end
+            local wasAuto = ms.isAutoMode
+            ms.isAutoMode = false
+
+            for _ = 1, (tonumber(ms.requiredTaps) or 12) + EXTRA do
+                if not ms.active or ms.finished then break end
+                pcall(mini.HandleClick)
+            end
+
+            -- cadangan: kalau belum selesai, klik lagi maksimal 1.5 detik
+            local t0 = os.clock()
+            while ms.active and not ms.finished and os.clock() - t0 < 1.5 do
+                pcall(mini.HandleClick)
+                task.wait()
+            end
+
+            if ms.active then ms.isAutoMode = wasAuto end
+        end)
+        task.wait(0.5) -- jeda antar tangkapan
+        busy = false
+    end
+
+    -- ===== rod = Tool yang dipegang player =====
+    local function equippedRod()
+        local c = LocalPlayer.Character
+        if not c then return nil end
+        for _, t in ipairs(c:GetChildren()) do
+            if t:IsA("Tool") then return t end
+        end
+        return nil
+    end
+
+    local function findToolByName(name)
+        for _, holder in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
+            if holder then
+                for _, t in ipairs(holder:GetChildren()) do
+                    if t:IsA("Tool") and t.Name == name then return t end
+                end
+            end
+        end
+        return nil
+    end
+
+    -- rod pilihan: ikut Tool yang dipegang player (kecuali saat script memasang sendiri)
+    local function chosenRod()
+        local cur = equippedRod()
+        if cur and not scriptEquipping and cur.Name ~= lockedName then
+            lockedName = cur.Name
+        end
+        if not lockedName then return nil end
+        return findToolByName(lockedName)
+    end
+
+    local function equipTool(tool)
+        local c = LocalPlayer.Character
+        local hum = c and c:FindFirstChildOfClass("Humanoid")
+        if not hum then return false end
+        scriptEquipping = true
+        pcall(function() hum:EquipTool(tool) end)
+        task.wait(0.5)
+        scriptEquipping = false
+        return equippedRod() == tool
+    end
+
+    -- dipakai UI: tombol ON hanya boleh kalau player sedang pegang Tool
+    function Features.CanStartAutoFish()
+        return equippedRod() ~= nil
+    end
+
+    -- ===== nyalakan / matikan tombol Auto bawaan game =====
+    local function setAuto(want)
+        if not fish or fish.isAutoFishing == want then return end
+        if toggleFn then
+            pcall(toggleFn)
+            task.wait(0.3)
+            if fish.isAutoFishing == want then return end
+        end
+        local g = PG:FindFirstChild("FishingGui")
+        local b = g and g:FindFirstChild("AutoButton")
+        if b and getconnections then
+            for _, cn in ipairs(getconnections(b.MouseButton1Click)) do
+                pcall(function() cn:Fire() end)
+            end
+        end
+    end
+
+    -- ===== deteksi minigame =====
+    track(RunService.Heartbeat:Connect(function()
+        if Shared.AutoFish_Enabled == true and ms and ms.active and not ms.finished and not busy then
+            task.spawn(finishMini)
+        end
+    end))
+
+    -- ===== loop utama =====
+    task.spawn(function()
+        local ready, lastSetup, wasOn = false, -100, false
+        while RUNNING or wasOn do
+            task.wait(0.2)
+            local on = RUNNING and Shared.AutoFish_Enabled == true
+
+            local cur = equippedRod()
+            Shared.AutoFish_Rod = cur and cur.Name or (lockedName and (lockedName .. " (di tas)") or "-")
+
+            if on then
+                if not ready then
+                    if os.clock() - lastSetup > 10 then
+                        lastSetup = os.clock()
+                        setStatus("Mencari state game...")
+                        local ok, res, err = pcall(setup)
+                        if ok and res then
+                            ready = true
+                        else
+                            local msg = tostring(ok and err or res)
+                            setStatus("❌ " .. msg)
+                            if Shared.Notify then
+                                Shared.Notify("Auto Fish: " .. msg, "error")
+                            end
+                        end
+                    end
+                else
+                    wasOn = true
+                    local best = chosenRod()
+                    if not best then
+                        setStatus("Pegang rod dulu")
+                        if fish.isAutoFishing then setAuto(false) end
+                    elseif equippedRod() ~= best then
+                        -- rod pilihan belum terpegang: matikan Auto, pasang dulu
+                        setStatus("Memasang rod...")
+                        if fish.isAutoFishing then setAuto(false) end
+                        equipTool(best)
+                    elseif not fish.isAutoFishing then
+                        -- rod pilihan sudah terdeteksi dipegang, baru nyalakan Auto
+                        if os.clock() - lastPress > 1.5 then
+                            lastPress = os.clock()
+                            setStatus("Menyalakan Auto...")
+                            setAuto(true)
+                        end
+                    elseif not busy then
+                        setStatus("Jalan | ikan: " .. caught)
+                    end
+                end
+            elseif wasOn then
+                wasOn = false
+                lockedName = nil -- pilih ulang saat ON berikutnya
+                setStatus("Mati")
+                if ready then setAuto(false) end
+            elseif not on then
+                if Shared.AutoFish_Status ~= "Mati" and not ready then
+                    setStatus("Mati")
+                end
+            end
+        end
     end)
 end
 
@@ -119,15 +374,17 @@ end
 function Features.Init(sharedState)
     Shared = sharedState
 
-    -- ⭐ Guard: cegah double-start anti-AFK
-    if not Features._antiAFKStarted then
-        Features._antiAFKStarted = true
-        Features.startAntiAFK()
-    end
-end   -- ⭐⭐⭐ TUTUP Features.Init DI SINI ⭐⭐⭐
+    _G.VRILZ_Shared = Shared
+    _G.VRILZ_UI_Shared = Shared
 
-    _G.VRILZ_Features = Features
-_G.VRILZ_Shared = Shared
-_G.VRILZ_UI_Shared = Shared
+    if Shared.AutoFish_Enabled == nil then Shared.AutoFish_Enabled = false end
+
+    for _, start in ipairs({Features.startAntiAFK, Features.startAutoFish}) do
+        local ok, err = pcall(start)
+        if not ok then warn("[VRILZ] gagal start:", err) end
+    end
+end
+
+_G.VRILZ_Features = Features
 
 return Features
