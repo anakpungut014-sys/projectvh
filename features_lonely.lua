@@ -1,17 +1,6 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.2 (PATCHED)
--- Anti-AFK + Auto Fish + Auto Summit + Anti-Cheat Bypass
--- ============================================================
--- CHANGELOG v1.2:
---  ✅ FIX #1: __namecall hook di-guard + TIDAK setreadonly(true) lagi
---  ✅ FIX #2: getgc scan di-cache + yield tiap 200 function
---  ✅ FIX #3: _G cleanup keep VRILZ_Stop & AntiCheatBypass_* functions
---  ✅ FIX #4: VRILZ_Stop fallback ke _G.VRILZ_Shared
---  ✅ FIX #5: spoofExecutorDetection DIHAPUS (bikin executor malfunction)
---  ✅ FIX #6: behavior simulation pakai token + cancel handle
---  ✅ FIX #7: _G cleanup cek type(key) == "string" dulu
---  ✅ FIX #8: hookAntiCheatRemotes pakai string key (bukan Instance)
---  ✅ FIX #9: AntiCheatBypass:Disable restore __namecall dengan benar
+-- VRILZHUB FEATURES — NAME GAME v1.1
+-- Anti-AFK + Auto Fish + Auto Summit (dikontrol dari UI lewat Shared)
 -- ============================================================
 
 local Features = {}
@@ -22,407 +11,18 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
--- ============================================================
--- 🛡️ ANTI-CHEAT BYPASS SYSTEM v3.1 (PATCHED)
--- ============================================================
-
-local AntiCheatBypass = {
-    Enabled          = false,
-    DetectionLevel   = 0,
-    LastCheck        = 0,
-    BypassMethods    = {},
-    OriginalFunctions = {},
-    Connections      = {},      -- key = string (bukan Instance!)
-    _BehaviorToken   = 0,
-    _MonitorConns    = {},
-    Whitelisted      = {
-        "VRILZHUB",
-        "VRILZ_",
-        "VH_",
-        "ArqelUI",
-        "AntiCheatBypass",
-    },
-    Config = {
-        -- Behavior simulation (subtle)
-        BehaviorEnabled      = true,
-        BehaviorMoveMin      = 8,
-        BehaviorMoveMax      = 20,
-        BehaviorMoveDistance = 2,
-        BehaviorClickMin     = 15,
-        BehaviorClickMax     = 40,
-        BehaviorCamMin       = 6,
-        BehaviorCamMax       = 18,
-
-        -- Memory cleanup
-        CleanupInterval      = 30,
-        CleanupWorkspace     = true,
-        CleanupG             = true,
-
-        -- Anti-kick
-        HookKick             = true,
-        HookTeleport         = true,
-        BlockAntiCheatRemotes = true,
-
-        -- Debug
-        Verbose              = false,
-    },
-}
-
--- ============================================================
--- 🔧 SAFE HELPERS
--- ============================================================
-
-local function safeNotify(msg, kind)
-    if type(_G.VRILZ_Notify) == "function" then
-        pcall(_G.VRILZ_Notify, msg, kind or "info")
-    elseif type(notify) == "function" then
-        pcall(notify, msg, kind or "info")
-    else
-        print("[AntiCheatBypass] " .. tostring(msg))
-    end
-end
-
-local function vlog(...)
-    if AntiCheatBypass.Config.Verbose then
-        print("[AntiCheatBypass]", ...)
-    end
-end
-
--- ============================================================
--- 🧹 MEMORY CLEANUP (FIXED #3, #7)
--- ============================================================
-
-local function hideWorkspaceObjects()
-    if not AntiCheatBypass.Config.CleanupWorkspace then return end
-    pcall(function()
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("BasePart") then
-                local n = obj.Name
-                if n:find("VRILZ") or n:find("VH_") then
-                    obj.Transparency = 1
-                    obj.CanCollide = false
-                    local bg = obj:FindFirstChildOfClass("BillboardGui")
-                    if bg then bg.Enabled = false end
-                end
-            elseif obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
-                if obj.Name:find("VRILZ") or obj.Name:find("VH_") then
-                    obj.Enabled = false
-                end
-            end
-        end
-    end)
-end
-
--- FIX #3: keep list LENGKAP — termasuk VRILZ_Stop & AntiCheatBypass_*
-local _G_KEEP = {
-    VRILZ_Shared                = true,
-    VRILZ_UI_Shared             = true,
-    VRILZ_Features              = true,
-    VRILZ_FishState             = true,
-    VRILZ_HideMini              = true,
-    VRILZ_FishUI                = true,
-    VRILZ_ShopState             = true,
-    VRILZ_ShopUI                = true,
-    VRILZ_SummitState           = true,
-    VRILZ_SoloState             = true,
-    VRILZ_AutoJoin              = true,
-    VRILZ_AntiCheatBypass       = true,
-    VRILZ_Notify                = true,
-    VRILZ_Stop                  = true,
-    VRILZ_AntiCheatBypass_Enable  = true,
-    VRILZ_AntiCheatBypass_Disable = true,
-    VRILZ_AntiCheatBypass_Status  = true,
-}
-
-local function cleanupMemory()
-    pcall(function()
-        game:GetService("LogService"):ClearOutput()
-    end)
-    pcall(function()
-        if type(consoleclear) == "function" then consoleclear() end
-    end)
-    hideWorkspaceObjects()
-
-    if AntiCheatBypass.Config.CleanupG then
-        pcall(function()
-            -- FIX #7: cek type(key) == "string" dulu, jangan tostring semua key
-            for key, _ in pairs(_G) do
-                if type(key) == "string" then
-                    if key:find("VRILZ") and not _G_KEEP[key] then
-                        _G[key] = nil
-                    end
-                end
-            end
-        end)
-    end
-end
-
--- ============================================================
--- 🔄 HOOK PROTECTION (FIXED #8 — string key, bukan Instance)
--- ============================================================
-
-local function hookAntiCheatRemotes()
-    if not AntiCheatBypass.Config.BlockAntiCheatRemotes then return end
-    pcall(function()
-        local rs = game:GetService("ReplicatedStorage")
-        for _, remote in ipairs(rs:GetDescendants()) do
-            if remote:IsA("RemoteEvent") or remote:IsA("RemoteFunction") then
-                local n = remote.Name:lower()
-                if n:find("anti") or n:find("cheat") or n:find("detect") or n:find("ac_") then
-                    -- FIX #8: pakai string key, bukan Instance (hindari leak)
-                    local key = remote:GetFullName()
-                    if remote:IsA("RemoteEvent") and not AntiCheatBypass.Connections[key] then
-                        local conn = remote.OnClientEvent:Connect(function()
-                            -- block: no-op
-                        end)
-                        AntiCheatBypass.Connections[key] = conn
-                    end
-                end
-            end
-        end
-    end)
-end
-
--- ============================================================
--- 🎭 HUMAN BEHAVIOR SIMULATION (FIXED #6 — token + cancel)
--- ============================================================
-
-local function getHumanoid()
-    local char = LocalPlayer and LocalPlayer.Character
-    return char and char:FindFirstChildOfClass("Humanoid")
-end
-
-local function simulateHumanBehavior()
-    if not AntiCheatBypass.Config.BehaviorEnabled then return end
-    local Cfg = AntiCheatBypass.Config
-    local token = AntiCheatBypass._BehaviorToken
-
-    -- Movement
-    task.spawn(function()
-        while AntiCheatBypass.Enabled and AntiCheatBypass._BehaviorToken == token do
-            task.wait(math.random(Cfg.BehaviorMoveMin, Cfg.BehaviorMoveMax))
-            if not AntiCheatBypass.Enabled or AntiCheatBypass._BehaviorToken ~= token then break end
-            local hum = getHumanoid()
-            if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
-                local angle = math.random() * math.pi * 2
-                local dist = Cfg.BehaviorMoveDistance
-                local dir = Vector3.new(math.sin(angle) * dist, 0, math.cos(angle) * dist)
-                pcall(function() hum:Move(dir, false) end)
-                task.wait(math.random(1, 2))
-                if AntiCheatBypass._BehaviorToken ~= token then break end
-                pcall(function() hum:Move(Vector3.zero, false) end)
-            end
-        end
-    end)
-
-    -- Camera
-    task.spawn(function()
-        while AntiCheatBypass.Enabled and AntiCheatBypass._BehaviorToken == token do
-            task.wait(math.random(Cfg.BehaviorCamMin, Cfg.BehaviorCamMax))
-            if not AntiCheatBypass.Enabled or AntiCheatBypass._BehaviorToken ~= token then break end
-            local cam = workspace.CurrentCamera
-            if cam then
-                pcall(function()
-                    cam.CFrame = cam.CFrame * CFrame.Angles(
-                        math.rad(math.random(-2, 2)),
-                        math.rad(math.random(-3, 3)),
-                        0
-                    )
-                end)
-            end
-        end
-    end)
-
-    -- Click
-    task.spawn(function()
-        while AntiCheatBypass.Enabled and AntiCheatBypass._BehaviorToken == token do
-            task.wait(math.random(Cfg.BehaviorClickMin, Cfg.BehaviorClickMax))
-            if not AntiCheatBypass.Enabled or AntiCheatBypass._BehaviorToken ~= token then break end
-            local vu = game:GetService("VirtualUser")
-            pcall(function()
-                vu:CaptureController()
-                vu:ClickButton2(Vector2.new())
-            end)
-        end
-    end)
-end
-
--- ============================================================
--- 🚫 ANTI-KICK / ANTI-TELEPORT (FIXED #1)
--- ============================================================
--- TIDAK setreadonly(true) lagi — biar executor yang urus.
--- Guard getnamecallmethod() — bisa nil kalau script lain wrap ulang.
-
-local function hookNamecall()
-    if not AntiCheatBypass.Config.HookKick then return end
-    if AntiCheatBypass.OriginalFunctions["__namecall"] then return end -- sudah di-hook
-
-    local ok = pcall(function()
-        if type(getrawmetatable) ~= "function" then return end
-        local mt = getrawmetatable(game)
-        if not mt then return end
-        local oldNamecall = mt.__namecall
-        if type(oldNamecall) ~= "function" then return end
-
-        AntiCheatBypass.OriginalFunctions["__namecall"] = oldNamecall
-
-        setreadonly(mt, false)
-        mt.__namecall = newcclosure(function(self, ...)
-            local method = getnamecallmethod()
-            -- FIX #1: guard type — getnamecallmethod bisa nil
-            if type(method) == "string" and AntiCheatBypass.Enabled then
-                if method == "Kick" and self == LocalPlayer then
-                    vlog("Kick blocked!")
-                    return
-                end
-                if method == "Teleport" and self == game:GetService("TeleportService") then
-                    vlog("Teleport blocked!")
-                    return
-                end
-            end
-            return oldNamecall(self, ...)
-        end)
-        -- FIX #1: JANGAN setreadonly(true) — biar executor yang urus
-    end)
-    if not ok then
-        vlog("Failed to hook __namecall")
-    end
-end
-
-local function antiKick()
-    hookNamecall()
-end
-
--- ============================================================
--- 🔧 BYPASS INITIALIZATION
--- ============================================================
-
-function AntiCheatBypass:Enable()
-    if self.Enabled then return end
-    self.Enabled = true
-    self._BehaviorToken = self._BehaviorToken + 1
-
-    cleanupMemory()
-    hookAntiCheatRemotes()
-    simulateHumanBehavior()
-    antiKick()
-
-    -- Monitor loop (simpan connection biar bisa di-disconnect)
-    local monitorConn
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(self.Config.CleanupInterval)
-            if not self.Enabled then break end
-            self.LastCheck = os.clock()
-            pcall(cleanupMemory)
-            pcall(hookAntiCheatRemotes)
-        end
-    end)
-
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(2)
-            if not self.Enabled then break end
-            pcall(function()
-                for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
-                    if player ~= LocalPlayer and player.Character then
-                        for _, obj in ipairs(player.Character:GetDescendants()) do
-                            local n = obj.Name:lower()
-                            if n:find("anti") or n:find("cheat") or n:find("detect") then
-                                cleanupMemory()
-                                break
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-    end)
-
-    safeNotify("🛡️ Anti-Cheat Bypass: ENABLED", "success")
-end
-
-function AntiCheatBypass:Disable()
-    if not self.Enabled then return end
-    self.Enabled = false
-    self._BehaviorToken = self._BehaviorToken + 1 -- cancel behavior loops
-
-    -- Restore __namecall (FIX #9 — restore dengan benar)
-    local oldNamecall = self.OriginalFunctions["__namecall"]
-    if type(oldNamecall) == "function" then
-        pcall(function()
-            local mt = getrawmetatable(game)
-            if mt then
-                setreadonly(mt, false)
-                mt.__namecall = oldNamecall
-                -- tidak setreadonly(true) — biar executor yang urus
-            end
-        end)
-    end
-    self.OriginalFunctions = {}
-
-    -- Disconnect semua connections (key = string)
-    for _, conn in pairs(self.Connections) do
-        pcall(function() conn:Disconnect() end)
-    end
-    self.Connections = {}
-
-    safeNotify("🛡️ Anti-Cheat Bypass: DISABLED", "info")
-end
-
--- ============================================================
--- 🎮 UI INTEGRATION (SAFE)
--- ============================================================
-
-local function initUI()
-    local function tryInit()
-        if type(makeToggle) == "function" and fpsContent then
-            pcall(function()
-                makeToggle(fpsContent, "Anti-Cheat Bypass", false, function(v)
-                    if v then AntiCheatBypass:Enable() else AntiCheatBypass:Disable() end
-                end, "AntiCheatBypass_Enabled")
-            end)
-            return true
-        end
-        return false
-    end
-    if tryInit() then return end
-    task.spawn(function()
-        for _ = 1, 60 do
-            task.wait(0.5)
-            if tryInit() then break end
-        end
-    end)
-end
-
--- ============================================================
--- 🌐 EXPOSE TO GLOBAL
--- ============================================================
-
-_G.VRILZ_AntiCheatBypass = AntiCheatBypass
-_G.VRILZ_AntiCheatBypass_Enable  = function() AntiCheatBypass:Enable()  end
-_G.VRILZ_AntiCheatBypass_Disable = function() AntiCheatBypass:Disable() end
-_G.VRILZ_AntiCheatBypass_Status  = function() return AntiCheatBypass.Enabled end
-
 -- ===== matikan instance lama sebelum jalan lagi =====
 local ENV = (getgenv and getgenv()) or _G
 if ENV.VRILZ_Stop then pcall(ENV.VRILZ_Stop) end
 local RUNNING, conns = true, {}
 local function track(c) table.insert(conns, c) return c end
-
--- FIX #4: fallback ke _G.VRILZ_Shared kalau Shared nil
 ENV.VRILZ_Stop = function()
     RUNNING = false
-    local sh = Shared or _G.VRILZ_Shared
-    if sh then
-        sh.AutoFish_Enabled = false
-        sh.AutoSummit_Enabled = false
-    end
-    if _G.VRILZ_AntiCheatBypass then
-        pcall(function() _G.VRILZ_AntiCheatBypass:Disable() end)
+    if Shared then
+        Shared.AutoFish_Enabled = false
+        Shared.AutoSummit_Enabled = false
     end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-    conns = {}
 end
 
 -- ============================================================
@@ -438,7 +38,7 @@ function Features.startAntiAFK()
 
     local function pulse()
         if not RUNNING or Shared.AntiAFK_Enabled == false then return end
-        if os.clock() - last < 10 then return end
+        if os.clock() - last < 10 then return end -- anti dobel
         last = os.clock()
         pcall(function()
             local cam = Workspace.CurrentCamera
@@ -459,7 +59,8 @@ function Features.startAntiAFK()
 end
 
 -- ============================================================
--- AUTO FISH (FIXED #2 — cache scan + yield)
+-- AUTO FISH
+-- Kontrol: Shared.AutoFish_Enabled  | Status: Shared.AutoFish_Status
 -- ============================================================
 function Features.startAutoFish()
     if Features._autoFishStarted then return end
@@ -478,8 +79,6 @@ function Features.startAutoFish()
     local lastSetup = -100
     local caught = 0
     local wasOn = false
-    local scanDone = false   -- FIX #2: cache hasil scan
-    local scanResult = nil   -- { ok, err }
 
     Shared.AutoFish_Status = "Idle"
 
@@ -518,21 +117,16 @@ function Features.startAutoFish()
             if ms.active then ms.isAutoMode = wasAuto end
         end)
         if not ok then warn("[VRILZ] minigame:", err) end
-        task.wait(1)
+        task.wait(1) -- cooldown
         busy = false
     end
 
-    -- FIX #2: scan dengan yield tiap 200 function biar gak freeze
     local function setup()
         if not (getgc and debug and debug.getconstants and debug.getupvalues and getfenv and iscclosure) then
             return false, "Executor tidak support"
         end
 
-        local gc = getgc(false)
-        local idx = 0
-        for _, f in ipairs(gc) do
-            idx = idx + 1
-            if idx % 200 == 0 then task.wait() end -- yield biar gak freeze
+        for _, f in ipairs(getgc(false)) do
             if type(f) == "function" and not iscclosure(f) and fromGame(f) then
                 if not toggleFn and hasConst(f, "Auto-Fishing: ON") then
                     toggleFn = f
@@ -660,30 +254,18 @@ function Features.startAutoFish()
 
             if on then
                 if not ready then
-                    if not scanDone then
-                        if os.clock() - lastSetup > 30 then
-                            lastSetup = os.clock()
-                            setStatus("Mencari state game...")
-                            local ok, res, err = pcall(setup)
-                            scanDone = true -- FIX #2: cache — gak scan ulang
-                            if ok and res then
-                                ready = true
-                                scanResult = { ok = true }
-                            else
-                                local msg = tostring(ok and err or res)
-                                scanResult = { ok = false, err = msg }
-                                setStatus("❌ " .. msg)
-                                if Shared.Notify then
-                                    Shared.Notify("Auto Fish: " .. msg, "error")
-                                end
+                    if os.clock() - lastSetup > 30 then
+                        lastSetup = os.clock()
+                        setStatus("Mencari state game...")
+                        local ok, res, err = pcall(setup)
+                        if ok and res then
+                            ready = true
+                        else
+                            local msg = tostring(ok and err or res)
+                            setStatus("❌ " .. msg)
+                            if Shared.Notify then
+                                Shared.Notify("Auto Fish: " .. msg, "error")
                             end
-                        end
-                    else
-                        -- scanDone tapi gagal — cuma retry tiap 30s
-                        if scanResult and not scanResult.ok and os.clock() - lastSetup > 30 then
-                            lastSetup = os.clock()
-                            scanDone = false
-                            scanResult = nil
                         end
                     end
                 else
@@ -1030,18 +612,6 @@ function Features.startAutoSummit()
 end
 
 -- ============================================================
--- ANTI-CHEAT BYPASS — LANGSUNG JALAN
--- ============================================================
-function Features.startAntiCheat()
-    if Features._antiCheatStarted then return end
-    Features._antiCheatStarted = true
-    if not RUNNING then return end
-    if _G.VRILZ_AntiCheatBypass then
-        pcall(function() _G.VRILZ_AntiCheatBypass:Enable() end)
-    end
-end
-
--- ============================================================
 -- FEATURES.INIT
 -- ============================================================
 function Features.Init(sharedState)
@@ -1053,12 +623,7 @@ function Features.Init(sharedState)
     if Shared.AutoFish_Enabled == nil then Shared.AutoFish_Enabled = false end
     if Shared.AutoSummit_Enabled == nil then Shared.AutoSummit_Enabled = false end
 
-    for _, start in ipairs({
-        Features.startAntiAFK,
-        Features.startAutoFish,
-        Features.startAutoSummit,
-        Features.startAntiCheat,
-    }) do
+    for _, start in ipairs({Features.startAntiAFK, Features.startAutoFish, Features.startAutoSummit}) do
         local ok, err = pcall(start)
         if not ok then warn("[VRILZ] gagal start:", err) end
     end
