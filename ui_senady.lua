@@ -2482,7 +2482,8 @@ local SCRIPT_TAGS = {
     [118517641508250] = "MT SOREYA",  -- Mount Soreya
     [76427490154192]  = "MT LONELY",  -- Mount Lonely
     [124216119978534] = "RAP",        -- Ride a Pet
-    [10766972131]     = "TFFA",        -- Throw Food
+    [10766972131]     = "TFFA",       -- Throw Food
+    [96058414266541]  = "MT SENADY",  -- Mount Senady
 }
 
 local function getScriptTag()
@@ -5005,6 +5006,111 @@ do
     end)
 end
 
+-- TAB AUTO FISH
+do
+    local fishPage, _, _, fishHeader = createTwoColumnPage("Fishing")
+    pages.Fishing = fishPage
+
+    local _, fishContent = makeCard(fishHeader, "🎣 AUTO FISH", 1)
+
+    local function note(text, order, color)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, 0, 0, 0)
+        lbl.AutomaticSize = Enum.AutomaticSize.Y
+        lbl.BackgroundTransparency = 1
+        lbl.Text = text
+        lbl.TextColor3 = C[color]
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = CFG.FONT_MUTED
+        lbl.TextWrapped = true
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.LayoutOrder = order
+        lbl.ZIndex = 3
+        lbl.Parent = fishContent
+        registerTheme(lbl, color, "TextColor3")
+        return lbl
+    end
+
+    note("Note: Hold your fishing rod first to unlock Auto Fish.", 1, "Muted")
+
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.new(1, 0, 0, CFG.TOGGLE_H)
+    holder.BackgroundTransparency = 1
+    holder.LayoutOrder = 2
+    holder.ZIndex = 3
+    holder.Parent = fishContent
+
+    makeToggle(holder, "Auto Fish", false, function(v)
+        notify(v and "🎣 Auto Fish: ON" or "🎣 Auto Fish: OFF", v and "success" or "info")
+    end, "AutoFish_Enabled")
+
+    -- lapisan kunci di atas toggle
+    local lock = Instance.new("TextButton")
+    lock.Size = UDim2.new(1, 6, 1, 0)
+    lock.BackgroundTransparency = 1
+    lock.Text = ""
+    lock.ZIndex = 10
+    lock.Parent = holder
+
+    local badge = Instance.new("TextLabel")
+    badge.AnchorPoint = Vector2.new(1, 0.5)
+    badge.Position = UDim2.new(1, 0, 0.5, 0)
+    badge.Size = UDim2.fromOffset(CFG.TOGGLE_W + 6, IS_MOBILE and 28 or 26)
+    badge.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+    badge.BackgroundTransparency = 0.15
+    badge.Text = "🔒"
+    badge.TextSize = 13
+    badge.ZIndex = 11
+    badge.Parent = lock
+    local badgeCorner = Instance.new("UICorner")
+    badgeCorner.CornerRadius = UDim.new(1, 0)
+    badgeCorner.Parent = badge
+
+    local statusLbl = note("Status: Off", 3, "Accent2")
+    local rodLbl = note("Rod: -", 4, "Text")
+    local caughtLbl = note("Fish caught: 0", 5, "Text")
+
+    local function holdingRod()
+        local char = LocalPlayer.Character
+        return char ~= nil and char:FindFirstChildOfClass("Tool") ~= nil
+    end
+
+    -- status dari Features diterjemahkan ke English
+    local TRANSLATE = {
+        ["Mati"] = "Off",
+        ["Mencari state game..."] = "Loading game data...",
+        ["Minigame instan..."] = "Finishing minigame...",
+        ["Pegang rod dulu"] = "Hold your rod first",
+        ["Memasang rod..."] = "Equipping rod...",
+        ["Menyalakan Auto..."] = "Starting auto fishing...",
+        ["❌ Executor tidak support"] = "❌ Executor not supported",
+        ["❌ State auto fishing tidak ketemu"] = "❌ Fishing data not found",
+        ["❌ State minigame tidak ketemu"] = "❌ Minigame data not found",
+    }
+
+    lock.MouseButton1Click:Connect(function()
+        if not holdingRod() then
+            notify("🔒 Hold your fishing rod first!", "warning")
+        end
+    end)
+
+    task.spawn(function()
+        while lock:IsDescendantOf(game) do
+            -- terkunci hanya saat OFF dan tidak pegang rod
+            lock.Visible = not Shared.AutoFish_Enabled and not holdingRod()
+
+            local status = tostring(Shared.AutoFish_Status or "Mati")
+            status = TRANSLATE[status] or status:gsub("^Jalan | ikan:", "Running | fish:")
+            statusLbl.Text = "Status: " .. status
+
+            local rod = tostring(Shared.AutoFish_Rod or "-"):gsub("%(di tas%)", "(in backpack)")
+            rodLbl.Text = "Rod: " .. rod
+            caughtLbl.Text = "Fish caught: " .. tostring(Shared.AutoFish_Caught or 0)
+            task.wait(0.2)
+        end
+    end)
+end
+
 -- TAB SETTINGS
 do
     local setPage, setLeft, setRight, setHeader = createTwoColumnPage("Settings")
@@ -6435,6 +6541,7 @@ end
     end
 
 registerTab("Info", "129516985087314", "Info", true)
+registerTab("Fishing", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
 
@@ -9107,10 +9214,11 @@ function UI.Init(sharedState)
     -- ⭐ PRELOAD TAB ICONS (biar gak blank pas pertama launch)
 task.spawn(function()
     local preloads = {
-        "rbxassetid://129516985087314",  -- Info
-        "rbxassetid://83047761221446",   -- Live Chat
-        "rbxassetid://97834340359225",   -- Settings
-    }
+    "rbxassetid://129516985087314",  -- Info
+    "rbxassetid://127234197393484",  -- Auto Fish
+    "rbxassetid://83047761221446",   -- Live Chat
+    "rbxassetid://97834340359225",   -- Settings
+}
         pcall(function()
             game:GetService("ContentProvider"):PreloadAsync(preloads)
         end)
