@@ -3639,7 +3639,6 @@ local GITHUB_ANIME_CACHE = "vrilz_anime_bg_v5.png"
 local function loadGithubImage()
     -- Cek apakah executor support getcustomasset
     if not (writefile and isfile and getcustomasset) then
-        warn("[BG] Executor gak support getcustomasset")
         return nil
     end
     
@@ -3647,19 +3646,16 @@ local function loadGithubImage()
     if isfile(GITHUB_ANIME_CACHE) then
         local ok, asset = pcall(getcustomasset, GITHUB_ANIME_CACHE)
         if ok and asset then
-            print("[BG] ✅ Loaded dari cache")
             return asset
         end
     end
     
     -- Download dari GitHub
-    print("[BG] Download dari GitHub...")
     local ok, content = pcall(function()
         return game:HttpGet(GITHUB_ANIME_URL)
     end)
     
     if not ok or not content then
-        warn("[BG] ❌ Gagal download dari GitHub")
         return nil
     end
     
@@ -3669,11 +3665,9 @@ local function loadGithubImage()
     -- Convert ke asset
     local ok2, asset = pcall(getcustomasset, GITHUB_ANIME_CACHE)
     if ok2 and asset then
-        print("[BG] ✅ Loaded dari GitHub")
         return asset
     end
     
-    warn("[BG] ❌ Gagal convert ke asset")
     return nil
 end
 
@@ -4637,7 +4631,7 @@ ic.Image = "rbxassetid://" .. rawId
 end
                 btn.MouseButton1Click:Connect(function()
             local ok, err = pcall(switchTo)
-            if not ok then warn("[TAB] switchTo error: " .. tostring(err)) end
+            if not ok then  end
         end)
 
         -- ⭐ FIX: pastikan _G.VRILZ_SwitchTab BENERAN table
@@ -6942,14 +6936,12 @@ registerTab("Settings", "97834340359225", "Settings", true)
                 and type(_G.VRILZ_SwitchTab.Info) == "function" then
                 local ok, err = pcall(_G.VRILZ_SwitchTab.Info)
                 if not ok then
-                    warn("[TAB] Auto-open Info failed: " .. tostring(err))
                 end
                 return
             end
             task.wait(0.1)
             tries = tries + 1
         end
-        warn("[TAB] _G.VRILZ_SwitchTab.Info not registered after 3s!")
     end)
 
         -- Drag handler (PC + Mobile) — single source of truth
@@ -8163,7 +8155,6 @@ local function buildLoadingScreen(parent)
         end)
         if not ok and not errWarned then
             errWarned = true
-            warn("[LoadingFX] " .. tostring(err))
         end
     end))
 
@@ -8253,10 +8244,8 @@ local function buildLoadingScreen(parent)
                     _G.VRILZ_Features.Init(Shared)
                 end)
                 if not ok then
-                    warn("[UI] Features.Init failed: " .. tostring(err))
                 end
             else
-                warn("[UI] _G.VRILZ_Features not loaded!")
             end
         end)
     end)
@@ -9526,7 +9515,6 @@ local function restoreSavedKeySync()
         Shared.KeyValue = nil
         Shared._RealKeyType = Shared.KeyType
         Shared._RealKeyExpiresAt = Shared.KeyExpiresAt
-        print("[KEY] No saved key found.")
         return
     end
 
@@ -9535,7 +9523,6 @@ local function restoreSavedKeySync()
 
     if valid and data then
         applyKeyInfo(data, savedKey)
-        print("[KEY] ✅ Restored saved key:", Shared.KeyType)
         Shared._RealKeyType = Shared.KeyType
         Shared._RealKeyExpiresAt = Shared.KeyExpiresAt or 0
         return
@@ -9549,7 +9536,6 @@ local function restoreSavedKeySync()
                 clearSavedKey()
                 Shared.KeyType = "FREE"
                 Shared.KeyExpiresAt = 0
-                print("[KEY] ❌ Saved key EXPIRED (local check).")
                 Shared._RealKeyType = "FREE"
                 Shared._RealKeyExpiresAt = 0
                 return
@@ -9558,7 +9544,6 @@ local function restoreSavedKeySync()
     end
 
     if isNetworkError then
-        print("[KEY] ⚠️ Verify failed (network). Keeping saved key:", message)
         Shared.KeyType = Shared.KeyType or "PREMIUM"
         Shared.KeyExpiresAt = Shared.KeyExpiresAt or 0
         Shared._RealKeyType = Shared.KeyType
@@ -9569,7 +9554,6 @@ local function restoreSavedKeySync()
     clearSavedKey()
     Shared.KeyType = "FREE"
     Shared.KeyExpiresAt = 0
-    print("[KEY] ❌ Saved key INVALID:", message)
     Shared._RealKeyType = "FREE"
     Shared._RealKeyExpiresAt = 0
 end
@@ -9611,7 +9595,6 @@ task.spawn(function()
         pcall(function()
             game:GetService("ContentProvider"):PreloadAsync(preloads)
         end)
-        print("[UI] ✅ Tab icons preloaded")
     end)
 
     setupNotifHolder(ScreenGui)
@@ -9648,7 +9631,6 @@ task.spawn(function()
         task.wait(1)
         local savedTitle = loadCustomTitle()
         if savedTitle then
-            print("[TITLE] Loaded: " .. savedTitle)
         end
         task.wait(1)
         if _G.VRILZ_RefreshTitle then
@@ -9665,7 +9647,6 @@ task.spawn(function()
 if false then
     Shared.KeyType = "FREE"
     Shared.KeyExpiresAt = 0
-    print("[KEY] ⚡ SKIP KEY aktif → langsung loading")
     startLoading()
 else
     local hasRealPremium = isRealPremiumKey(Shared._RealKeyType)
@@ -9679,7 +9660,6 @@ else
     if hasRealPremium or hasValidSavedKey or Shared.LoginMode == "ACCOUNT" then
         Shared.KeyType = Shared._RealKeyType
         Shared.KeyExpiresAt = Shared._RealKeyExpiresAt or 0
-        print("[KEY] ✅ Auto-login with saved key:", Shared.KeyType)
         startLoading()
     else
         Shared.KeyType = "FREE"
