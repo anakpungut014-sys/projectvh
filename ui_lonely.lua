@@ -1,5 +1,5 @@
 -- ============================================================
--- VRILZHUB UI — NAMA GAME v1.0 (AUTO-DETECT PC & MOBILE)
+-- VRILZHUB UI — Mt Lonely v1.0 (AUTO-DETECT PC & MOBILE)
 -- PC: 800x580 | Mobile: 88% x 78% viewport
 -- ============================================================
 
@@ -8457,7 +8457,7 @@ local function buildLoadingScreen(parent)
     corner(ver, 7)
     local verStroke = stroke(ver, C.Gold, 1, 0.6)
     local verLbl = label(ver, {
-        Size = UDim2.fromScale(1, 1), Text = "v1.3", TextColor3 = WHITE,
+        Size = UDim2.fromScale(1, 1), Text = "v1.0", TextColor3 = WHITE,
         Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 7,
     })
     shimmer(verLbl, C.Text, C.Gold, 0.8)
