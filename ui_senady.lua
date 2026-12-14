@@ -5191,18 +5191,12 @@ do
     local rodLbl = note("Rod: -", 4, "Text")
     local caughtLbl = note("Fish caught: 0", 5, "Text")
 
-    -- hanya rod yang dihitung, tool lain tetap terkunci
+    -- daftar rod ada di Features (Shared.IsRod)
     local function holdingRod()
         local char = LocalPlayer.Character
-        if not char then return false end
-        local known = tostring(Shared.AutoFish_Rod or ""):gsub("%s*%(di tas%)", ""):lower()
+        if not (char and Shared.IsRod) then return false end
         for _, tool in ipairs(char:GetChildren()) do
-            if tool:IsA("Tool") then
-                local name = tool.Name:lower()
-                if name == known or name:find("rod") or name:find("pancing") then
-                    return true
-                end
-            end
+            if Shared.IsRod(tool) then return true end
         end
         return false
     end
