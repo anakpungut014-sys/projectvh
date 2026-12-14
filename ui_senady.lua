@@ -952,6 +952,8 @@ local function makeToggle(parent, text, default, callback, sharedKey)
             end
         end)
     end
+
+    return { frame = frame, btn = btn, set = function(v) updateVisual(v, true) end }
 end
 
 -- ====== DROPDOWN GLOBAL ======
@@ -5004,10 +5006,10 @@ end
 
 -- TAB AUTO FISH
 do
-    local fishPage, _, _, fishHeader = createTwoColumnPage("Fishing")
+    local fishPage, fishLeft = createTwoColumnPage("Fishing")
     pages.Fishing = fishPage
 
-    local _, fishContent = makeCard(fishHeader, "🎣 AUTO FISH", 1)
+    local _, fishContent = makeCard(fishLeft, "🎣 AUTO FISH", 1)
 
     local function note(text, order, color)
         local lbl = Instance.new("TextLabel")
@@ -5029,46 +5031,202 @@ do
 
     note("Note: Hold your fishing rod first to unlock Auto Fish.", 1, "Muted")
 
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, CFG.TOGGLE_H)
-    holder.BackgroundTransparency = 1
-    holder.LayoutOrder = 2
-    holder.ZIndex = 3
-    holder.Parent = fishContent
-
-    makeToggle(holder, "Auto Fish", false, function(v)
+    local toggle = makeToggle(fishContent, "Auto Fish", false, function(v)
         notify(v and "🎣 Auto Fish: ON" or "🎣 Auto Fish: OFF", v and "success" or "info")
     end, "AutoFish_Enabled")
+    toggle.frame.LayoutOrder = 2
 
-    -- lapisan kunci di atas toggle
-    local lock = Instance.new("TextButton")
-    lock.Size = UDim2.new(1, 6, 1, 0)
-    lock.BackgroundTransparency = 1
-    lock.Text = ""
-    lock.ZIndex = 10
-    lock.Parent = holder
+    -- 🔒 gembok gaya Auto Summit
+    local function _applyToggleLock(entry, locked, reason)
+        if not entry or not entry.frame or not entry.frame.Parent then return end
 
-    local badge = Instance.new("TextLabel")
-    badge.AnchorPoint = Vector2.new(1, 0.5)
-    badge.Position = UDim2.new(1, 0, 0.5, 0)
-    badge.Size = UDim2.fromOffset(CFG.TOGGLE_W + 6, IS_MOBILE and 28 or 26)
-    badge.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
-    badge.BackgroundTransparency = 0.15
-    badge.Text = "🔒"
-    badge.TextSize = 13
-    badge.ZIndex = 11
-    badge.Parent = lock
-    local badgeCorner = Instance.new("UICorner")
-    badgeCorner.CornerRadius = UDim.new(1, 0)
-    badgeCorner.Parent = badge
+        -- dibuat sekali saja (fungsi ini dipanggil tiap 0.3 detik)
+        if not entry.overlay then
+            if not locked then return end
+
+            local function make(class, props, parent)
+                local o = Instance.new(class)
+                for k, v in pairs(props) do o[k] = v end
+                o.Parent = parent
+                return o
+            end
+            local function round(p, r)
+                make("UICorner", { CornerRadius = r or UDim.new(1, 0) }, p)
+            end
+            local function grad(p, a, b, rot)
+                make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rot or 90 }, p)
+            end
+            local WHITE = Color3.new(1, 1, 1)
+
+            -- penutup solid: teks + toggle tidak kelihatan, klik juga diblok
+            local cover = make("TextButton", {
+                Name = "LockCover",
+                Position = UDim2.fromOffset(-3, 0),
+                Size = UDim2.new(1, 12, 1, 0),   -- toggle nongol 6px ke kanan
+                BackgroundColor3 = WHITE,
+                BorderSizePixel = 0,
+                Text = "",
+                AutoButtonColor = false,
+                ZIndex = 20,
+            }, entry.frame)
+            round(cover, UDim.new(0, 9))
+            grad(cover, Color3.fromRGB(46, 36, 40), Color3.fromRGB(16, 12, 16))
+            entry.coverStroke = make("UIStroke", {
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                Thickness = 1.5,
+                Transparency = 0.25,
+            }, cover)
+
+            -- ===== GEMBOK 3D =====
+            local lock = make("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0, 20, 0.5, 0),
+                Size = UDim2.fromOffset(22, 28),
+                BackgroundTransparency = 1,
+                ZIndex = 21,
+            }, cover)
+
+            -- gagang besi
+            local shackle = make("Frame", {
+                Position = UDim2.fromOffset(6, 4),
+                Size = UDim2.fromOffset(10, 15),
+                BackgroundTransparency = 1,
+                ZIndex = 21,
+            }, lock)
+            round(shackle)
+            local metal = make("UIStroke", { Thickness = 3, Color = WHITE }, shackle)
+            grad(metal, Color3.fromRGB(245, 248, 255), Color3.fromRGB(110, 115, 130), 25)
+
+            -- sisi bawah (efek tebal)
+            local depth = make("Frame", {
+                Position = UDim2.fromOffset(1, 14),
+                Size = UDim2.fromOffset(20, 14),
+                BackgroundColor3 = Color3.fromRGB(125, 72, 10),
+                BorderSizePixel = 0,
+                ZIndex = 22,
+            }, lock)
+            round(depth, UDim.new(0, 5))
+
+            -- badan emas
+            local body = make("Frame", {
+                Position = UDim2.fromOffset(1, 11),
+                Size = UDim2.fromOffset(20, 15),
+                BackgroundColor3 = WHITE,
+                BorderSizePixel = 0,
+                ZIndex = 23,
+            }, lock)
+            round(body, UDim.new(0, 5))
+            grad(body, Color3.fromRGB(255, 232, 140), Color3.fromRGB(214, 138, 22), 100)
+
+            -- kilap
+            local shine = make("Frame", {
+                Position = UDim2.fromOffset(3, 2),
+                Size = UDim2.fromOffset(14, 2),
+                BackgroundColor3 = WHITE,
+                BackgroundTransparency = 0.3,
+                BorderSizePixel = 0,
+                ZIndex = 24,
+            }, body)
+            round(shine)
+
+            -- lubang kunci
+            local hole = make("Frame", {
+                Position = UDim2.fromOffset(8, 5),
+                Size = UDim2.fromOffset(4, 4),
+                BackgroundColor3 = Color3.fromRGB(65, 35, 5),
+                BorderSizePixel = 0,
+                ZIndex = 24,
+            }, body)
+            round(hole)
+            make("Frame", {
+                Position = UDim2.fromOffset(9, 8),
+                Size = UDim2.fromOffset(2, 4),
+                BackgroundColor3 = Color3.fromRGB(65, 35, 5),
+                BorderSizePixel = 0,
+                ZIndex = 24,
+            }, body)
+
+            -- ===== TEKS =====
+            local function text(y, h, size, color, font)
+                return make("TextLabel", {
+                    Position = UDim2.new(0, 38, 0.5, y),
+                    Size = UDim2.new(1, -42, 0, h),
+                    BackgroundTransparency = 1,
+                    TextColor3 = color,
+                    Font = font,
+                    TextSize = size,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    ZIndex = 21,
+                }, cover)
+            end
+            text(-13, 14, 12, Color3.fromRGB(255, 210, 110), Enum.Font.GothamBlack).Text = "LOCKED"
+            entry.reasonLabel = text(1, 12, 9, Color3.fromRGB(190, 175, 180), Enum.Font.GothamSemibold)
+
+            -- diklik: gembok goyang + notif
+            local busy = false
+            cover.MouseButton1Click:Connect(function()
+                if busy then return end
+                busy = true
+                notify("🔒 " .. (entry.reason or "Locked"), "warning")
+                for _, angle in ipairs({ 16, -14, 10, -6, 0 }) do
+                    TweenService:Create(lock, TweenInfo.new(0.06), { Rotation = angle }):Play()
+                    task.wait(0.06)
+                end
+                task.wait(1)
+                busy = false
+            end)
+
+            entry.overlay = cover
+        end
+
+        entry.reason = reason
+        entry.reasonLabel.Text = reason or ""
+        entry.coverStroke.Color = C.Accent   -- ikut tema
+        entry.overlay.Visible = locked
+        entry.btn.Interactable = not locked
+    end
 
     local statusLbl = note("Status: Off", 3, "Accent2")
     local rodLbl = note("Rod: -", 4, "Text")
     local caughtLbl = note("Fish caught: 0", 5, "Text")
 
+    -- hanya rod yang dihitung, tool lain tetap terkunci
     local function holdingRod()
         local char = LocalPlayer.Character
-        return char ~= nil and char:FindFirstChildOfClass("Tool") ~= nil
+        if not char then return false end
+        local known = tostring(Shared.AutoFish_Rod or ""):gsub("%s*%(di tas%)", ""):lower()
+        for _, tool in ipairs(char:GetChildren()) do
+            if tool:IsA("Tool") then
+                local name = tool.Name:lower()
+                if name == known or name:find("rod") or name:find("pancing") then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local entry = { frame = toggle.frame, btn = toggle.btn }
+    local noRodSince = nil
+
+    local function updateLock()
+        local holding = holdingRod()
+
+        -- rod dilepas: tunggu 1.5 detik (biar tidak mati saat Features pasang rod)
+        if holding or not Shared.AutoFish_Enabled then
+            noRodSince = nil
+        else
+            noRodSince = noRodSince or os.clock()
+            if os.clock() - noRodSince >= 1.5 then
+                Shared.AutoFish_Enabled = false
+                toggle.set(false)
+                noRodSince = nil
+                notify("🔒 Rod unequipped, Auto Fish turned off", "warning")
+            end
+        end
+
+        _applyToggleLock(entry, not holding and not Shared.AutoFish_Enabled, "Equip your rod first")
     end
 
     -- status dari Features diterjemahkan ke English
@@ -5084,16 +5242,10 @@ do
         ["❌ State minigame tidak ketemu"] = "❌ Minigame data not found",
     }
 
-    lock.MouseButton1Click:Connect(function()
-        if not holdingRod() then
-            notify("🔒 Hold your fishing rod first!", "warning")
-        end
-    end)
-
     task.spawn(function()
-        while lock:IsDescendantOf(game) do
-            -- terkunci hanya saat OFF dan tidak pegang rod
-            lock.Visible = not Shared.AutoFish_Enabled and not holdingRod()
+        updateLock() -- langsung terkunci saat UI dibuka
+        while toggle.frame:IsDescendantOf(game) do
+            updateLock()
 
             local status = tostring(Shared.AutoFish_Status or "Mati")
             status = TRANSLATE[status] or status:gsub("^Jalan | ikan:", "Running | fish:")
