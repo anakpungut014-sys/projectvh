@@ -7759,7 +7759,7 @@ local function buildLoadingScreen(parent)
     local sub = label(content, {
         Position = UDim2.fromOffset(79, 46),
         Size = UDim2.fromOffset(200, 14),
-        Text = "Isi Game", TextColor3 = WHITE,
+        Text = "Mount Senady", TextColor3 = WHITE,
         Font = Enum.Font.GothamMedium, TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6,
     })
@@ -7776,7 +7776,7 @@ local function buildLoadingScreen(parent)
     corner(ver, 7)
     local verStroke = stroke(ver, C.Gold, 1, 0.6)
     local verLbl = label(ver, {
-        Size = UDim2.fromScale(1, 1), Text = "v1.3", TextColor3 = WHITE,
+        Size = UDim2.fromScale(1, 1), Text = "v1.0", TextColor3 = WHITE,
         Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 7,
     })
     shimmer(verLbl, C.Text, C.Gold, 0.8)
