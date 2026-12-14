@@ -8347,8 +8347,7 @@ end
             -- ═══════════════════════════════════════════════════════════
             -- OPEN / CLOSE
             -- ═══════════════════════════════════════════════════════════
-                                    local toggleToken = 0
-            local CONNECT_DELAY = 5 -- detik
+            local toggleToken = 0
 
             local function openChat()
                 if chatShown then return end
@@ -8356,21 +8355,11 @@ end
                 toggleToken = toggleToken + 1
                 local my = toggleToken
 
-                setToggleVisual(true)          -- switch geser ke ON
-                subLbl.TextColor3 = Color3.fromRGB(255, 190, 70)
-                offTitle.Text = "Connecting..."
-                offDesc.Text = "Connecting to global chat, please wait."
+                offFrame.Visible = false
+                setToggleVisual(true)          -- switch geser ke ON dulu
 
-                task.spawn(function()
-                    for i = CONNECT_DELAY, 1, -1 do
-                        if my ~= toggleToken then return end
-                        subLbl.Text = "● Connecting... " .. i .. "s"
-                        task.wait(1)
-                    end
-                    -- batal kalau sudah di-OFF-kan atau script ditutup
-                    if my ~= toggleToken or not main.Parent then return end
-
-                    setToggleVisual(true)      -- teks jadi Connected
+                task.delay(0.35, function()    -- baru kartu toggle disembunyikan
+                    if my ~= toggleToken or not chatShown then return end
                     showFrame.Visible = false
                     chatFrame.Visible = true
                     ChatClient.lastPoll = 0
@@ -8378,7 +8367,6 @@ end
                         if ChatClient and ChatClient.start then ChatClient.start() end
                     end)
                     task.defer(scrollBottom)
-                    notify("💬 Live Chat: Connected", "success")
                 end)
             end
 
@@ -8390,18 +8378,15 @@ end
                 chatFrame.Visible = false
                 showFrame.Visible = true       -- kartu toggle muncul lagi
                 offFrame.Visible = true
-                offTitle.Text = "Live Chat is OFF"
-                offDesc.Text = "Turn on the switch above to join global chat with other players."
                 setToggleVisual(false)
             end
 
             heroCard.MouseButton1Click:Connect(function()
                 if chatShown then
                     closeChat()
-                    notify("💬 Live Chat: OFF", "info")
                 else
                     openChat()
-                    notify("💬 Connecting...", "info")
+                    notify("💬 Live Chat: ON", "success")
                 end
             end)
 
@@ -8409,11 +8394,10 @@ end
                 closeChat()
                 notify("💬 Live Chat: OFF", "info")
             end)
-
-            ChatClient.isVisible = function()
-                return chatShown and chatFrame.Visible and liveChatPage.Visible and main.Visible
-            end
-         end
+ChatClient.isVisible = function()
+    return chatShown and liveChatPage.Visible and main.Visible
+end
+    end
 
 -- ============================================================
 -- 🛒 SHOP TAB — Auto Sell / Upgrade Rod / Buy Skin
