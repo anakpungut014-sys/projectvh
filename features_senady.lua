@@ -553,8 +553,10 @@ end
         task.spawn(function()
             local try = 0
             local wasOn = false
+            local stepping = false -- true = baru maju satu step, step berikutnya tanpa tunggu
             while env.VH_SummitToken == token do
-                task.wait(0.2)
+                if stepping then task.wait() else task.wait(0.2) end -- task.wait() = 1 frame, bukan jeda
+                stepping = false
                 local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
                 on = (S and S.AutoSummit_Enabled) == true
                 local cp, total = stat("CP"), stat("SUMMIT")
@@ -597,8 +599,9 @@ end
                                 try = 0
                                 sleep(cfg.delay) -- jeda hanya sekali per CP
                             end
+                        elseif ok then
+                            stepping = true -- step biasa: lanjut langsung tanpa nunggu
                         end
-                        -- step biasa (belum sampai CP): lanjut langsung, tanpa jeda
                     end
                 end
             end
