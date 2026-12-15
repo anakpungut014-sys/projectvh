@@ -421,12 +421,13 @@ end
             Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
         }
 
-        -- tp per step: jarak tiap step (studs); jeda (detik) hanya sekali setelah tiap CP kesentuh
+        -- terbang: kecepatan (studs per detik); jeda (detik) hanya sekali setelah tiap CP kesentuh
         local STEPS = {
-            Low    = { studs = 50,  delay = 8 },
-            Medium = { studs = 80,  delay = 5 },
-            High   = { studs = 100, delay = 3 },
+            Low    = { speed = 100, delay = 8 },
+            Medium = { speed = 150, delay = 5 },
+            High   = { speed = 250, delay = 3 },
         }
+        local FLY_HEIGHT = 300 -- naik setinggi ini di atas titik tertinggi (start/tujuan) sebelum melaju
         local on = false
 
         local function stat(name)
@@ -519,31 +520,68 @@ end
             end
         end
 
-        -- maju satu step ke arah tujuan (lurus dari posisi sekarang).
-        -- Posisi dikunci (Anchored) selama jeda supaya karakter tidak jatuh/mati
-        -- lalu respawn di CP lama.
-        -- return: ok, sampai  (sampai = true kalau step ini mendarat tepat di tujuan)
-        local function stepToward(p, offset, studs)
-            if not enabled() then return false, false end
+        -- terbang mulus ke tujuan: naik tinggi -> melaju lurus -> turun mendarat di CP.
+        -- Posisi dikunci (Anchored) dan digeser tiap frame, jadi tidak jatuh dan tidak patah-patah.
+        -- return true kalau sudah mendarat di tujuan (kunci dibuka, caller yang kunci lagi)
+        local function flyTo(p, offset, speed)
+            if not enabled() then return false end
             local char = LocalPlayer.Character
             local root = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not root or not hum or hum.Health <= 0 then return false, false end
+            if not root or not hum or hum.Health <= 0 then return false end
 
             local target = Vector3.new(p[1], p[2], p[3]) + (offset or OFFSETS[1])
-            local diff = target - root.Position
-            if diff.Magnitude <= studs then
-                openLock() -- mendarat di CP: buka kunci supaya kesentuh (caller kunci lagi)
-                return teleport(p, offset), true
+            local start = root.Position
+
+            -- sudah dekat (mis. ulang di CP yang sama): langsung pasang, tidak perlu terbang lagi
+            if (target - start).Magnitude <= 60 then
+                openLock()
+                return teleport(p, offset)
             end
 
-            local pos = root.Position + diff.Unit * studs
-            pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 5) end)
-            if not enabled() or not root.Parent then return false, false end
-            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            root.CFrame = CFrame.new(pos)
+            local cy = math.max(start.Y, target.Y) + FLY_HEIGHT
+            local pts = {
+                start,
+                Vector3.new(start.X, cy, start.Z),
+                Vector3.new(target.X, cy, target.Z),
+                target,
+            }
+            local seg, total = {}, 0
+            for i = 1, #pts - 1 do
+                seg[i] = (pts[i + 1] - pts[i]).Magnitude
+                total = total + seg[i]
+            end
+
             root.Anchored = true
-            return true, false
+            local dist, lastStream = 0, 0
+            while dist < total do
+                local dt = RunService.Heartbeat:Wait()
+                if not enabled() or not root.Parent or hum.Health <= 0 then return false end
+                dist = math.min(total, dist + speed * dt)
+
+                local d, pos = dist, pts[#pts]
+                for i = 1, #seg do
+                    if d <= seg[i] then
+                        pos = pts[i]:Lerp(pts[i + 1], seg[i] > 0 and d / seg[i] or 1)
+                        break
+                    end
+                    d = d - seg[i]
+                end
+
+                -- muat area di bawah jalur supaya tidak jatuh tembus map saat mendarat
+                if os.clock() - lastStream > 0.5 then
+                    lastStream = os.clock()
+                    task.spawn(function()
+                        pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 5) end)
+                    end)
+                end
+
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                root.CFrame = CFrame.new(pos)
+            end
+
+            openLock() -- mendarat di CP: buka kunci supaya kesentuh
+            return teleport(p, offset)
         end
 
         local env = (getgenv and getgenv()) or _G
@@ -553,10 +591,8 @@ end
         task.spawn(function()
             local try = 0
             local wasOn = false
-            local stepping = false -- true = baru maju satu step, step berikutnya tanpa tunggu
             while env.VH_SummitToken == token do
-                if stepping then task.wait() else task.wait(0.2) end -- task.wait() = 1 frame, bukan jeda
-                stepping = false
+                task.wait(0.2)
                 local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
                 on = (S and S.AutoSummit_Enabled) == true
                 local cp, total = stat("CP"), stat("SUMMIT")
@@ -588,10 +624,9 @@ end
                             try = try + 1
                         end
                     else
-                        -- tp per step menuju CP berikutnya; CP yang sama diulang sampai leaderstats naik
+                        -- terbang ke CP berikutnya; CP yang sama diulang sampai leaderstats naik
                         local nextCp = cp + 1
-                        local ok, arrived = stepToward(CP[nextCp], off, cfg.studs)
-                        if ok and arrived then
+                        if flyTo(CP[nextCp], off, cfg.speed) then
                             try = try + 1
                             local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
                             relock()
@@ -599,8 +634,6 @@ end
                                 try = 0
                                 sleep(cfg.delay) -- jeda hanya sekali per CP
                             end
-                        elseif ok then
-                            stepping = true -- step biasa: lanjut langsung tanpa nunggu
                         end
                     end
                 end
