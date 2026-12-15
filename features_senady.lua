@@ -66,8 +66,8 @@ function Features.startAntiAFK()
 
     local busy = false
     local function featureBusy()
-        return Shared.AutoFish_Enabled == true
-    end
+    return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
+end
 
     local function doAction()
         if not RUNNING or Shared.AntiAFK_Enabled == false or busy then return end
