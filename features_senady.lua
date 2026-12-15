@@ -463,6 +463,30 @@ end
     local STUCK_TIMEOUT = 40    -- detik tanpa CP/SUMMIT naik -> dianggap macet, pulihkan
     local PULL_BACK_DIST = 80   -- kalau posisi melenceng segini dari yang kita set = ditarik server
 
+    -- log diagnosa: tampil di console executor, juga di Shared.AutoSummit_Status
+    -- urutan: rconsoleprint -> printconsole -> print (F9) kalau executor tidak punya console
+    local consoleOpen = false
+    local function log(msg)
+        local S = _G.VRILZ_UI_Shared
+        if S then S.AutoSummit_Status = msg end
+
+        local line = "[VRILZ Summit] " .. tostring(msg)
+        local sent = false
+
+        if type(rconsoleprint) == "function" then
+            if not consoleOpen then
+                consoleOpen = true
+                if type(rconsolecreate) == "function" then pcall(rconsolecreate) end
+                if type(rconsolename) == "function" then pcall(rconsolename, "VRILZ Auto Summit") end
+            end
+            sent = pcall(rconsoleprint, line .. "\n")
+        end
+        if not sent and type(printconsole) == "function" then
+            sent = pcall(printconsole, line)
+        end
+        if not sent then print(line) end
+    end
+
     local function enabled()
         local S = _G.VRILZ_UI_Shared
         return S and S.AutoSummit_Enabled == true
@@ -565,9 +589,9 @@ end
         while dist < total do
             local dt = math.min(RunService.Heartbeat:Wait(), 0.1) -- batasi lonjakan lag
             if not enabled() or not root.Parent or hum.Health <= 0 then return false end
-            if os.clock() > deadline then return false end
+            if os.clock() > deadline then return false, "timeout terbang" end
             if lastSet and (root.Position - lastSet).Magnitude > PULL_BACK_DIST then
-                return false -- ditarik balik server
+                return false, "ditarik server " .. math.floor((root.Position - lastSet).Magnitude) .. " studs"
             end
 
             dist = math.min(total, dist + speed * dt)
@@ -631,9 +655,11 @@ end
         local over = Vector3.new(target.X, cy, target.Z)
         local _, yaw = root.CFrame:ToOrientation()
 
-        if not moveAlong(root, hum, { start, up, over }, speed, yaw) then return false end
-        if not streamHold(root, hum, over, target, yaw) then return false end
-        if not moveAlong(root, hum, { over, target }, math.min(speed, DESCEND_SPEED), yaw) then return false end
+        local ok, why = moveAlong(root, hum, { start, up, over }, speed, yaw)
+        if not ok then return false, why or "terbang berhenti (mati/dimatikan)" end
+        if not streamHold(root, hum, over, target, yaw) then return false, "gagal menahan di atas CP" end
+        ok, why = moveAlong(root, hum, { over, target }, math.min(speed, DESCEND_SPEED), yaw)
+        if not ok then return false, why or "turun berhenti (mati/dimatikan)" end
         return teleport(p, offset)
     end
 
@@ -680,6 +706,7 @@ end
     -- ===== loop utama =====
     task.spawn(function()
         local try, fails, recoveries = 0, 0, 0
+        local speedMul = 1 -- turun otomatis kalau server narik balik
         local wasOn = false
         local lastCp, lastTotal = nil, nil
         local lastProgress = os.clock()
@@ -718,6 +745,7 @@ end
                     if os.clock() - lastProgress > STUCK_TIMEOUT then
                         -- WATCHDOG: macet terlalu lama
                         recoveries = recoveries + 1
+                        log("MACET > " .. STUCK_TIMEOUT .. " detik di CP " .. cp .. " -> pulihkan (ke-" .. recoveries .. ")")
                         recover(cp, recoveries)
                         if recoveries >= 3 then recoveries = 0 end
                         try, fails = 0, 0
@@ -747,20 +775,31 @@ end
                         else
                             -- terbang ke CP berikutnya; CP yang sama diulang sampai leaderstats naik
                             local nextCp = cp + 1
-                            if flyTo(CP[nextCp], off, cfg.speed, force) then
+                            log("CP " .. cp .. " -> " .. nextCp .. (force and " (terbang ulang)" or "") .. " | coba #" .. (try + 1) .. " | kecepatan " .. math.floor(cfg.speed * speedMul))
+                            local flown, why = flyTo(CP[nextCp], off, cfg.speed * speedMul, force)
+                            if flown then
                                 try = try + 1
                                 fails = 0
                                 local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
                                 relock()
+                                if not hit then
+                                    log("mendarat di CP " .. nextCp .. " tapi CP belum naik (coba #" .. try .. ")")
+                                end
                                 if hit then
                                     try = 0
                                     lastProgress = os.clock()
+                                    log("CP " .. nextCp .. " kesentuh, jeda " .. cfg.delay .. " detik")
                                     sleep(cfg.delay) -- jeda hanya sekali per CP
                                     lastProgress = os.clock()
                                 end
                             else
                                 -- terbang gagal (ditarik balik / jatuh / timeout)
                                 fails = fails + 1
+                                log("terbang gagal: " .. tostring(why) .. " (gagal ke-" .. fails .. ")")
+                                if tostring(why):find("ditarik") then
+                                    speedMul = math.max(0.35, speedMul * 0.7)
+                                    log("server narik balik -> kecepatan diturunkan ke " .. math.floor(speedMul * 100) .. "%")
+                                end
                                 if fails >= 3 then
                                     fails = 0
                                     teleport(cp >= 1 and CP[cp] or BASE, OFFSETS[1])
