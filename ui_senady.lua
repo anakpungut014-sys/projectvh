@@ -1041,6 +1041,8 @@ end
 local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
     local isOpen = false
     local selectedValue = default or items[1] or "Choose..."
+    local optRefs = {}
+    local applySelected
 
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H)
@@ -1245,6 +1247,14 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
             _G.VRILZ_DropdownCloseOverlay.Visible = true
         end
 
+        -- langsung scroll ke item yang sedang dipilih
+        for idx, it in ipairs(items) do
+            if it == selectedValue then
+                listFrame.CanvasPosition = Vector2.new(0, math.max(0, idx - 2) * (itemHeight + 2))
+                break
+            end
+        end
+
         _G.VRILZ_DropdownActive = {
             close = closeList,
             listFrame = listFrame,
@@ -1331,6 +1341,8 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
             end
         end)
 
+        optRefs[item] = { opt = opt, name = nameLbl, grad = nameGradient, stroke = optStroke }
+
         if item == selectedValue then
             opt.BackgroundColor3 = C.Accent
             nameLbl.TextColor3 = Color3.new(1, 1, 1)
@@ -1361,12 +1373,42 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         opt.MouseButton1Click:Connect(function()
             selectedValue = item
             selectedLbl.Text = item
+            applySelected()
             closeList()
             if onSelect then onSelect(item) end
         end)
     end
     
-    return container
+    applySelected = function()
+        for name, r in pairs(optRefs) do
+            if name == selectedValue then
+                r.opt.BackgroundColor3 = C.Accent
+                r.name.TextColor3 = Color3.new(1, 1, 1)
+                r.name.TextStrokeColor3 = C.Accent2
+                r.name.TextStrokeTransparency = 0.3
+                r.stroke.Transparency = 0.15
+                r.grad.Enabled = false
+            else
+                r.opt.BackgroundColor3 = C.Surface3
+                r.name.TextColor3 = C.Text
+                r.name.TextStrokeTransparency = 1
+                r.stroke.Transparency = 1
+                r.grad.Enabled = true
+            end
+        end
+    end
+
+    local api = {}
+    function api.Set(v, fire)
+        if v == nil or v == selectedValue then return end
+        selectedValue = v
+        selectedLbl.Text = v
+        applySelected()
+        if fire and onSelect then onSelect(v) end
+    end
+    function api.Get() return selectedValue end
+
+    return container, api
 end
 
 -- ====== DROPDOWN MULTI-SELECT (NONE LOGIC) ======
@@ -5035,62 +5077,47 @@ do
             return b
         end
 
-        -- SPEED
-        local SPEEDS, speed = { "Low", "Medium", "High" }, 2
-        local speedBtn = button(content, 2, CFG.ACTION_H)
-        speedBtn.Text = "Speed: Medium"
-        speedBtn.MouseButton1Click:Connect(function()
-            speed = speed % #SPEEDS + 1
-            speedBtn.Text = "Speed: " .. SPEEDS[speed]
-            if Shared then Shared.AutoSummit_Speed = SPEEDS[speed] end
-        end)
-
-        -- DROPDOWN CP
-        local ddOpen, ddCurrent = false, 0
-        local ddMain = button(content, 3, CFG.DROPDOWN_H)
-
-        local ddList = Instance.new("ScrollingFrame")
-        ddList.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_ITEM * 5)
-        ddList.BackgroundTransparency = 1
-        ddList.BorderSizePixel = 0
-        ddList.ScrollBarThickness = 3
-        ddList.CanvasSize = UDim2.new(0, 0, 0, TOTAL_CP * (CFG.DROPDOWN_ITEM + 2))
-        ddList.LayoutOrder = 4
-        ddList.ZIndex = 4
-        ddList.Visible = false
-        ddList.Parent = content
-        local layout = Instance.new("UIListLayout", ddList)
-        layout.SortOrder = Enum.SortOrder.LayoutOrder
-        layout.Padding = UDim.new(0, 2)
-
-        local items = {}
-        for i = 1, TOTAL_CP do
-            items[i] = button(ddList, i, CFG.DROPDOWN_ITEM)
+        local function fieldLabel(text, order)
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, 0, 0, 16)
+            lbl.BackgroundTransparency = 1
+            lbl.Text = text
+            lbl.TextColor3 = C.Muted
+            lbl.Font = Enum.Font.GothamSemibold
+            lbl.TextSize = CFG.FONT_MUTED
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+            lbl.LayoutOrder = order
+            lbl.ZIndex = 3
+            lbl.Parent = content
+            registerTheme(lbl, "Muted", "TextColor3")
+            return lbl
         end
 
-        local function update(cp)
-            ddCurrent = cp
-            ddMain.Text = (cp > 0 and ("CP " .. cp) or "Basecamp") .. (ddOpen and "  ▲" or "  ▼")
-            for i, item in ipairs(items) do
-                item.Text = (i < cp and "✅ " or (i == cp and "📍 " or "")) .. "CP " .. i
-                item.BackgroundColor3 = i == cp and C.Accent or C.Surface3
-            end
-        end
-
-        ddMain.MouseButton1Click:Connect(function()
-            ddOpen = not ddOpen
-            ddList.Visible = ddOpen
-            update(ddCurrent)
-            if ddOpen then
-                ddList.CanvasPosition = Vector2.new(0, math.max(0, ddCurrent - 3) * (CFG.DROPDOWN_ITEM + 2))
-            end
+        -- SPEED (dropdown, bukan tombol yang diputar-putar)
+        fieldLabel("Speed:", 2)
+        local speedDD = makeDropdownGlobal(content, { "Low", "Medium", "High" }, "Medium", function(v)
+            if Shared then Shared.AutoSummit_Speed = v end
         end)
-        update(0)
+        speedDD.LayoutOrder = 3
+        if Shared then Shared.AutoSummit_Speed = "Medium" end
 
+        -- CHECKPOINT (dropdown tema yang sama, ikut posisi CP dari Features)
+        fieldLabel("Checkpoint:", 4)
+        local cpItems = { "Basecamp" }
+        for i = 1, TOTAL_CP do cpItems[#cpItems + 1] = "CP " .. i end
+        local function cpName(cp) return cp > 0 and ("CP " .. cp) or "Basecamp" end
+
+        local cpDD, cpApi = makeDropdownGlobal(content, cpItems, "Basecamp", nil)
+        cpDD.LayoutOrder = 5
+
+        local ddCurrent = 0
         task.spawn(function()
             while content.Parent do
                 local cp = Shared and Shared.AutoSummit_CP
-                if cp and cp ~= ddCurrent then update(cp) end
+                if type(cp) == "number" and cp ~= ddCurrent then
+                    ddCurrent = cp
+                    cpApi.Set(cpName(cp), false)
+                end
                 task.wait(0.3)
             end
         end)
