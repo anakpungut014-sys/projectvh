@@ -346,17 +346,17 @@ local function buildTitle()
                 task.wait(0.12)
                 if not Shared.ShowTitle then
                     idx = 1
-                    continue
-                end
-                local colors = getTitleColors()
-                if titleGuiRef and titleGuiRef.Parent then
-                    local label = titleGuiRef:FindFirstChild("TitleLabel")
-                    if label then
-                        label.TextColor3 = colors[idx]
+                else
+                    local colors = getTitleColors()
+                    if titleGuiRef and titleGuiRef.Parent then
+                        local label = titleGuiRef:FindFirstChild("TitleLabel")
+                        if label then
+                            label.TextColor3 = colors[idx]
+                        end
                     end
+                    idx = idx + 1
+                    if idx > #colors then idx = 1 end
                 end
-                idx = idx + 1
-                if idx > #colors then idx = 1 end
             end
         end)
     end
@@ -4783,8 +4783,8 @@ ic.Image = "rbxassetid://" .. rawId
     end
 
     -- Update visual semua tab
-    for n, x in pairs(navs) do
-        if not x or not x.btn or not x.btn.Parent then continue end
+    for n, x in pairs(navs) do repeat
+        if not x or not x.btn or not x.btn.Parent then break end
 
         local isActive = (n == id)
 
@@ -4835,7 +4835,7 @@ ic.Image = "rbxassetid://" .. rawId
             end
             if x.lbl then x.lbl.TextColor3 = Color3.fromRGB(255, 240, 220) end
         end
-    end
+    until true end
 end
                 btn.MouseButton1Click:Connect(function()
             local ok, err = pcall(switchTo)
@@ -10192,9 +10192,9 @@ task.spawn(function()
 
     local function clock(s)
         if s >= 3600 then
-            return string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60)
+            return string.format("%d:%02d:%02d", math.floor(s / 3600), math.floor((s % 3600) / 60), s % 60)
         end
-        return string.format("%02d:%02d", s // 60, s % 60)
+        return string.format("%02d:%02d", math.floor(s / 60), s % 60)
     end
 
     -- logo crest VrilzHub (sama persis dengan website), ditanam sebagai PNG
@@ -10324,10 +10324,10 @@ task.spawn(function()
         for ch in data:gmatch("[%w%+/]") do
             buf, bits = buf * 64 + map[ch], bits + 6
             if bits >= 8 then
-                bits -= 8
+                bits = bits - 8
                 local byte = math.floor(buf / 2 ^ bits)
                 out[#out + 1] = string.char(byte)
-                buf -= byte * 2 ^ bits
+                buf = buf - byte * 2 ^ bits
             end
         end
         return table.concat(out)
