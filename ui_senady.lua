@@ -5277,12 +5277,15 @@ do
         local ddCurrent = 0
         task.spawn(function()
             while content.Parent do
-                local cp = Shared and Shared.AutoSummit_CP
+                -- baca langsung dari leaderstats supaya selalu sama (cadangan: Shared)
+                local ls = LocalPlayer and LocalPlayer:FindFirstChild("leaderstats")
+                local lv = ls and ls:FindFirstChild("CP")
+                local cp = lv and tonumber(lv.Value) or (Shared and Shared.AutoSummit_CP)
                 if type(cp) == "number" and cp ~= ddCurrent then
                     ddCurrent = cp
                     cpApi.Set(cpName(cp), false)
                 end
-                task.wait(0.3)
+                task.wait(0.15)
             end
         end)
     end)()
