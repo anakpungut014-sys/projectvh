@@ -3896,10 +3896,6 @@ local animeBgCorner = Instance.new("UICorner")
 animeBgCorner.CornerRadius = UDim.new(0, 0)
 animeBgCorner.Parent = animeBg
 
-    local shadowCorner = Instance.new("UICorner")
-    shadowCorner.CornerRadius = UDim.new(0, 0)
-    shadowCorner.Parent = shadow
-
     local bevel = Instance.new("Frame")
     bevel.Name = "WindowBevel"
     bevel.Size = UDim2.new(1, -2, 1, -2)
@@ -4701,25 +4697,6 @@ if isAsset then
         navs[id] = {btn = btn, ic = ic, lbl = nil, isAsset = true, box = iconBox}
     end
 
--- ⭐ FIX: pakai ID asli langsung (sudah ID Image, bukan Decal)
-local rawId = tostring(icon):gsub("%D", "")
-ic.Image = "rbxassetid://" .. rawId
-
-            if CFG.TAB_SHOW_LABEL then
-                local lbl = Instance.new("TextLabel")
-                lbl.Size = UDim2.new(1, -44, 1, 0)
-                lbl.Position = UDim2.fromOffset(42, 0)
-                lbl.BackgroundTransparency = 1
-                lbl.Text = label
-                lbl.TextColor3 = C.Muted
-                lbl.TextSize = CFG.FONT_LABEL
-                lbl.Font = Enum.Font.GothamSemibold
-                lbl.TextXAlignment = Enum.TextXAlignment.Left
-                lbl.ZIndex = 6
-                lbl.Parent = btn
-                registerTheme(lbl, "Muted", "TextColor3")
-            else
-            end
         else
             -- Mode lama (Emoji / Teks)
             local ic = Instance.new("TextLabel")
@@ -5793,6 +5770,7 @@ end
         -- Gradient halus · Glow subtle · Simetris · Elegan
         -- ============================================================
         do
+          local function buildLiveChat()
             local liveChatPage = Instance.new("Frame")
             liveChatPage.Name = "LiveChat"
             liveChatPage.Size = UDim2.fromScale(1, 1)
@@ -7354,6 +7332,10 @@ end
 ChatClient.isVisible = function()
     return chatShown and liveChatPage.Visible and main.Visible
 end
+          end -- buildLiveChat
+
+          local okLC, errLC = pcall(buildLiveChat)
+          if not okLC then warn("[VRILZ LiveChat] " .. tostring(errLC)) end
     end
 
 registerTab("Info", "129516985087314", "Info", true)
