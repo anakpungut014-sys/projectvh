@@ -5210,6 +5210,87 @@ do
     end)
 end
 
+-- TAB AUTO SUMMIT
+do
+    local summitPage, summitLeft = createTwoColumnPage("Summit")
+    pages.Summit = summitPage
+
+    -- ====== AUTO SUMMIT (UI saja) ======
+    ;(function()
+        local _, content = makeCard(summitLeft, "⛰️ AUTO SUMMIT", 0)
+        local TOTAL_CP = 30
+
+        local toggle = makeToggle(content, "Auto Summit", false, function(v)
+            if Shared then Shared.AutoSummit_Enabled = v end
+            notify(v and "⛰️ Auto Summit: ON" or "⛰️ Auto Summit: OFF", v and "success" or "info")
+        end, "AutoSummit_Enabled")
+        toggle.frame.LayoutOrder = 1
+
+        local function button(parent, order, height)
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, height)
+            b.BackgroundColor3 = C.Surface3
+            b.BorderSizePixel = 0
+            b.TextColor3 = C.Text
+            b.Font = Enum.Font.GothamSemibold
+            b.TextSize = CFG.FONT_LABEL
+            b.LayoutOrder = order
+            b.ZIndex = 4
+            b.Parent = parent
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+            return b
+        end
+
+        local function fieldLabel(text, order)
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, 0, 0, 16)
+            lbl.BackgroundTransparency = 1
+            lbl.Text = text
+            lbl.TextColor3 = C.Muted
+            lbl.Font = Enum.Font.GothamSemibold
+            lbl.TextSize = CFG.FONT_MUTED
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+            lbl.LayoutOrder = order
+            lbl.ZIndex = 3
+            lbl.Parent = content
+            registerTheme(lbl, "Muted", "TextColor3")
+            return lbl
+        end
+
+        -- SPEED (dropdown, bukan tombol yang diputar-putar)
+        fieldLabel("Speed:", 2)
+        local speedDD = makeDropdownGlobal(content, { "Low", "Medium", "High" }, "Medium", function(v)
+            if Shared then Shared.AutoSummit_Speed = v end
+        end)
+        speedDD.LayoutOrder = 3
+        if Shared then Shared.AutoSummit_Speed = "Medium" end
+
+        -- CHECKPOINT (dropdown tema yang sama, ikut posisi CP dari Features)
+        fieldLabel("Checkpoint:", 4)
+        local cpItems = { "Basecamp" }
+        for i = 1, TOTAL_CP do cpItems[#cpItems + 1] = "CP " .. i end
+        local function cpName(cp) return cp > 0 and ("CP " .. cp) or "Basecamp" end
+
+        local cpDD, cpApi = makeDropdownGlobal(content, cpItems, "Basecamp", nil)
+        cpDD.LayoutOrder = 5
+
+        local ddCurrent = 0
+        task.spawn(function()
+            while content.Parent do
+                -- baca langsung dari leaderstats supaya selalu sama (cadangan: Shared)
+                local ls = LocalPlayer and LocalPlayer:FindFirstChild("leaderstats")
+                local lv = ls and ls:FindFirstChild("CP")
+                local cp = lv and tonumber(lv.Value) or (Shared and Shared.AutoSummit_CP)
+                if type(cp) == "number" and cp ~= ddCurrent then
+                    ddCurrent = cp
+                    cpApi.Set(cpName(cp), false)
+                end
+                task.wait(0.15)
+            end
+        end)
+    end)()
+end
+
 -- TAB AUTO FISH
 do
     local fishPage, fishLeft = createTwoColumnPage("Fishing")
@@ -7276,6 +7357,7 @@ end
     end
 
 registerTab("Info", "129516985087314", "Info", true)
+registerTab("Summit", "85209430814229", "Auto Summit", true)
 registerTab("Fishing", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
