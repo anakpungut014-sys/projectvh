@@ -423,9 +423,9 @@ end
 
         -- terbang: kecepatan (studs per detik); jeda (detik) hanya sekali setelah tiap CP kesentuh
         local STEPS = {
-            Low    = { speed = 100, delay = 8 },
-            Medium = { speed = 150, delay = 5 },
-            High   = { speed = 250, delay = 3 },
+            Low    = { speed = 200, delay = 8 },
+            Medium = { speed = 300, delay = 5 },
+            High   = { speed = 500, delay = 3 },
         }
         local FLY_HEIGHT = 300 -- naik setinggi ini di atas titik tertinggi (start/tujuan) sebelum melaju
         local on = false
@@ -485,7 +485,6 @@ end
                 hum.PlatformStand = true
             end
             if hrp then
-                hrp.Anchored = true
                 hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
             end
         end
@@ -504,24 +503,18 @@ end
             saved = {}
         end
 
-        -- buka kunci sebentar supaya CP bisa tersentuh, lalu kunci lagi
-        local function openLock()
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if hrp then hrp.Anchored = false end
-        end
+        -- tidak ada lagi anchor/unanchor (itu yang bikin karakter kayak dipukul).
+        -- Karakter ditahan dengan menggeser CFrame tiap frame saat terbang; saat mendarat dibiarkan
+        -- jatuh pelan dan rebah di CP.
+        local function openLock() end
         local function relock()
-            if not enabled() then return end
             local char = LocalPlayer.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                hrp.Anchored = true
-            end
+            if hrp then hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end
         end
 
         -- terbang mulus ke tujuan: naik tinggi -> melaju lurus -> turun mendarat di CP.
-        -- Posisi dikunci (Anchored) dan digeser tiap frame, jadi tidak jatuh dan tidak patah-patah.
+        -- Posisi digeser tiap frame (kecepatan di-nol-kan), jadi tidak jatuh, tidak patah-patah, tanpa anchor.
         -- return true kalau sudah mendarat di tujuan (kunci dibuka, caller yang kunci lagi)
         local function flyTo(p, offset, speed)
             if not enabled() then return false end
@@ -552,7 +545,6 @@ end
                 total = total + seg[i]
             end
 
-            root.Anchored = true
             local dist, lastStream = 0, 0
             while dist < total do
                 local dt = RunService.Heartbeat:Wait()
@@ -580,8 +572,7 @@ end
                 root.CFrame = CFrame.new(pos)
             end
 
-            openLock() -- mendarat di CP: buka kunci supaya kesentuh
-            return teleport(p, offset)
+            return teleport(p, offset) -- mendarat di CP, lalu jatuh pelan dan kesentuh
         end
 
         local env = (getgenv and getgenv()) or _G
