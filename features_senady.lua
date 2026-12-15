@@ -421,7 +421,12 @@ end
             Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
         }
 
-        local DELAY = { Low = 3, Medium = 2, High = 1 }
+        -- tp per step: jarak tiap step (studs) dan jeda antar step (detik)
+        local STEPS = {
+            Low    = { studs = 50,  delay = 8 },
+            Medium = { studs = 80,  delay = 5 },
+            High   = { studs = 100, delay = 3 },
+        }
         local on = false
 
         local function stat(name)
@@ -452,6 +457,39 @@ end
             return check()
         end
 
+        local function enabled()
+            local S = _G.VRILZ_UI_Shared
+            return S and S.AutoSummit_Enabled == true
+        end
+
+        -- tidur yang langsung berhenti kalau Auto Summit dimatikan
+        local function sleep(t)
+            local stop = os.clock() + t
+            while enabled() and os.clock() < stop do task.wait(0.1) end
+        end
+
+        -- maju satu step ke arah tujuan (lurus dari posisi sekarang).
+        -- return: ok, sampai  (sampai = true kalau step ini mendarat tepat di tujuan)
+        local function stepToward(p, offset, studs)
+            if not enabled() then return false, false end
+            local char = LocalPlayer.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root then return false, false end
+
+            local target = Vector3.new(p[1], p[2], p[3]) + (offset or OFFSETS[1])
+            local diff = target - root.Position
+            if diff.Magnitude <= studs then
+                return teleport(p, offset), true
+            end
+
+            local pos = root.Position + diff.Unit * studs
+            pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 5) end)
+            if not enabled() or not root.Parent then return false, false end
+            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            root.CFrame = CFrame.new(pos)
+            return true, false
+        end
+
         local env = (getgenv and getgenv()) or _G
         env.VH_SummitToken = (env.VH_SummitToken or 0) + 1
         local token = env.VH_SummitToken
@@ -468,23 +506,32 @@ end
                 if not on then
                     try = 0
                 elseif cp and total then
+                    local cfg = STEPS[S.AutoSummit_Speed] or STEPS.Medium
+                    local off = OFFSETS[try % #OFFSETS + 1]
+
                     if cp >= #CP then
-                        try = try + 1
-                        if teleport(SUMMIT, OFFSETS[(try - 1) % #OFFSETS + 1])
+                        -- CP 30: tp instan ke puncak (balik ke CP 0), lalu instan ke basecamp
+                        if teleport(SUMMIT, off)
                             and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3) then
                             try = 0
-                            task.wait(2)
+                            sleep(2)
                             teleport(BASE)
-                            task.wait(3)
+                            sleep(3)
+                        else
+                            try = try + 1
                         end
                     else
-                        -- CP yang sama diulang sampai leaderstats naik
+                        -- tp per step menuju CP berikutnya; CP yang sama diulang sampai leaderstats naik
                         local nextCp = cp + 1
-                        try = try + 1
-                        if teleport(CP[nextCp], OFFSETS[(try - 1) % #OFFSETS + 1])
-                            and waitFor(function() return (stat("CP") or 0) >= nextCp end, 2) then
-                            try = 0
-                            task.wait(DELAY[S.AutoSummit_Speed] or DELAY.Medium)
+                        local ok, arrived = stepToward(CP[nextCp], off, cfg.studs)
+                        if ok and arrived then
+                            try = try + 1
+                            if waitFor(function() return (stat("CP") or 0) >= nextCp end, 2) then
+                                try = 0
+                                sleep(cfg.delay)
+                            end
+                        elseif ok then
+                            sleep(cfg.delay)
                         end
                     end
                 end
