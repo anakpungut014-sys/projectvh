@@ -234,7 +234,7 @@ function Features.startAutoFish()
             local ev = RS.FishingSystem:FindFirstChild("CatchResult")
             if ev and ev:IsA("RemoteEvent") then
                 track(ev.OnClientEvent:Connect(function()
-                    caught += 1
+                    caught = caught + 1
                     Shared.AutoFish_Caught = caught
                 end))
             end
@@ -487,6 +487,9 @@ end
         if not sent then print(line) end
     end
 
+    local stage = "idle"    -- tahap terakhir yang sedang jalan (buat diagnosa macet)
+    local beat = os.clock() -- detak terakhir loop utama
+
     local function enabled()
         local S = _G.VRILZ_UI_Shared
         return S and S.AutoSummit_Enabled == true
@@ -500,11 +503,13 @@ end
 
     -- tidur yang langsung berhenti kalau Auto Summit dimatikan
     local function sleep(t)
+        stage = "jeda"
         local stop = os.clock() + t
         while enabled() and os.clock() < stop do task.wait(0.1) end
     end
 
     local function waitFor(check, timeout)
+        stage = "tunggu CP naik"
         local stop = os.clock() + timeout
         while enabled() and os.clock() < stop do
             if check() then return true end
@@ -562,9 +567,22 @@ end
     end
 
     -- tp langsung (muat area dulu supaya tidak jatuh)
+    -- minta game muat area, tapi TIDAK pernah menahan loop lebih dari maxWait detik
+    -- (RequestStreamAroundAsync bisa nyangkut lama; itu yang bikin macet di tengah jalan)
+    local function streamAt(pos, maxWait)
+        local done = false
+        task.spawn(function()
+            pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, maxWait) end)
+            done = true
+        end)
+        local stop = os.clock() + maxWait
+        while not done and os.clock() < stop and enabled() do task.wait(0.05) end
+    end
+
     local function teleport(p, offset)
+        stage = "teleport (muat area)"
         local target = Vector3.new(p[1], p[2], p[3])
-        pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
+        streamAt(target, 3)
         if not enabled() then return false end
         local _, root = getParts() -- ambil ulang, karakter bisa saja respawn selagi streaming
         if not root or not root.Parent then return false end
@@ -584,6 +602,7 @@ end
         end
         if total <= 0 then return true end
 
+        stage = "terbang"
         local deadline = os.clock() + total / speed + 8
         local dist, lastStream, lastSet = 0, 0, nil
         while dist < total do
@@ -620,6 +639,7 @@ end
 
     -- tahan posisi di ketinggian sambil menunggu area tujuan ke-load
     local function streamHold(root, hum, holdPos, target, yaw)
+        stage = "tahan di atas CP (muat area)"
         local done = false
         task.spawn(function()
             pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 5) end)
@@ -704,15 +724,21 @@ end
     end)
 
     -- ===== loop utama =====
-    task.spawn(function()
+    local gen = 0
+    local startLoop
+    startLoop = function()
+        gen = gen + 1
+        local myGen = gen
+        task.spawn(function()
         local try, fails, recoveries = 0, 0, 0
         local speedMul = 1 -- turun otomatis kalau server narik balik
         local wasOn = false
         local lastCp, lastTotal = nil, nil
         local lastProgress = os.clock()
 
-        while env.VH_SummitToken == token do
+        while env.VH_SummitToken == token and myGen == gen do
             task.wait(0.2)
+            beat = os.clock()
             local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
             local on = (S and S.AutoSummit_Enabled) == true
             local cp, total = stat("CP"), stat("SUMMIT")
@@ -810,6 +836,22 @@ end
                         end
                     end
                 end
+            end
+        end
+        end)
+    end
+    startLoop()
+
+    -- watchdog terpisah: kalau loop utama sendiri nyangkut (mis. request stream tidak kembali),
+    -- loop lama ditinggal dan loop baru dijalankan
+    task.spawn(function()
+        while env.VH_SummitToken == token do
+            task.wait(1)
+            if enabled() and os.clock() - beat > 15 then
+                log("LOOP NYANGKUT di tahap '" .. stage .. "' > 15 detik -> restart loop")
+                beat = os.clock()
+                pcall(relock)
+                startLoop()
             end
         end
     end)
