@@ -421,7 +421,7 @@ end
             Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
         }
 
-        -- tp per step: jarak tiap step (studs) dan jeda antar step (detik)
+        -- tp per step: jarak tiap step (studs); jeda (detik) hanya sekali setelah tiap CP kesentuh
         local STEPS = {
             Low    = { studs = 50,  delay = 8 },
             Medium = { studs = 80,  delay = 5 },
@@ -595,11 +595,10 @@ end
                             relock()
                             if hit then
                                 try = 0
-                                sleep(cfg.delay)
+                                sleep(cfg.delay) -- jeda hanya sekali per CP
                             end
-                        elseif ok then
-                            sleep(cfg.delay)
                         end
+                        -- step biasa (belum sampai CP): lanjut langsung, tanpa jeda
                     end
                 end
             end
