@@ -445,7 +445,8 @@ end
             pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 5) end)
             if not on or not root.Parent then return false end
             root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            root.CFrame = CFrame.new(target + (offset or OFFSETS[1]))
+            local _, yaw = root.CFrame:ToOrientation()
+            root.CFrame = CFrame.new(target + (offset or OFFSETS[1])) * CFrame.Angles(0, yaw, 0)
             return true
         end
 
@@ -482,7 +483,6 @@ end
                 if saved.jump == nil then saved.jump = hum.JumpPower end
                 hum.WalkSpeed = 0
                 hum.JumpPower = 0
-                hum.PlatformStand = true
             end
             if hrp then
                 hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
@@ -505,7 +505,7 @@ end
 
         -- tidak ada lagi anchor/unanchor (itu yang bikin karakter kayak dipukul).
         -- Karakter ditahan dengan menggeser CFrame tiap frame saat terbang; saat mendarat dibiarkan
-        -- jatuh pelan dan rebah di CP.
+        -- jatuh pelan dan berdiri tegak di CP.
         local function openLock() end
         local function relock()
             local char = LocalPlayer.Character
@@ -545,6 +545,7 @@ end
                 total = total + seg[i]
             end
 
+            local _, yaw = root.CFrame:ToOrientation()
             local dist, lastStream = 0, 0
             while dist < total do
                 local dt = RunService.Heartbeat:Wait()
@@ -569,7 +570,7 @@ end
                 end
 
                 root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                root.CFrame = CFrame.new(pos)
+                root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
             end
 
             return teleport(p, offset) -- mendarat di CP, lalu jatuh pelan dan kesentuh
