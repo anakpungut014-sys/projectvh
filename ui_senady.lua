@@ -5004,6 +5004,99 @@ do
     end)
 end
 
+-- TAB AUTO SUMMIT
+do
+    local summitPage, summitLeft = createTwoColumnPage("Summit")
+    pages.Summit = summitPage
+
+    -- ====== AUTO SUMMIT (UI saja) ======
+    ;(function()
+        local _, content = makeCard(summitLeft, "⛰️ AUTO SUMMIT", 0)
+        local TOTAL_CP = 30
+
+        local toggle = makeToggle(content, "Auto Summit", false, function(v)
+            if Shared then Shared.AutoSummit_Enabled = v end
+            notify(v and "⛰️ Auto Summit: ON" or "⛰️ Auto Summit: OFF", v and "success" or "info")
+        end, "AutoSummit_Enabled")
+        toggle.frame.LayoutOrder = 1
+
+        local function button(parent, order, height)
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, height)
+            b.BackgroundColor3 = C.Surface3
+            b.BorderSizePixel = 0
+            b.TextColor3 = C.Text
+            b.Font = Enum.Font.GothamSemibold
+            b.TextSize = CFG.FONT_LABEL
+            b.LayoutOrder = order
+            b.ZIndex = 4
+            b.Parent = parent
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+            return b
+        end
+
+        -- SPEED
+        local SPEEDS, speed = { "Low", "Medium", "High" }, 2
+        local speedBtn = button(content, 2, CFG.ACTION_H)
+        speedBtn.Text = "Speed: Medium"
+        speedBtn.MouseButton1Click:Connect(function()
+            speed = speed % #SPEEDS + 1
+            speedBtn.Text = "Speed: " .. SPEEDS[speed]
+            if Shared then Shared.AutoSummit_Speed = SPEEDS[speed] end
+        end)
+
+        -- DROPDOWN CP
+        local ddOpen, ddCurrent = false, 0
+        local ddMain = button(content, 3, CFG.DROPDOWN_H)
+
+        local ddList = Instance.new("ScrollingFrame")
+        ddList.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_ITEM * 5)
+        ddList.BackgroundTransparency = 1
+        ddList.BorderSizePixel = 0
+        ddList.ScrollBarThickness = 3
+        ddList.CanvasSize = UDim2.new(0, 0, 0, TOTAL_CP * (CFG.DROPDOWN_ITEM + 2))
+        ddList.LayoutOrder = 4
+        ddList.ZIndex = 4
+        ddList.Visible = false
+        ddList.Parent = content
+        local layout = Instance.new("UIListLayout", ddList)
+        layout.SortOrder = Enum.SortOrder.LayoutOrder
+        layout.Padding = UDim.new(0, 2)
+
+        local items = {}
+        for i = 1, TOTAL_CP do
+            items[i] = button(ddList, i, CFG.DROPDOWN_ITEM)
+        end
+
+        local function update(cp)
+            ddCurrent = cp
+            ddMain.Text = (cp > 0 and ("CP " .. cp) or "Basecamp") .. (ddOpen and "  ▲" or "  ▼")
+            for i, item in ipairs(items) do
+                item.Text = (i < cp and "✅ " or (i == cp and "📍 " or "")) .. "CP " .. i
+                item.BackgroundColor3 = i == cp and C.Accent or C.Surface3
+            end
+        end
+
+        ddMain.MouseButton1Click:Connect(function()
+            ddOpen = not ddOpen
+            ddList.Visible = ddOpen
+            update(ddCurrent)
+            if ddOpen then
+                ddList.CanvasPosition = Vector2.new(0, math.max(0, ddCurrent - 3) * (CFG.DROPDOWN_ITEM + 2))
+            end
+        end)
+        update(0)
+
+        task.spawn(function()
+            while content.Parent do
+                local cp = Shared and Shared.AutoSummit_CP
+                if cp and cp ~= ddCurrent then update(cp) end
+                task.wait(0.3)
+            end
+        end)
+    end)()
+end
+
 -- TAB AUTO FISH
 do
     local fishPage, fishLeft = createTwoColumnPage("Fishing")
@@ -7070,6 +7163,7 @@ end
     end
 
 registerTab("Info", "129516985087314", "Info", true)
+registerTab("Summit", "85209430814229", "Auto Summit", true)
 registerTab("Fishing", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
