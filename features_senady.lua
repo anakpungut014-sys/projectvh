@@ -398,6 +398,100 @@ function Features.startAutoFish()
     end)
 end
 
+-- ====== AUTO SUMMIT SENADY (taruh di file Features) ======
+;(function()
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+        -- posisi hasil scan: CP 1 sampai CP 30
+        local CP = {
+            {59.1,17.8,1390.3}, {120.3,119.2,2439.2}, {-180.3,223.9,3255.1}, {-1064.1,364.3,3595.2},
+            {-1371.2,530.5,4275.8}, {-1509.3,770.5,4977.0}, {-2162.6,736.5,6090.2}, {-3324.7,762.0,6255.7},
+            {-3247.5,738.7,6921.7}, {-2923.6,848.7,7659.9}, {-2931.3,853.8,8547.2}, {-3306.3,929.4,9274.6},
+            {-3467.7,1023.5,9895.3}, {-3491.6,1018.6,10609.6}, {-3672.7,1043.8,11338.3}, {-3943.8,1117.4,12259.4},
+            {-4000.3,1118.7,13155.1}, {-3995.7,1280.7,13976.5}, {-4344.7,1274.3,14980.2}, {-4741.0,1323.3,15904.3},
+            {-4734.1,1318.0,16871.6}, {-4960.2,1394.3,17448.2}, {-5239.2,1534.8,18085.0}, {-5335.6,1743.0,18656.7},
+            {-5377.9,1737.4,19748.5}, {-5423.3,1845.9,20447.4}, {-5699.5,1934.9,20915.1}, {-5716.7,1971.0,21175.1},
+            {-6568.9,1979.3,21206.8}, {-6641.2,2064.8,21798.4},
+        }
+        local SUMMIT = {-6631.3, 2224.8, 22369.4}
+        local BASE = {49.6, 24.4, 1381.2}
+
+        local OFFSETS = {
+            Vector3.new(0, 3, 0), Vector3.new(0, 1, 0), Vector3.new(4, 2, 0),
+            Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
+        }
+
+        local DELAY = { Low = 3, Medium = 2, High = 1 }
+        local on = false
+
+        local function stat(name)
+            local ls = LocalPlayer:FindFirstChild("leaderstats")
+            local v = ls and ls:FindFirstChild(name)
+            return v and tonumber(v.Value)
+        end
+
+        local function teleport(p, offset)
+            local char = LocalPlayer.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root then return false end
+            local target = Vector3.new(p[1], p[2], p[3])
+            -- muat area tujuan dulu supaya tidak jatuh
+            pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 5) end)
+            if not on or not root.Parent then return false end
+            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            root.CFrame = CFrame.new(target + (offset or OFFSETS[1]))
+            return true
+        end
+
+        local function waitFor(check, timeout)
+            local stop = os.clock() + timeout
+            while on and _G.VRILZ_UI_Shared.AutoSummit_Enabled and os.clock() < stop do
+                if check() then return true end
+                task.wait(0.1)
+            end
+            return check()
+        end
+
+        local env = (getgenv and getgenv()) or _G
+        env.VH_SummitToken = (env.VH_SummitToken or 0) + 1
+        local token = env.VH_SummitToken
+
+        task.spawn(function()
+            local try = 0
+            while env.VH_SummitToken == token do
+                task.wait(0.2)
+                local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
+                on = (S and S.AutoSummit_Enabled) == true
+                local cp, total = stat("CP"), stat("SUMMIT")
+                if S then S.AutoSummit_CP = cp end
+
+                if not on then
+                    try = 0
+                elseif cp and total then
+                    if cp >= #CP then
+                        try = try + 1
+                        if teleport(SUMMIT, OFFSETS[(try - 1) % #OFFSETS + 1])
+                            and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3) then
+                            try = 0
+                            task.wait(2)
+                            teleport(BASE)
+                            task.wait(3)
+                        end
+                    else
+                        -- CP yang sama diulang sampai leaderstats naik
+                        local nextCp = cp + 1
+                        try = try + 1
+                        if teleport(CP[nextCp], OFFSETS[(try - 1) % #OFFSETS + 1])
+                            and waitFor(function() return (stat("CP") or 0) >= nextCp end, 2) then
+                            try = 0
+                            task.wait(DELAY[S.AutoSummit_Speed] or DELAY.Medium)
+                        end
+                    end
+                end
+            end
+        end)
+end)()
+
 -- ============================================================
 -- FEATURES.INIT
 -- ============================================================
