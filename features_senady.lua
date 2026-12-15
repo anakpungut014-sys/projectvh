@@ -421,6 +421,15 @@ end
             Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
         }
 
+        -- offset pendaratan: 6 pola awal, lalu cincin makin lebar (radius 6..30) kalau CP tidak mau naik
+        local function offsetFor(n)
+            if n < #OFFSETS then return OFFSETS[n + 1] end
+            local k = n - #OFFSETS
+            local ang = math.rad(k * 60)
+            local radius = math.min(6 + math.floor(k / 6) * 4, 30)
+            return Vector3.new(math.cos(ang) * radius, 3, math.sin(ang) * radius)
+        end
+
         -- terbang: kecepatan (studs per detik); jeda (detik) hanya sekali setelah tiap CP kesentuh
         local STEPS = {
             Low    = { speed = 200, delay = 8 },
@@ -516,7 +525,7 @@ end
         -- terbang mulus ke tujuan: naik tinggi -> melaju lurus -> turun mendarat di CP.
         -- Posisi digeser tiap frame (kecepatan di-nol-kan), jadi tidak jatuh, tidak patah-patah, tanpa anchor.
         -- return true kalau sudah mendarat di tujuan (kunci dibuka, caller yang kunci lagi)
-        local function flyTo(p, offset, speed)
+        local function flyTo(p, offset, speed, force)
             if not enabled() then return false end
             local char = LocalPlayer.Character
             local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -527,7 +536,7 @@ end
             local start = root.Position
 
             -- sudah dekat (mis. ulang di CP yang sama): langsung pasang, tidak perlu terbang lagi
-            if (target - start).Magnitude <= 60 then
+            if not force and (target - start).Magnitude <= 60 then
                 openLock()
                 return teleport(p, offset)
             end
@@ -580,9 +589,20 @@ end
         env.VH_SummitToken = (env.VH_SummitToken or 0) + 1
         local token = env.VH_SummitToken
 
+        -- cermin leaderstats.CP ke Shared tiap 0.15 detik, terpisah dari loop utama
+        -- (loop utama bisa lama tertahan saat terbang / jeda, makanya dropdown UI sempat telat)
+        task.spawn(function()
+            while env.VH_SummitToken == token do
+                local S = _G.VRILZ_UI_Shared
+                if S then S.AutoSummit_CP = stat("CP") end
+                task.wait(0.15)
+            end
+        end)
+
         task.spawn(function()
             local try = 0
             local wasOn = false
+            local lastCp = nil
             while env.VH_SummitToken == token do
                 task.wait(0.2)
                 local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
@@ -598,7 +618,11 @@ end
                     try = 0
                 elseif cp and total then
                     local cfg = STEPS[S.AutoSummit_Speed] or STEPS.Medium
-                    local off = OFFSETS[try % #OFFSETS + 1]
+                    -- ganti CP -> hitung ulang percobaan dari awal
+                    if cp ~= lastCp then try = 0; lastCp = cp end
+                    local off = offsetFor(try)
+                    -- tiap 6 kali gagal: terbang naik lalu mendarat ulang (bukan cuma geser sedikit)
+                    local force = try > 0 and try % 6 == 0
 
                     if cp >= #CP then
                         -- CP 30: tp instan ke puncak (balik ke CP 0), lalu instan ke basecamp
@@ -618,7 +642,7 @@ end
                     else
                         -- terbang ke CP berikutnya; CP yang sama diulang sampai leaderstats naik
                         local nextCp = cp + 1
-                        if flyTo(CP[nextCp], off, cfg.speed) then
+                        if flyTo(CP[nextCp], off, cfg.speed, force) then
                             try = try + 1
                             local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
                             relock()
