@@ -1,6 +1,7 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.2
+-- VRILZHUB FEATURES — NAME GAME v1.3
 -- Anti-AFK + Auto Fish (instan, hanya ROD yang terdeteksi)
+-- + Auto Summit Senady (anti-stuck)
 -- Dikontrol dari UI lewat Shared
 -- ============================================================
 
@@ -49,7 +50,12 @@ local RUNNING, conns = true, {}
 local function track(c) table.insert(conns, c) return c end
 ENV.VRILZ_FeaturesStop = function()
     RUNNING = false
-    if Shared then Shared.AutoFish_Enabled = false end
+    if Shared then
+        Shared.AutoFish_Enabled = false
+        Shared.AutoSummit_Enabled = false
+    end
+    -- hentikan loop Auto Summit + buka kunci karakter (supaya tidak nyangkut WalkSpeed 0)
+    if ENV.VH_SummitCleanup then pcall(ENV.VH_SummitCleanup) end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 end
 
@@ -66,8 +72,8 @@ function Features.startAntiAFK()
 
     local busy = false
     local function featureBusy()
-    return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
-end
+        return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
+    end
 
     local function doAction()
         if not RUNNING or Shared.AntiAFK_Enabled == false or busy then return end
@@ -398,272 +404,376 @@ function Features.startAutoFish()
     end)
 end
 
--- ====== AUTO SUMMIT SENADY (taruh di file Features) ======
+-- ============================================================
+-- AUTO SUMMIT SENADY (v2 — anti-stuck)
+-- Perbaikan dari v1:
+--  * Kunci karakter (WalkSpeed/Jump 0) sekarang AMAN: nilai asli disimpan per-humanoid,
+--    selalu dibuka lagi saat OFF / script di-execute ulang / Stop, dan kalau WalkSpeed
+--    nyangkut di 0 otomatis dikembalikan. Ini penyebab "gak bisa digerakin".
+--  * Watchdog: kalau CP/SUMMIT tidak naik > 40 detik -> pulihkan sendiri
+--    (reset state humanoid, tp ke CP terakhir, terakhir respawn).
+--  * Terbang berhenti kalau ditarik balik server (rubberband/"bonk"), lalu coba lagi.
+--  * Area tujuan di-stream dan ditahan DULU di ketinggian sebelum turun, jadi tidak
+--    jatuh tembus map ke void karena lantai belum ke-load.
+--  * Karakter mati / respawn ditangani, tidak dianggap macet.
+--  * Lonjakan lag (dt besar) dibatasi supaya tidak "loncat" jauh dan kena anti-cheat.
+-- ============================================================
 ;(function()
-    local Players = game:GetService("Players")
-    local LocalPlayer = Players.LocalPlayer
-        -- posisi saat leaderstats.CP naik (hasil log): CP 1 sampai CP 30
-        local CP = {
-            {46.1,13.1,1380.5}, {136.1,121.0,2418.3}, {-179.4,220.3,3251.0}, {-1065.5,365.1,3568.2},
-            {-1338.0,528.8,4261.5}, {-1518.6,769.1,4918.3}, {-2129.4,738.1,6100.6}, {-3242.9,737.1,6163.6},
-            {-3273.6,740.9,6865.4}, {-2920.9,830.9,7688.2}, {-2928.6,845.8,8515.6}, {-3246.2,922.9,9265.7},
-            {-3471.7,1021.1,9837.9}, {-3487.0,1021.1,10596.1}, {-3663.0,1045.1,11295.0}, {-3972.0,1113.1,12211.8},
-            {-3999.5,1113.1,13093.6}, {-4033.1,1277.1,13992.6}, {-4342.4,1276.3,14975.8}, {-4744.8,1321.1,15839.1},
-            {-4729.5,1321.1,16829.9}, {-4959.4,1392.9,17406.7}, {-5225.3,1528.9,18059.6}, {-5336.9,1732.9,18708.7},
-            {-5379.8,1732.5,19671.9}, {-5398.3,1845.1,20389.0}, {-5695.2,1937.1,20876.8}, {-5744.0,1973.1,21185.0},
-            {-6511.2,1976.9,21170.2}, {-6636.3,2044.9,21707.3},
-        }
-        local SUMMIT = {-6634.5, 2225.0, 22327.3} -- posisi saat SUMMIT +1 dan CP balik ke 0
-        local BASE = {49.6, 24.4, 1381.2}
+    local env = (getgenv and getgenv()) or _G
 
-        local OFFSETS = {
-            Vector3.new(0, 3, 0), Vector3.new(0, 1, 0), Vector3.new(4, 2, 0),
-            Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
-        }
+    -- matikan instance lama + buka kunci karakter kalau sebelumnya nyangkut
+    if env.VH_SummitCleanup then pcall(env.VH_SummitCleanup) end
 
-        -- offset pendaratan: 6 pola awal, lalu cincin makin lebar (radius 6..30) kalau CP tidak mau naik
-        local function offsetFor(n)
-            if n < #OFFSETS then return OFFSETS[n + 1] end
-            local k = n - #OFFSETS
-            local ang = math.rad(k * 60)
-            local radius = math.min(6 + math.floor(k / 6) * 4, 30)
-            return Vector3.new(math.cos(ang) * radius, 3, math.sin(ang) * radius)
+    -- posisi saat leaderstats.CP naik (hasil log): CP 1 sampai CP 30
+    local CP = {
+        {46.1,13.1,1380.5}, {136.1,121.0,2418.3}, {-179.4,220.3,3251.0}, {-1065.5,365.1,3568.2},
+        {-1338.0,528.8,4261.5}, {-1518.6,769.1,4918.3}, {-2129.4,738.1,6100.6}, {-3242.9,737.1,6163.6},
+        {-3273.6,740.9,6865.4}, {-2920.9,830.9,7688.2}, {-2928.6,845.8,8515.6}, {-3246.2,922.9,9265.7},
+        {-3471.7,1021.1,9837.9}, {-3487.0,1021.1,10596.1}, {-3663.0,1045.1,11295.0}, {-3972.0,1113.1,12211.8},
+        {-3999.5,1113.1,13093.6}, {-4033.1,1277.1,13992.6}, {-4342.4,1276.3,14975.8}, {-4744.8,1321.1,15839.1},
+        {-4729.5,1321.1,16829.9}, {-4959.4,1392.9,17406.7}, {-5225.3,1528.9,18059.6}, {-5336.9,1732.9,18708.7},
+        {-5379.8,1732.5,19671.9}, {-5398.3,1845.1,20389.0}, {-5695.2,1937.1,20876.8}, {-5744.0,1973.1,21185.0},
+        {-6511.2,1976.9,21170.2}, {-6636.3,2044.9,21707.3},
+    }
+    local SUMMIT = {-6634.5, 2225.0, 22327.3} -- posisi saat SUMMIT +1 dan CP balik ke 0
+    local BASE = {49.6, 24.4, 1381.2}
+
+    local OFFSETS = {
+        Vector3.new(0, 3, 0), Vector3.new(0, 1, 0), Vector3.new(4, 2, 0),
+        Vector3.new(-4, 2, 0), Vector3.new(0, 2, 4), Vector3.new(0, 2, -4),
+    }
+
+    -- offset pendaratan: 6 pola awal, lalu cincin makin lebar (radius 6..30) kalau CP tidak mau naik
+    local function offsetFor(n)
+        if n < #OFFSETS then return OFFSETS[n + 1] end
+        local k = n - #OFFSETS
+        local ang = math.rad(k * 60)
+        local radius = math.min(6 + math.floor(k / 6) * 4, 30)
+        return Vector3.new(math.cos(ang) * radius, 3, math.sin(ang) * radius)
+    end
+
+    -- terbang: kecepatan (studs per detik); jeda (detik) hanya sekali setelah tiap CP kesentuh
+    local STEPS = {
+        Low    = { speed = 200, delay = 8 },
+        Medium = { speed = 300, delay = 5 },
+        High   = { speed = 500, delay = 3 },
+    }
+    local FLY_HEIGHT = 300      -- naik setinggi ini di atas titik tertinggi (start/tujuan) sebelum melaju
+    local DESCEND_SPEED = 250   -- kecepatan turun maksimal saat mendarat
+    local STUCK_TIMEOUT = 40    -- detik tanpa CP/SUMMIT naik -> dianggap macet, pulihkan
+    local PULL_BACK_DIST = 80   -- kalau posisi melenceng segini dari yang kita set = ditarik server
+
+    local function enabled()
+        local S = _G.VRILZ_UI_Shared
+        return S and S.AutoSummit_Enabled == true
+    end
+
+    local function stat(name)
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        local v = ls and ls:FindFirstChild(name)
+        return v and tonumber(v.Value)
+    end
+
+    -- tidur yang langsung berhenti kalau Auto Summit dimatikan
+    local function sleep(t)
+        local stop = os.clock() + t
+        while enabled() and os.clock() < stop do task.wait(0.1) end
+    end
+
+    local function waitFor(check, timeout)
+        local stop = os.clock() + timeout
+        while enabled() and os.clock() < stop do
+            if check() then return true end
+            task.wait(0.1)
         end
+        return check()
+    end
 
-        -- terbang: kecepatan (studs per detik); jeda (detik) hanya sekali setelah tiap CP kesentuh
-        local STEPS = {
-            Low    = { speed = 200, delay = 8 },
-            Medium = { speed = 300, delay = 5 },
-            High   = { speed = 500, delay = 3 },
-        }
-        local FLY_HEIGHT = 300 -- naik setinggi ini di atas titik tertinggi (start/tujuan) sebelum melaju
-        local on = false
+    local function getParts()
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        return char, root, hum
+    end
 
-        local function stat(name)
-            local ls = LocalPlayer:FindFirstChild("leaderstats")
-            local v = ls and ls:FindFirstChild(name)
-            return v and tonumber(v.Value)
+    -- ===== KUNCI KARAKTER (aman): nilai asli disimpan per-humanoid =====
+    local saved = nil
+
+    local function lockChar()
+        local _, root, hum = getParts()
+        if hum then
+            if not saved or saved.hum ~= hum then
+                saved = {
+                    hum = hum,
+                    walk = hum.WalkSpeed > 0 and hum.WalkSpeed or 16,
+                    jump = hum.JumpPower > 0 and hum.JumpPower or 50,
+                    height = hum.JumpHeight > 0 and hum.JumpHeight or 7.2,
+                }
+            end
+            hum.WalkSpeed = 0
+            hum.JumpPower = 0
+            hum.JumpHeight = 0
         end
+        if root then root.AssemblyLinearVelocity = Vector3.zero end
+    end
 
-        local function teleport(p, offset)
-            local char = LocalPlayer.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            if not root then return false end
-            local target = Vector3.new(p[1], p[2], p[3])
-            -- muat area tujuan dulu supaya tidak jatuh
+    local function unlockChar()
+        local _, root, hum = getParts()
+        if hum then
+            local s = (saved and saved.hum == hum) and saved or nil
+            -- hanya kembalikan yang masih 0 (artinya hasil kunci kita), nilai lain jangan disentuh
+            if hum.WalkSpeed == 0 then hum.WalkSpeed = s and s.walk or 16 end
+            if hum.JumpPower == 0 then hum.JumpPower = s and s.jump or 50 end
+            if hum.JumpHeight == 0 then hum.JumpHeight = s and s.height or 7.2 end
+            hum.PlatformStand = false
+            hum.Sit = false
+        end
+        if root then root.Anchored = false end
+        saved = nil
+    end
+
+    local function relock()
+        local _, root = getParts()
+        if root then root.AssemblyLinearVelocity = Vector3.zero end
+    end
+
+    -- tp langsung (muat area dulu supaya tidak jatuh)
+    local function teleport(p, offset)
+        local target = Vector3.new(p[1], p[2], p[3])
+        pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
+        if not enabled() then return false end
+        local _, root = getParts() -- ambil ulang, karakter bisa saja respawn selagi streaming
+        if not root or not root.Parent then return false end
+        root.AssemblyLinearVelocity = Vector3.zero
+        local _, yaw = root.CFrame:ToOrientation()
+        root.CFrame = CFrame.new(target + (offset or OFFSETS[1])) * CFrame.Angles(0, yaw, 0)
+        return true
+    end
+
+    -- gerak lurus melewati titik-titik, posisi digeser tiap frame (tanpa anchor).
+    -- return false kalau dimatikan / mati / timeout / ditarik balik server.
+    local function moveAlong(root, hum, pts, speed, yaw)
+        local seg, total = {}, 0
+        for i = 1, #pts - 1 do
+            seg[i] = (pts[i + 1] - pts[i]).Magnitude
+            total = total + seg[i]
+        end
+        if total <= 0 then return true end
+
+        local deadline = os.clock() + total / speed + 8
+        local dist, lastStream, lastSet = 0, 0, nil
+        while dist < total do
+            local dt = math.min(RunService.Heartbeat:Wait(), 0.1) -- batasi lonjakan lag
+            if not enabled() or not root.Parent or hum.Health <= 0 then return false end
+            if os.clock() > deadline then return false end
+            if lastSet and (root.Position - lastSet).Magnitude > PULL_BACK_DIST then
+                return false -- ditarik balik server
+            end
+
+            dist = math.min(total, dist + speed * dt)
+            local d, pos = dist, pts[#pts]
+            for i = 1, #seg do
+                if d <= seg[i] then
+                    pos = pts[i]:Lerp(pts[i + 1], seg[i] > 0 and d / seg[i] or 1)
+                    break
+                end
+                d = d - seg[i]
+            end
+
+            if os.clock() - lastStream > 0.5 then
+                lastStream = os.clock()
+                task.spawn(function()
+                    pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 3) end)
+                end)
+            end
+
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+            lastSet = pos
+        end
+        return true
+    end
+
+    -- tahan posisi di ketinggian sambil menunggu area tujuan ke-load
+    local function streamHold(root, hum, holdPos, target, yaw)
+        local done = false
+        task.spawn(function()
             pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 5) end)
-            if not on or not root.Parent then return false end
-            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            local _, yaw = root.CFrame:ToOrientation()
-            root.CFrame = CFrame.new(target + (offset or OFFSETS[1])) * CFrame.Angles(0, yaw, 0)
-            return true
-        end
-
-        local function waitFor(check, timeout)
-            local stop = os.clock() + timeout
-            while on and _G.VRILZ_UI_Shared.AutoSummit_Enabled and os.clock() < stop do
-                if check() then return true end
-                task.wait(0.1)
-            end
-            return check()
-        end
-
-        local function enabled()
-            local S = _G.VRILZ_UI_Shared
-            return S and S.AutoSummit_Enabled == true
-        end
-
-        -- tidur yang langsung berhenti kalau Auto Summit dimatikan
-        local function sleep(t)
-            local stop = os.clock() + t
-            while enabled() and os.clock() < stop do task.wait(0.1) end
-        end
-
-        -- ===== KUNCI KARAKTER (ala Lonely): tidak jatuh selama Auto Summit nyala =====
-        local saved = {}
-
-        local function lockChar()
-            local char = LocalPlayer.Character
-            if not char then return end
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hum then
-                if saved.walk == nil then saved.walk = hum.WalkSpeed end
-                if saved.jump == nil then saved.jump = hum.JumpPower end
-                hum.WalkSpeed = 0
-                hum.JumpPower = 0
-            end
-            if hrp then
-                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            end
-        end
-
-        local function unlockChar()
-            local char = LocalPlayer.Character
-            if not char then return end
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hum then
-                if saved.walk ~= nil then hum.WalkSpeed = saved.walk end
-                if saved.jump ~= nil then hum.JumpPower = saved.jump end
-                hum.PlatformStand = false
-            end
-            if hrp then hrp.Anchored = false end
-            saved = {}
-        end
-
-        -- tidak ada lagi anchor/unanchor (itu yang bikin karakter kayak dipukul).
-        -- Karakter ditahan dengan menggeser CFrame tiap frame saat terbang; saat mendarat dibiarkan
-        -- jatuh pelan dan berdiri tegak di CP.
-        local function openLock() end
-        local function relock()
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if hrp then hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end
-        end
-
-        -- terbang mulus ke tujuan: naik tinggi -> melaju lurus -> turun mendarat di CP.
-        -- Posisi digeser tiap frame (kecepatan di-nol-kan), jadi tidak jatuh, tidak patah-patah, tanpa anchor.
-        -- return true kalau sudah mendarat di tujuan (kunci dibuka, caller yang kunci lagi)
-        local function flyTo(p, offset, speed, force)
-            if not enabled() then return false end
-            local char = LocalPlayer.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not root or not hum or hum.Health <= 0 then return false end
-
-            local target = Vector3.new(p[1], p[2], p[3]) + (offset or OFFSETS[1])
-            local start = root.Position
-
-            -- sudah dekat (mis. ulang di CP yang sama): langsung pasang, tidak perlu terbang lagi
-            if not force and (target - start).Magnitude <= 60 then
-                openLock()
-                return teleport(p, offset)
-            end
-
-            local cy = math.max(start.Y, target.Y) + FLY_HEIGHT
-            local pts = {
-                start,
-                Vector3.new(start.X, cy, start.Z),
-                Vector3.new(target.X, cy, target.Z),
-                target,
-            }
-            local seg, total = {}, 0
-            for i = 1, #pts - 1 do
-                seg[i] = (pts[i + 1] - pts[i]).Magnitude
-                total = total + seg[i]
-            end
-
-            local _, yaw = root.CFrame:ToOrientation()
-            local dist, lastStream = 0, 0
-            while dist < total do
-                local dt = RunService.Heartbeat:Wait()
-                if not enabled() or not root.Parent or hum.Health <= 0 then return false end
-                dist = math.min(total, dist + speed * dt)
-
-                local d, pos = dist, pts[#pts]
-                for i = 1, #seg do
-                    if d <= seg[i] then
-                        pos = pts[i]:Lerp(pts[i + 1], seg[i] > 0 and d / seg[i] or 1)
-                        break
-                    end
-                    d = d - seg[i]
-                end
-
-                -- muat area di bawah jalur supaya tidak jatuh tembus map saat mendarat
-                if os.clock() - lastStream > 0.5 then
-                    lastStream = os.clock()
-                    task.spawn(function()
-                        pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 5) end)
-                    end)
-                end
-
-                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
-            end
-
-            return teleport(p, offset) -- mendarat di CP, lalu jatuh pelan dan kesentuh
-        end
-
-        local env = (getgenv and getgenv()) or _G
-        env.VH_SummitToken = (env.VH_SummitToken or 0) + 1
-        local token = env.VH_SummitToken
-
-        -- cermin leaderstats.CP ke Shared tiap 0.15 detik, terpisah dari loop utama
-        -- (loop utama bisa lama tertahan saat terbang / jeda, makanya dropdown UI sempat telat)
-        task.spawn(function()
-            while env.VH_SummitToken == token do
-                local S = _G.VRILZ_UI_Shared
-                if S then S.AutoSummit_CP = stat("CP") end
-                task.wait(0.15)
-            end
+            done = true
         end)
+        local stop = os.clock() + 6
+        while not done and os.clock() < stop do
+            RunService.Heartbeat:Wait()
+            if not enabled() or not root.Parent or hum.Health <= 0 then return false end
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.CFrame = CFrame.new(holdPos) * CFrame.Angles(0, yaw, 0)
+        end
+        return true
+    end
 
-        task.spawn(function()
-            local try = 0
-            local wasOn = false
-            local lastCp = nil
-            while env.VH_SummitToken == token do
-                task.wait(0.2)
-                local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
-                on = (S and S.AutoSummit_Enabled) == true
-                local cp, total = stat("CP"), stat("SUMMIT")
-                if S then S.AutoSummit_CP = cp end
+    -- terbang: naik tinggi -> melaju -> (tunggu area ke-load) -> turun mendarat di CP.
+    -- return true kalau sudah mendarat di tujuan.
+    local function flyTo(p, offset, speed, force)
+        if not enabled() then return false end
+        local _, root, hum = getParts()
+        if not root or not hum or hum.Health <= 0 then return false end
 
-                if on and not wasOn then lockChar() end
-                if not on and wasOn then unlockChar() end
-                wasOn = on
+        local target = Vector3.new(p[1], p[2], p[3]) + (offset or OFFSETS[1])
+        local start = root.Position
 
-                if not on then
-                    try = 0
-                elseif cp and total then
-                    local cfg = STEPS[S.AutoSummit_Speed] or STEPS.Medium
-                    -- ganti CP -> hitung ulang percobaan dari awal
-                    if cp ~= lastCp then try = 0; lastCp = cp end
-                    local off = offsetFor(try)
-                    -- tiap 6 kali gagal: terbang naik lalu mendarat ulang (bukan cuma geser sedikit)
-                    local force = try > 0 and try % 6 == 0
+        -- sudah dekat: langsung pasang, tidak perlu terbang
+        if not force and (target - start).Magnitude <= 60 then
+            return teleport(p, offset)
+        end
 
-                    if cp >= #CP then
-                        -- CP 30: tp instan ke puncak (balik ke CP 0), lalu instan ke basecamp
-                        openLock()
-                        local hit = teleport(SUMMIT, off)
-                            and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3)
-                        relock()
-                        if hit then
-                            try = 0
-                            sleep(2)
-                            teleport(BASE)
-                            relock()
-                            sleep(3)
-                        else
-                            try = try + 1
-                        end
+        local cy = math.max(start.Y, target.Y) + FLY_HEIGHT
+        local up = Vector3.new(start.X, cy, start.Z)
+        local over = Vector3.new(target.X, cy, target.Z)
+        local _, yaw = root.CFrame:ToOrientation()
+
+        if not moveAlong(root, hum, { start, up, over }, speed, yaw) then return false end
+        if not streamHold(root, hum, over, target, yaw) then return false end
+        if not moveAlong(root, hum, { over, target }, math.min(speed, DESCEND_SPEED), yaw) then return false end
+        return teleport(p, offset)
+    end
+
+    -- pulihkan diri kalau macet
+    local function recover(cp, n)
+        local _, _, hum = getParts()
+        unlockChar()
+        if hum then
+            pcall(function()
+                hum.PlatformStand = false
+                hum.Sit = false
+                hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+            end)
+        end
+        if n >= 3 and hum then
+            -- cara terakhir: respawn (game biasanya taruh di checkpoint terakhir)
+            pcall(function() hum.Health = 0 end)
+            sleep(6)
+        else
+            teleport(cp >= 1 and CP[cp] or BASE, OFFSETS[1])
+            sleep(1)
+        end
+        lockChar()
+    end
+
+    -- ===== token & cleanup =====
+    env.VH_SummitToken = (env.VH_SummitToken or 0) + 1
+    local token = env.VH_SummitToken
+
+    env.VH_SummitCleanup = function()
+        env.VH_SummitToken = (env.VH_SummitToken or 0) + 1 -- hentikan loop instance ini
+        pcall(unlockChar)
+    end
+
+    -- cermin leaderstats.CP ke Shared tiap 0.15 detik, terpisah dari loop utama
+    task.spawn(function()
+        while env.VH_SummitToken == token do
+            local S = _G.VRILZ_UI_Shared
+            if S then S.AutoSummit_CP = stat("CP") end
+            task.wait(0.15)
+        end
+    end)
+
+    -- ===== loop utama =====
+    task.spawn(function()
+        local try, fails, recoveries = 0, 0, 0
+        local wasOn = false
+        local lastCp, lastTotal = nil, nil
+        local lastProgress = os.clock()
+
+        while env.VH_SummitToken == token do
+            task.wait(0.2)
+            local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
+            local on = (S and S.AutoSummit_Enabled) == true
+            local cp, total = stat("CP"), stat("SUMMIT")
+            if S then S.AutoSummit_CP = cp end
+
+            if on then
+                lockChar() -- idempotent, ikut karakter baru setelah respawn
+            elseif wasOn then
+                unlockChar()
+            end
+            wasOn = on
+
+            if not on then
+                try, fails, recoveries = 0, 0, 0
+                lastProgress = os.clock()
+            elseif cp and total then
+                local _, root, hum = getParts()
+                if not root or not hum or hum.Health <= 0 then
+                    -- lagi mati / respawn: tunggu, jangan dihitung macet
+                    lastProgress = os.clock()
+                    task.wait(0.5)
+                else
+                    -- ada kemajuan (CP atau SUMMIT berubah) -> reset semua hitungan
+                    if cp ~= lastCp or total ~= lastTotal then
+                        try, fails, recoveries = 0, 0, 0
+                        lastCp, lastTotal = cp, total
+                        lastProgress = os.clock()
+                    end
+
+                    if os.clock() - lastProgress > STUCK_TIMEOUT then
+                        -- WATCHDOG: macet terlalu lama
+                        recoveries = recoveries + 1
+                        recover(cp, recoveries)
+                        if recoveries >= 3 then recoveries = 0 end
+                        try, fails = 0, 0
+                        lastProgress = os.clock()
                     else
-                        -- terbang ke CP berikutnya; CP yang sama diulang sampai leaderstats naik
-                        local nextCp = cp + 1
-                        if flyTo(CP[nextCp], off, cfg.speed, force) then
-                            try = try + 1
-                            local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
+                        local cfg = STEPS[S.AutoSummit_Speed] or STEPS.Medium
+                        local off = offsetFor(try)
+                        -- tiap 6 kali gagal: terbang naik lalu mendarat ulang
+                        local force = try > 0 and try % 6 == 0
+
+                        if cp >= #CP then
+                            -- CP 30: tp ke puncak (CP balik ke 0), lalu ke basecamp
+                            local hit = teleport(SUMMIT, off)
+                                and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3)
                             relock()
                             if hit then
                                 try = 0
-                                sleep(cfg.delay) -- jeda hanya sekali per CP
+                                lastProgress = os.clock()
+                                sleep(2)
+                                teleport(BASE)
+                                relock()
+                                sleep(3)
+                                lastProgress = os.clock()
+                            else
+                                try = try + 1
+                            end
+                        else
+                            -- terbang ke CP berikutnya; CP yang sama diulang sampai leaderstats naik
+                            local nextCp = cp + 1
+                            if flyTo(CP[nextCp], off, cfg.speed, force) then
+                                try = try + 1
+                                fails = 0
+                                local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
+                                relock()
+                                if hit then
+                                    try = 0
+                                    lastProgress = os.clock()
+                                    sleep(cfg.delay) -- jeda hanya sekali per CP
+                                    lastProgress = os.clock()
+                                end
+                            else
+                                -- terbang gagal (ditarik balik / jatuh / timeout)
+                                fails = fails + 1
+                                if fails >= 3 then
+                                    fails = 0
+                                    teleport(cp >= 1 and CP[cp] or BASE, OFFSETS[1])
+                                    relock()
+                                    sleep(1)
+                                end
                             end
                         end
                     end
                 end
             end
-        end)
-
-        -- respawn: kunci lagi kalau Auto Summit masih nyala
-        LocalPlayer.CharacterAdded:Connect(function()
-            saved = {}
-            if enabled() then
-                task.wait(2)
-                if enabled() then lockChar() end
-            end
-        end)
+        end
+    end)
 end)()
 
 -- ============================================================
