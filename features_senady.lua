@@ -468,17 +468,72 @@ end
             while enabled() and os.clock() < stop do task.wait(0.1) end
         end
 
+        -- ===== KUNCI KARAKTER (ala Lonely): tidak jatuh selama Auto Summit nyala =====
+        local saved = {}
+
+        local function lockChar()
+            local char = LocalPlayer.Character
+            if not char then return end
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum then
+                if saved.walk == nil then saved.walk = hum.WalkSpeed end
+                if saved.jump == nil then saved.jump = hum.JumpPower end
+                hum.WalkSpeed = 0
+                hum.JumpPower = 0
+                hum.PlatformStand = true
+            end
+            if hrp then
+                hrp.Anchored = true
+                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            end
+        end
+
+        local function unlockChar()
+            local char = LocalPlayer.Character
+            if not char then return end
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum then
+                if saved.walk ~= nil then hum.WalkSpeed = saved.walk end
+                if saved.jump ~= nil then hum.JumpPower = saved.jump end
+                hum.PlatformStand = false
+            end
+            if hrp then hrp.Anchored = false end
+            saved = {}
+        end
+
+        -- buka kunci sebentar supaya CP bisa tersentuh, lalu kunci lagi
+        local function openLock()
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.Anchored = false end
+        end
+        local function relock()
+            if not enabled() then return end
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                hrp.Anchored = true
+            end
+        end
+
         -- maju satu step ke arah tujuan (lurus dari posisi sekarang).
+        -- Posisi dikunci (Anchored) selama jeda supaya karakter tidak jatuh/mati
+        -- lalu respawn di CP lama.
         -- return: ok, sampai  (sampai = true kalau step ini mendarat tepat di tujuan)
         local function stepToward(p, offset, studs)
             if not enabled() then return false, false end
             local char = LocalPlayer.Character
             local root = char and char:FindFirstChild("HumanoidRootPart")
-            if not root then return false, false end
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health <= 0 then return false, false end
 
             local target = Vector3.new(p[1], p[2], p[3]) + (offset or OFFSETS[1])
             local diff = target - root.Position
             if diff.Magnitude <= studs then
+                openLock() -- mendarat di CP: buka kunci supaya kesentuh (caller kunci lagi)
                 return teleport(p, offset), true
             end
 
@@ -487,6 +542,7 @@ end
             if not enabled() or not root.Parent then return false, false end
             root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
             root.CFrame = CFrame.new(pos)
+            root.Anchored = true
             return true, false
         end
 
@@ -496,12 +552,17 @@ end
 
         task.spawn(function()
             local try = 0
+            local wasOn = false
             while env.VH_SummitToken == token do
                 task.wait(0.2)
                 local S = _G.VRILZ_UI_Shared -- diisi oleh UI.Init
                 on = (S and S.AutoSummit_Enabled) == true
                 local cp, total = stat("CP"), stat("SUMMIT")
                 if S then S.AutoSummit_CP = cp end
+
+                if on and not wasOn then lockChar() end
+                if not on and wasOn then unlockChar() end
+                wasOn = on
 
                 if not on then
                     try = 0
@@ -511,11 +572,15 @@ end
 
                     if cp >= #CP then
                         -- CP 30: tp instan ke puncak (balik ke CP 0), lalu instan ke basecamp
-                        if teleport(SUMMIT, off)
-                            and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3) then
+                        openLock()
+                        local hit = teleport(SUMMIT, off)
+                            and waitFor(function() return (stat("SUMMIT") or 0) > total end, 3)
+                        relock()
+                        if hit then
                             try = 0
                             sleep(2)
                             teleport(BASE)
+                            relock()
                             sleep(3)
                         else
                             try = try + 1
@@ -526,7 +591,9 @@ end
                         local ok, arrived = stepToward(CP[nextCp], off, cfg.studs)
                         if ok and arrived then
                             try = try + 1
-                            if waitFor(function() return (stat("CP") or 0) >= nextCp end, 2) then
+                            local hit = waitFor(function() return (stat("CP") or 0) >= nextCp end, 2)
+                            relock()
+                            if hit then
                                 try = 0
                                 sleep(cfg.delay)
                             end
@@ -535,6 +602,15 @@ end
                         end
                     end
                 end
+            end
+        end)
+
+        -- respawn: kunci lagi kalau Auto Summit masih nyala
+        LocalPlayer.CharacterAdded:Connect(function()
+            saved = {}
+            if enabled() then
+                task.wait(2)
+                if enabled() then lockChar() end
             end
         end)
 end)()
