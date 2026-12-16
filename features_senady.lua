@@ -674,6 +674,49 @@ local function summitCPReached(cp)
     return (root.Position - (cp.position + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude <= 25
 end
 
+-- cadangan: lepas kunci, jalan kecil di sekitar CP + lompat, biar CP kesentuh secara fisik
+local function summitWalkTouch(cp)
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = summitRoot()
+    if not (hum and root) then return false end
+    if not summitFloorBelow(root.Position) then return false end -- tidak ada lantai, jangan dilepas
+
+    root.Anchored = false
+    hum.WalkSpeed = 16
+    hum.JumpPower = 50
+    hum.JumpHeight = 7.2
+    hum.AutoRotate = true
+
+    local center = cp.position
+    local spots = {
+        Vector3.new(0, 0, 0), Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0),
+        Vector3.new(0, 0, 4), Vector3.new(0, 0, -4), Vector3.new(0, 0, 0),
+    }
+    local reached = false
+    for _, off in ipairs(spots) do
+        if not SummitRun.enabled or reached then break end
+        hum:MoveTo(center + off)
+        hum.Jump = true
+        local stop = os.clock() + 1.2
+        while os.clock() < stop and SummitRun.enabled do
+            if summitCPReached(cp) then reached = true break end
+            local r = summitRoot()
+            if not r then return false end
+            if r.Position.Y < center.Y - 10 then -- jatuh: tarik balik
+                r.CFrame = CFrame.new(center + Vector3.new(0, SummitCfg.TPHeight, 0))
+                r.AssemblyLinearVelocity = Vector3.zero
+                break
+            end
+            task.wait(0.1)
+        end
+    end
+
+    -- kalau dimatikan di tengah jalan, biar summitFinish yang beres-beres
+    if SummitRun.enabled then summitLockChar() end
+    return reached
+end
+
 -- tp ke CP, ulangi sampai leaderstats naik
 local function summitTpToCP(cp, label, maxRetry, tryBase)
     for attempt = 1, maxRetry do
@@ -690,6 +733,11 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
                 break
             end
             task.wait(0.1)
+        end
+
+        if not reached and SummitRun.enabled then
+            SummitRun.status = label .. " 🚶 coba jalan di CP..."
+            reached = summitWalkTouch(cp)
         end
 
         if reached then
