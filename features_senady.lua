@@ -406,7 +406,12 @@ local SummitCfg = {
     StepDistance = 40,
     TPHeight = 5,
     WaitBetweenStep = 0.03,
-    WaitBetweenCP = 2.0,
+    -- ⏱️ PACING: total waktu 1 putaran (CP 1 -> SUMMIT -> balik basecamp), detik. 240 = 4 menit.
+    -- Jeda tiap CP dihitung otomatis: waktu yang tersisa dibagi rata, jadi kalau ada CP yang
+    -- butuh retry (lama), CP berikutnya jedanya dipendekkan supaya total tetap ~LoopSeconds.
+    LoopSeconds = 240,
+    ReserveEnd = 30,          -- jatah waktu buat SUMMIT + balik basecamp (detik)
+    MinWaitBetweenCP = 1.0,   -- jeda minimal per CP, sepelit apa pun sisa waktunya
     WaitAtBase = 1.0,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 1.0,
@@ -659,6 +664,9 @@ local function summitMainLoop()
         summitLog("Loop #" .. n .. " mulai dari CP " .. i .. " (leaderstats CP = " .. tostring(cp0) .. ")")
 
         local tries = 0
+        local loopStart = os.clock()
+        local cpDone = 0
+        local slot = (SummitCfg.LoopSeconds - SummitCfg.ReserveEnd) / #SummitCheckpoints -- jatah waktu per CP
         while i <= #SummitCheckpoints do
             if not SummitRun.enabled or not RUNNING then return end
             local cp = SummitCheckpoints[i]
@@ -667,8 +675,11 @@ local function summitMainLoop()
             local ok = summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, tries)
             if ok then
                 tries = 0
-                SummitRun.status = "⏱️ CP " .. cp.number .. " done"
-                summitSleep(SummitCfg.WaitBetweenCP)
+                cpDone = cpDone + 1
+                -- jeda = sisa jatah waktu CP ini (CP sebelumnya lama -> jeda dipendekkan otomatis)
+                local pause = math.max(SummitCfg.MinWaitBetweenCP, loopStart + slot * cpDone - os.clock())
+                SummitRun.status = string.format("⏱️ CP %d done, jeda %.0fs", cp.number, pause)
+                summitSleep(pause)
                 i = i + 1
             else
                 if not SummitRun.enabled then return end
@@ -712,7 +723,13 @@ local function summitMainLoop()
         -- balik ke basecamp, lalu putaran baru
         SummitRun.status = "🏠 Balik ke basecamp..."
         summitTpFast(SummitBasePos, "🏠 Basecamp")
-        summitSleep(SummitCfg.WaitAtBase)
+
+        -- genapkan sampai total putaran ~LoopSeconds (4 menit kalau mulai dari CP 1)
+        local loopEnd = loopStart + slot * cpDone + SummitCfg.ReserveEnd
+        local pause = math.max(SummitCfg.WaitAtBase, loopEnd - os.clock())
+        SummitRun.status = string.format("⏱️ Istirahat di basecamp %.0fs", pause)
+        summitSleep(pause)
+        summitLog(string.format("Loop #%d selesai: %.0f detik", n, os.clock() - loopStart))
     end
 end
 
