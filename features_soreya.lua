@@ -817,12 +817,11 @@ end
 -- ============================================================
 
 local SummitCfg = {
-    StepDistance = 40,
-    -- jarak sekali loncat (studs) per mode, dipilih dari UI. Default: Low
-    AutoSteps = { Low = 40, Medium = 60, High = 80 },
-    SoloSteps = { Low = 60, Medium = 80, High = 100 },
+    -- kecepatan terbang (studs per detik) per pilihan dropdown, sama seperti Senady
+    FlySpeeds = { Low = 110, Medium = 125, High = 140 },
+    FloorCheckDepth = 60,   -- lantai harus ada maksimal segini di bawah titik tujuan
+    FloorTimeout = 8,       -- tunggu lantai ke-load maksimal segini (detik)
     TPHeight = 5,
-    WaitBetweenStep = 0.03,
     WaitBetweenCP = 2.0,
     SoloWaits = { Low = 1.0, Medium = 0.5, High = 0.1 },
     WaitAtBackBC = 0.8,
@@ -858,6 +857,138 @@ local SummitCheckpoints = {
 local SummitTopPos = Vector3.new(-6767.21, 1340.40, -10082.37)
 local SummitBackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
 
+-- ═══ TERBANG + PENGAMAN ANTI-JATUH (dipakai Auto Summit dan Solo) ═══
+local Fly = {}
+
+function Fly.root()
+    local ch = LocalPlayer.Character
+    return ch and ch:FindFirstChild("HumanoidRootPart")
+end
+
+function Fly.hold(r, cf)
+    r.Anchored = true
+    r.AssemblyLinearVelocity = Vector3.zero
+    r.AssemblyAngularVelocity = Vector3.zero
+    if cf then r.CFrame = cf end
+end
+
+function Fly.floorBelow(pos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { LocalPlayer.Character }
+    params.RespectCanCollide = true
+    params.IgnoreWater = true
+    return workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -SummitCfg.FloorCheckDepth, 0), params)
+end
+
+-- tunggu lantai ke-load (karakter harus masih di-anchor)
+function Fly.waitFloor(pos, alive)
+    local stop = os.clock() + SummitCfg.FloorTimeout
+    local lastRequest = -10
+    while os.clock() < stop do
+        if alive and not alive() then return nil end
+        local hit = Fly.floorBelow(pos)
+        if hit then return hit end
+        if os.clock() - lastRequest > 1.5 then
+            lastRequest = os.clock()
+            task.spawn(function()
+                pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 3) end)
+            end)
+        end
+        task.wait(0.1)
+    end
+    return nil
+end
+
+-- terbang mulus ke targetPos, mendarat hanya kalau ada lantai, lalu ditahan lagi
+-- state: menyimpan inAir dan lastSafe
+function Fly.to(targetPos, label, mode, state, alive, setStatus)
+    local root = Fly.root()
+    if not root then return false end
+
+    local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
+    state.inAir = true
+    Fly.hold(root)
+
+    local startPos = root.Position
+    local flat = Vector3.new(target.X - startPos.X, 0, target.Z - startPos.Z)
+    local dist = flat.Magnitude
+    local dir = dist > 0.5 and flat.Unit or Vector3.zero
+    local speed = SummitCfg.FlySpeeds[mode or "Low"] or SummitCfg.FlySpeeds.Low
+    local traveled, lastStream = 0, 0
+
+    while traveled < dist do
+        local dt = task.wait()
+        if not alive() then return false end
+        local r = Fly.root()
+        if not r then return false end
+        traveled = math.min(traveled + speed * dt, dist)
+        local pos = Vector3.new(startPos.X + dir.X * traveled, target.Y, startPos.Z + dir.Z * traveled)
+        Fly.hold(r, CFrame.new(pos))
+        if os.clock() - lastStream > 0.5 then
+            lastStream = os.clock()
+            task.spawn(function()
+                pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 2) end)
+            end)
+        end
+        setStatus(string.format("%s [%d%%]", label or "TP", math.floor(traveled / dist * 100)))
+    end
+
+    local r = Fly.root()
+    if not r then return false end
+    Fly.hold(r, CFrame.new(target))
+
+    -- PENGAMAN 1: jangan dilepas sebelum lantainya ada
+    setStatus((label or "TP") .. " ⏳ tunggu lantai...")
+    local floor = Fly.waitFloor(target, alive)
+    r = Fly.root()
+    if not alive() or not r then return false end
+    if not floor then
+        setStatus((label or "TP") .. " ⚠️ lantai belum ada, ditahan")
+        return false
+    end
+
+    r.CFrame = CFrame.new(target)
+    r.Anchored = false -- jatuh natural supaya CP kesentuh
+
+    local startY, elapsed = target.Y, 0
+    while elapsed < 2.0 do
+        local dt = task.wait(0.05)
+        elapsed = elapsed + dt
+        if not alive() then return false end
+        local rr = Fly.root()
+        if not rr then return false end
+        -- PENGAMAN 2: tembus lantai -> tarik balik dan tahan
+        if rr.Position.Y < floor.Position.Y - 3 then
+            Fly.hold(rr, CFrame.new(target))
+            setStatus((label or "TP") .. " ⚠️ tembus lantai, ditarik balik")
+            return false
+        end
+        if (startY - rr.Position.Y) >= 12 then break end
+        if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end
+    end
+
+    local last = Fly.root()
+    if not last then return false end
+    if (last.Position.Y - floor.Position.Y) <= 8 then
+        state.inAir = false
+        state.lastSafe = target
+    end
+    Fly.hold(last)
+    return true
+end
+
+-- PENGAMAN 3: dimatikan di tengah jalan -> kembali ke titik aman terakhir
+function Fly.rescue(state)
+    if not state.inAir then return end
+    local r = Fly.root()
+    if r and state.lastSafe then
+        Fly.hold(r, CFrame.new(state.lastSafe))
+        Fly.waitFloor(state.lastSafe)
+    end
+    state.inAir = false
+end
+
 local SummitRun = {
     enabled = false,
     status = "⏸️ Idle",
@@ -892,7 +1023,7 @@ local function summitLockChar()
         hum.WalkSpeed     = 0
         hum.JumpPower     = 0
         hum.JumpHeight    = 0
-        hum.PlatformStand = true
+        hum.PlatformStand = false
         hum.AutoRotate    = false
     end
     if hrp then
@@ -989,85 +1120,9 @@ local function summitNotifyCP(cpNum)
 end
 
 local function summitTpFast(targetPos, label)
-    local root = summitRoot()
-    if not root then return false end
-
-    -- ⭐ Fly ke CP asli (di atas CP, biar aman gak nyangkut)
-    local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
-
-    -- ⭐ ANCHOR ON
-    root.Anchored = true
-    root.Velocity = Vector3.zero
-    root.AssemblyLinearVelocity = Vector3.zero
-
-    -- ⭐ STEP-BY-STEP FLY ke CP
-    local startPos  = root.Position
-    local totalDist = (target - startPos).Magnitude
-    local stride = SummitCfg.AutoSteps[Shared.AutoSummit_SpeedMode or "Low"] or SummitCfg.StepDistance
-    local steps = math.ceil(totalDist / stride)
-    if steps < 1 then steps = 1 end
-
-    local dir = (target - startPos)
-    dir = Vector3.new(dir.X, 0, dir.Z)
-    if dir.Magnitude < 1 then
-        dir = Vector3.new(0, 0, -1)
-    else
-        dir = dir.Unit
-    end
-
-    for i = 1, steps do
-        if not SummitRun.enabled then return false end
-        local r = summitRoot()
-        if not r then return false end
-        local dist = math.min(stride * i, totalDist)
-        local pos = startPos + dir * dist + Vector3.new(0, SummitCfg.TPHeight, 0)
-        pos = Vector3.new(pos.X, target.Y, pos.Z)
-        r.CFrame = CFrame.new(pos)
-        r.Velocity = Vector3.zero
-        r.AssemblyLinearVelocity = Vector3.zero
-        SummitRun.status = string.format("%s [%d/%d]", label or "TP", i, steps)
-        task.wait(SummitCfg.WaitBetweenStep)
-    end
-
-        -- ⭐ SAMPAI DI CP — langsung jatuh natural, TANPA diam
-    local r = summitRoot()
-    if r then
-        r.CFrame = CFrame.new(target)
-        r.Velocity = Vector3.zero
-        r.AssemblyLinearVelocity = Vector3.zero
-
-        -- ⭐ UNANCHOR langsung biar jatuh natural (tanpa wait)
-        r.Anchored = false
-
-        local dropStartY = r.Position.Y
-        local dropElapsed = 0
-        local dropTimeout = 2.0  -- safety max 2 detik
-
-        while dropElapsed < dropTimeout do
-            if not SummitRun.enabled then break end
-            local rr = summitRoot()
-            if not rr then break end
-
-            -- ⭐ Udah turun 12 studs? Berhenti
-            if (dropStartY - rr.Position.Y) >= 12 then break end
-
-            -- ⭐ Udah nyentuh tanah / diam? Berhenti
-            local vel = rr.AssemblyLinearVelocity
-            if vel.Magnitude < 0.5 and dropElapsed > 0.3 then break end
-
-            task.wait(0.05)
-            dropElapsed += 0.05
-        end
-
-        -- ⭐ Setelah jatuh (max 12 studs) → ANCHOR ON
-        local rFinal = summitRoot()
-        if rFinal and SummitRun.enabled then
-            rFinal.Anchored = true
-            rFinal.Velocity = Vector3.zero
-            rFinal.AssemblyLinearVelocity = Vector3.zero
-        end
-    end
-    return true
+    return Fly.to(targetPos, label, Shared.AutoSummit_SpeedMode, SummitRun,
+        function() return SummitRun.enabled end,
+        function(t) SummitRun.status = t end)
 end
 
 local function summitVerifyCP(cpPos, tolerance)
@@ -1177,8 +1232,14 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         setStatus("🏠 Sentuh BackBC (try " .. attempt .. ")")
 
         local top = part and (part.Size.Y / 2 + 3) or 3
+        Fly.hold(r, CFrame.new(origin + Vector3.new(0, top, 0)))
+        if not Fly.waitFloor(origin + Vector3.new(0, top, 0), alive) then
+            setStatus("⚠️ Lantai BackBC belum ada, ditahan")
+            return false
+        end
+        r = summitRoot()
+        if not r then return false end
         r.Anchored = false
-        r.CFrame = CFrame.new(origin + Vector3.new(0, top, 0))
         r.AssemblyLinearVelocity = Vector3.new(0, -20, 0)
         task.wait(0.25)
 
@@ -1355,6 +1416,9 @@ local function initAutoSummit()
                     task.wait(0.8)
                 end
                 -- ⭐ KUNCI char
+                local r0 = summitRoot()
+                SummitRun.lastSafe = r0 and Fly.floorBelow(r0.Position) and r0.Position or nil
+                SummitRun.inAir = false
                 summitLockChar()
                 SummitRun.enabled = true
                 SummitRun.status = "🚀 Starting..."
@@ -1362,7 +1426,9 @@ local function initAutoSummit()
             elseif not wantOn and SummitRun.enabled then
                 SummitRun.enabled = false
                 SummitRun.status = "⏹ Stopping..."
-                -- ⭐ BUKA kunci char
+                -- ⭐ ke titik aman dulu, baru BUKA kunci char
+                task.wait(0.2)
+                pcall(Fly.rescue, SummitRun)
                 summitUnlockChar()
             end
         end
@@ -2356,62 +2422,11 @@ local function soloDestroyClone()
     end
 end
 
--- ═══ TP STEP-BY-STEP TANPA ANCHOR ═══
+-- ═══ TERBANG (khusus Solo) ═══
 local function soloTpStepByStep(targetPos, label)
-    local root = soloRoot()
-    if not root then return false end
-
-    local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
-    local startPos = root.Position
-    local totalDist = (target - startPos).Magnitude
-    local stride = SummitCfg.SoloSteps[Shared.SoloSummit_SpeedMode or "Low"] or SummitCfg.StepDistance
-    local steps = math.ceil(totalDist / stride)
-    if steps < 1 then steps = 1 end
-
-    local dir = target - startPos
-    dir = Vector3.new(dir.X, 0, dir.Z)
-    if dir.Magnitude < 1 then
-        dir = Vector3.new(0, 0, -1)
-    else
-        dir = dir.Unit
-    end
-
-    -- ⭐ CFrame langsung TANPA Anchored
-    for i = 1, steps do
-        if not SoloState.enabled then return false end
-        local r = soloRoot()
-        if not r then return false end
-        local dist = math.min(stride * i, totalDist)
-        local pos = startPos + dir * dist + Vector3.new(0, SummitCfg.TPHeight, 0)
-        pos = Vector3.new(pos.X, target.Y, pos.Z)
-        r.CFrame = CFrame.new(pos)
-        r.Velocity = Vector3.zero
-        r.AssemblyLinearVelocity = Vector3.zero
-        SoloState.status = string.format("%s [%d/%d] (no-anchor)", label or "TP", i, steps)
-        task.wait(SummitCfg.WaitBetweenStep)
-    end
-
-    local r = soloRoot()
-    if r then
-        r.CFrame = CFrame.new(target)
-        r.Velocity = Vector3.zero
-        r.AssemblyLinearVelocity = Vector3.zero
-        -- biarkan jatuh sebentar supaya benar-benar menyentuh checkpoint
-        r.Anchored = false
-        task.wait(0.4)
-    end
-    return true
-end
-
--- ═══ ANCHOR PAS NYAMPE CP (0.3s → unanchor) ═══
-local function soloAnchorAtCP()
-    local root = soloRoot()
-    if not root then return end
-    root.Anchored = true
-    root.Velocity = Vector3.zero
-    root.AssemblyLinearVelocity = Vector3.zero
-    task.wait(0.3)
-    root.Anchored = false
+    return Fly.to(targetPos, label, Shared.SoloSummit_SpeedMode, SoloState,
+        function() return SoloState.enabled end,
+        function(t) SoloState.status = t end)
 end
 
 -- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Solo) ═══
@@ -2448,7 +2463,6 @@ local function soloTpToCP(cp, label)
 
         soloTpStepByStep(cp.position, label .. " (try " .. attempt .. "/" .. maxRetry .. ")")
         task.wait(0.15)
-        soloAnchorAtCP()
 
         -- tunggu leaderstats update, maksimal 1 detik
         local reached = false
@@ -2536,7 +2550,6 @@ local function soloMainLoop()
             if not SoloState.enabled then return end
             soloTpStepByStep(SummitTopPos, "SUMMIT (try " .. attempt .. ")")
             task.wait(0.15)
-            soloAnchorAtCP()
 
             local _, isSummit = soloReadLeaderCP()
             local r = soloRoot()
@@ -2581,6 +2594,9 @@ local function initSoloSummit()
                     Shared.GhostMode_Enabled = false
                     task.wait(0.5)
                 end
+                local r0 = soloRoot()
+                SoloState.lastSafe = r0 and Fly.floorBelow(r0.Position) and r0.Position or nil
+                SoloState.inAir = false
                 SoloState.enabled = true
                 SoloState.status = "🚀 Starting Solo Mode..."
                 soloSpawnClone()
@@ -2590,6 +2606,10 @@ local function initSoloSummit()
             elseif not wantOn and SoloState.enabled then
                 SoloState.enabled = false
                 SoloState.status = "⏹ Stopping..."
+                task.wait(0.2)
+                pcall(Fly.rescue, SoloState)
+                local r = soloRoot()
+                if r then r.Anchored = false end
                 soloDestroyClone()
                 soloRestoreRealChar()
                 local char = LocalPlayer.Character
