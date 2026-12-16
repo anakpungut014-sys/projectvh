@@ -764,6 +764,126 @@ local function summitDistanceLeft(i)
     return total
 end
 
+-- ═══ BACK TO BC: cari tombol / part "Back to BC" di summit ═══
+local function summitIsBackText(text)
+    local t = tostring(text):lower():gsub("<.->", ""):gsub("[^%a]", "")
+    for _, key in ipairs({ "backtobc", "backbc", "backtobase", "balikbc", "balikbasecamp", "kembalikebasecamp", "basecamp" }) do
+        if t:find(key, 1, true) then return true end
+    end
+    return false
+end
+
+-- cocokkan nama part, tulisan di part (SurfaceGui / BillboardGui), atau ProximityPrompt
+local function summitFindBackBC()
+    local root = summitRoot()
+    if not root then return nil end
+    local best, bestDist = nil, 1500 -- cuma cari di sekitar summit
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        local part
+        if obj:IsA("BasePart") and summitIsBackText(obj.Name) then
+            part = obj
+        elseif obj:IsA("Model") and summitIsBackText(obj.Name) then
+            part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+        elseif (obj:IsA("TextLabel") or obj:IsA("TextButton")) and summitIsBackText(obj.Text) then
+            local gui = obj:FindFirstAncestorWhichIsA("LayerCollector")
+            local adornee = gui and (gui:IsA("SurfaceGui") or gui:IsA("BillboardGui")) and gui.Adornee
+            part = (adornee and adornee:IsA("BasePart")) and adornee or obj:FindFirstAncestorWhichIsA("BasePart")
+        elseif obj:IsA("ProximityPrompt") and (summitIsBackText(obj.ActionText) or summitIsBackText(obj.ObjectText)) then
+            part = obj:FindFirstAncestorWhichIsA("BasePart")
+        end
+
+        if part then
+            local d = (part.Position - root.Position).Magnitude
+            if d < bestDist then best, bestDist = part, d end
+        end
+    end
+    return best
+end
+
+-- papan tulisan ada di atas pintu: cari part pintunya (yang bisa disentuh) di gerbang yang sama
+local function summitGateTarget(sign)
+    local model = sign:FindFirstAncestorWhichIsA("Model")
+    if model then
+        for _, d in ipairs(model:GetDescendants()) do
+            if d:IsA("TouchTransmitter") and d.Parent:IsA("BasePart") then
+                return d.Parent, d.Parent.Position
+            end
+        end
+    end
+    -- tidak ada part sentuh: tuju lantai di bawah papan
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { LocalPlayer.Character, sign }
+    params.RespectCanCollide = true
+    local hit = workspace:Raycast(sign.Position, Vector3.new(0, -40, 0), params)
+    return sign, hit and (hit.Position + Vector3.new(0, 3, 0)) or sign.Position
+end
+
+-- berhasil = karakter dipindah jauh oleh game
+local function summitBackToBC()
+    SummitRun.status = "🔎 Cari Back to BC..."
+    local part = summitFindBackBC()
+    if not part then
+        summitLog("Back to BC tidak ketemu di sekitar summit")
+        return false
+    end
+    summitLog("Back to BC ketemu:", part:GetFullName())
+    local sign = part
+    local origin
+    part, origin = summitGateTarget(sign)
+
+    local function moved()
+        local r = summitRoot()
+        return r ~= nil and (r.Position - origin).Magnitude > 150
+    end
+
+    for attempt = 1, 4 do
+        if not SummitRun.enabled then return false end
+        if moved() then return true end
+        SummitRun.status = "🏠 Sentuh Back to BC (try " .. attempt .. ")"
+        summitTpFast(origin, "🏠 Back to BC")
+        if moved() then return true end
+
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local r = summitRoot()
+        -- dilepas hanya kalau ada lantai di bawahnya
+        if hum and r and summitFloorBelow(r.Position) then
+            r.Anchored = false
+            hum.WalkSpeed = 16
+            -- jalan menembus pintu: dari depan ke belakang, lalu balik
+            local look = sign.CFrame.LookVector
+            local right = sign.CFrame.RightVector
+            local axis = sign.Size.X >= sign.Size.Z and look or right
+            for _, off in ipairs({ axis * 6, axis * -6, axis * 6 }) do
+                if moved() or not SummitRun.enabled then break end
+                hum:MoveTo(origin + off)
+                task.wait(0.8)
+            end
+            r = summitRoot()
+            if r and not moved() and firetouchinterest then
+                pcall(function()
+                    firetouchinterest(r, part, 0)
+                    task.wait(0.1)
+                    firetouchinterest(r, part, 1)
+                end)
+            end
+            local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if prompt and fireproximityprompt and not moved() then
+                pcall(fireproximityprompt, prompt)
+            end
+        end
+
+        for _ = 1, 20 do
+            if moved() then return true end
+            task.wait(0.15)
+        end
+        if SummitRun.enabled then summitLockChar() end
+    end
+    return false
+end
+
 local function summitMainLoop()
     SummitRun.status = "⏳ Render..."
     summitSleep(SummitCfg.StartRenderDelay)
@@ -852,7 +972,14 @@ local function summitMainLoop()
 
         -- balik ke basecamp, lalu putaran baru
         SummitRun.status = "🏠 Balik ke basecamp..."
-        summitTpFast(SummitBasePos, "🏠 Basecamp", nil, true)
+        if summitBackToBC() then
+            SummitRun.inAir = false
+            summitSleep(1.0)
+            if SummitRun.enabled then summitLockChar() end
+        elseif SummitRun.enabled then
+            -- cadangan kalau tombolnya tidak ketemu / tidak merespon
+            summitTpFast(SummitBasePos, "🏠 Basecamp", nil, true)
+        end
         summitSleep(SummitCfg.WaitAtBase)
     end
 end
