@@ -974,7 +974,6 @@ function Fly.to(targetPos, label, mode, state, alive, setStatus)
         state.inAir = false
         state.lastSafe = target
     end
-    Fly.hold(last)
     return true
 end
 
