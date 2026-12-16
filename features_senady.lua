@@ -402,13 +402,10 @@ end
 --  • Angka kecepatan ada di SummitCfg (turunkan kalau kena bonk / anti-cheat)
 -- ============================================================
 local SummitCfg = {
-    AutoSteps = { Low = 40, Medium = 60, High = 80 }, -- jarak sekali loncat (studs)
-    StepDistance = 40,
+    FlySpeeds = { Low = 110, Medium = 125, High = 140 }, -- kecepatan terbang (studs per detik)
     TPHeight = 5,
-    WaitBetweenStep = 0.03,
-    -- ⏱️ PACING: waktu dari mulai jalan sampai SUMMIT kesentuh (detik). 241 = 4 menit 1 detik
-    SummitAt = 241,
-    MinWaitBetweenCP = 1.0,   -- jeda minimal per CP
+    SummitAt = 301,           -- ⏱️ target sampai SUMMIT (detik). 301 = 5 menit 1 detik
+    MinWaitBetweenCP = 1.0,   -- jeda minimal per CP; jeda lainnya dihitung otomatis
     WaitAtBase = 1.0,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 1.0,
@@ -585,16 +582,20 @@ local function summitTpFast(targetPos, label, offset, direct)
     local hVec = Vector3.new(target.X - startPos.X, 0, target.Z - startPos.Z)
     local hDist = hVec.Magnitude
     local dir = hDist > 0.5 and hVec.Unit or Vector3.zero
-    local stride = SummitCfg.AutoSteps[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.StepDistance
-    if direct then stride = math.max(hDist, 1) end -- TP langsung: sekali pindah
-    local steps = math.max(1, math.ceil(hDist / stride))
+    local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
+    local traveled = 0
     local lastStream = 0
 
-    for i = 1, steps do
+    -- direct = langsung pindah (dipakai cuma untuk balik ke basecamp)
+    while not direct and traveled < hDist do
         if not SummitRun.enabled then return false end
         local r = summitRoot()
         if not r then return false end
-        local d = math.min(stride * i, hDist)
+        local dt = task.wait() -- per frame, jadi gerakannya halus
+        traveled = math.min(traveled + speed * dt, hDist)
+        local d = traveled
+        r = summitRoot()
+        if not r or not SummitRun.enabled then return false end
         local pos = Vector3.new(startPos.X + dir.X * d, target.Y, startPos.Z + dir.Z * d)
         r.CFrame = CFrame.new(pos)
         r.AssemblyLinearVelocity = Vector3.zero
@@ -607,8 +608,7 @@ local function summitTpFast(targetPos, label, offset, direct)
             end)
         end
 
-        SummitRun.status = string.format("%s [%d/%d]", label or "TP", i, steps)
-        task.wait(SummitCfg.WaitBetweenStep)
+        SummitRun.status = string.format("%s [%d%%]", label or "TP", math.floor(traveled / hDist * 100))
     end
 
     -- pastikan lantai tujuan sudah ke-load sebelum dilepas (biar tidak tembus map)
@@ -752,6 +752,18 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
     return false
 end
 
+-- jarak datar yang masih harus diterbangi setelah CP ke-i sampai summit
+local function summitDistanceLeft(i)
+    local total = 0
+    for k = i, #SummitCheckpoints do
+        local a = SummitCheckpoints[k].position
+        local nextCp = SummitCheckpoints[k + 1]
+        local b = nextCp and nextCp.position or SummitTopPos
+        total = total + Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
+    end
+    return total
+end
+
 local function summitMainLoop()
     SummitRun.status = "⏳ Render..."
     summitSleep(SummitCfg.StartRenderDelay)
@@ -767,13 +779,8 @@ local function summitMainLoop()
 
         local tries = 0
         local loopStart = os.clock()
-        local cpDone = 0
-        local cpTotal = #SummitCheckpoints - i + 1
         -- kalau mulai di tengah jalan, targetnya dikecilkan sesuai sisa CP
-        local targetTime = SummitCfg.SummitAt * cpTotal / #SummitCheckpoints
-        -- lead = lama dari TP summit sampai SUMMIT kehitung (diukur otomatis tiap putaran)
-        local lead = SummitRun.lead or 0.5
-        local climbTime = math.max(0, targetTime - lead)
+        local deadline = loopStart + SummitCfg.SummitAt * (#SummitCheckpoints - i + 1) / #SummitCheckpoints
 
         while i <= #SummitCheckpoints do
             if not SummitRun.enabled or not RUNNING then return end
@@ -783,11 +790,11 @@ local function summitMainLoop()
             local ok = summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, tries)
             if ok then
                 tries = 0
-                cpDone = cpDone + 1
-                -- jadwal dibagi rata; CP yang kena retry otomatis memendekkan jeda berikutnya
-                local due = loopStart + climbTime * cpDone / cpTotal
-                local pause = math.max(SummitCfg.MinWaitBetweenCP, due - os.clock())
-                SummitRun.status = string.format("⏱️ CP %d done, jeda %.0fs", cp.number, pause)
+                -- jeda = sisa waktu dikurangi waktu terbang yang tersisa, dibagi sisa CP
+                local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
+                local free = deadline - os.clock() - summitDistanceLeft(i) / speed
+                local pause = math.max(SummitCfg.MinWaitBetweenCP, free / (#SummitCheckpoints - i + 1))
+                SummitRun.status = string.format("⏱️ CP %d done, jeda %.1fs", cp.number, pause)
                 summitSleep(pause)
                 i = i + 1
             else
@@ -819,8 +826,7 @@ local function summitMainLoop()
 
         for attempt = 1, 5 do
             if not SummitRun.enabled then break end
-            local tpStart = os.clock()
-            summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1), true)
+            summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1))
             for _ = 1, 30 do -- tunggu maksimal 3 detik
                 if not reachedAt and (summitStat("SUMMIT") or 0) > before then
                     reachedAt = os.clock()
@@ -828,12 +834,7 @@ local function summitMainLoop()
                 if reachedAt then break end
                 task.wait(0.1)
             end
-            if reachedAt then
-                if attempt == 1 then
-                    SummitRun.lead = math.clamp(reachedAt - tpStart, 0, 4)
-                end
-                break
-            end
+            if reachedAt then break end
         end
         if conn then conn:Disconnect() end
         if not SummitRun.enabled or not RUNNING then return end
