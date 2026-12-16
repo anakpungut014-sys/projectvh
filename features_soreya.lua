@@ -979,6 +979,47 @@ function Fly.to(targetPos, label, mode, state, alive, setStatus, stride)
     return true
 end
 
+-- TELEPORT TANPA ANCHOR (Solo): lantai tujuan dicek SEBELUM pindah
+function Fly.jump(targetPos, label, state, alive, setStatus)
+    local r = Fly.root()
+    if not r then return false end
+    local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
+
+    -- PENGAMAN 1: selama lantai belum ada, karakter tetap di tempat lama
+    setStatus((label or "TP") .. " ⏳ cek lantai...")
+    local floor = Fly.waitFloor(target, alive)
+    r = Fly.root()
+    if not alive() or not r then return false end
+    if not floor then
+        setStatus((label or "TP") .. " ⚠️ lantai belum ada, belum pindah")
+        return false
+    end
+
+    state.inAir = true
+    r.CFrame = CFrame.new(target)
+    r.AssemblyLinearVelocity = Vector3.zero
+
+    local elapsed = 0
+    while elapsed < 1.0 do
+        elapsed = elapsed + task.wait(0.05)
+        if not alive() then return false end
+        local rr = Fly.root()
+        if not rr then return false end
+        -- PENGAMAN 2: tembus lantai -> balik ke titik aman terakhir
+        if rr.Position.Y < floor.Position.Y - 3 then
+            rr.CFrame = CFrame.new(state.lastSafe or target)
+            rr.AssemblyLinearVelocity = Vector3.zero
+            setStatus((label or "TP") .. " ⚠️ tembus lantai, ditarik balik")
+            return false
+        end
+        if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end
+    end
+
+    state.inAir = false
+    state.lastSafe = target
+    return true
+end
+
 -- PENGAMAN 3: dimatikan di tengah jalan -> kembali ke titik aman terakhir
 function Fly.rescue(state)
     if not state.inAir then return end
@@ -988,6 +1029,56 @@ function Fly.rescue(state)
         Fly.waitFloor(state.lastSafe)
     end
     state.inAir = false
+end
+
+-- angka CP dari leaderstats (nil kalau tidak kebaca), isSummit
+function Fly.readCP()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local stat = ls and (ls:FindFirstChild("Checkpoint") or ls:FindFirstChild("CP") or ls:FindFirstChild("Stage"))
+    if not stat then return nil, false end
+    local v = tostring(stat.Value):lower()
+    if v:find("summit") then return #SummitCheckpoints + 1, true end
+    local n = tonumber(v) or tonumber(v:match("%d+"))
+    if not n then return nil, false end
+    return n, n > #SummitCheckpoints
+end
+
+-- belum kehitung: jalan kecil di sekitar CP + lompat biar benar-benar kesentuh
+function Fly.walkTouch(center, reached, alive)
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local r = Fly.root()
+    if not (hum and r) then return false end
+    if not Fly.floorBelow(r.Position) then return false end
+
+    local walk, jp, jh = hum.WalkSpeed, hum.JumpPower, hum.JumpHeight
+    r.Anchored = false
+    hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 16, 50, 7.2
+
+    local ok = false
+    for _, off in ipairs({ Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0),
+        Vector3.new(0, 0, 4), Vector3.new(0, 0, -4), Vector3.new(0, 0, 0) }) do
+        if ok or not alive() then break end
+        hum:MoveTo(center + off)
+        hum.Jump = true
+        local stop = os.clock() + 1.0
+        while os.clock() < stop and alive() do
+            if reached() then ok = true break end
+            local rr = Fly.root()
+            if not rr then break end
+            if rr.Position.Y < center.Y - 10 then
+                rr.CFrame = CFrame.new(center + Vector3.new(0, SummitCfg.TPHeight, 0))
+                rr.AssemblyLinearVelocity = Vector3.zero
+                break
+            end
+            task.wait(0.1)
+        end
+    end
+
+    if alive() then
+        hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = walk, jp, jh
+    end
+    return ok
 end
 
 local SummitRun = {
@@ -1099,9 +1190,7 @@ end
 -- leaderstats 20 -> langsung ke SUMMIT (hasil 21)
 -- leaderstats 0 atau lebih dari 20 -> mulai dari CP 1
 local function summitResolveStartCP()
-    local ls = LocalPlayer:FindFirstChild("leaderstats")
-    local stat = ls and ls:FindFirstChild("Checkpoint")
-    local lsCP = stat and tonumber(stat.Value)
+    local lsCP = Fly.readCP()
 
     if not lsCP then
         return tonumber(Shared.AutoSummit_StartCP) or 1, "setting UI"
@@ -1138,27 +1227,13 @@ end
 -- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Auto Summit) ═══
 -- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
 local function summitReadLeaderCP()
-    local ls = LocalPlayer:FindFirstChild("leaderstats")
-    local stat = ls and ls:FindFirstChild("Checkpoint")
-    if not stat then return nil, false end
-
-    local v = stat.Value
-    if type(v) == "string" and v:lower():find("summit") then
-        return #SummitCheckpoints + 1, true
-    end
-    local n = tonumber(v)
-    if not n then return nil, false end
-    return n, n > #SummitCheckpoints
+    return Fly.readCP()
 end
 
--- CP dianggap kesentuh kalau leaderstats >= nomor CP (fallback: cek jarak)
+-- CP sah HANYA kalau leaderstats sudah >= nomor CP
 local function summitCPReached(cp)
     local lsCP = summitReadLeaderCP()
-    if lsCP then
-        return lsCP >= cp.number
-    end
-    local ok = summitVerifyCP(cp.position)
-    return ok
+    return lsCP ~= nil and lsCP >= cp.number
 end
 
 local function summitTpToCP(cp, label, maxRetry)
@@ -1177,6 +1252,18 @@ local function summitTpToCP(cp, label, maxRetry)
                 break
             end
             task.wait(0.1)
+        end
+
+        if not reached and SummitRun.enabled then
+            SummitRun.status = label .. " 🚶 coba jalan di CP..."
+            reached = Fly.walkTouch(cp.position,
+                function() return summitCPReached(cp) end,
+                function() return SummitRun.enabled end)
+        end
+
+        if not reached and Fly.readCP() == nil then
+            SummitRun.status = "⚠️ Angka CP di leaderstats gak kebaca, ditahan"
+            warn("[VRILZ] leaderstats CP tidak kebaca")
         end
 
         if reached then
@@ -1233,7 +1320,6 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         setStatus("🏠 Sentuh BackBC (try " .. attempt .. ")")
 
         local top = part and (part.Size.Y / 2 + 3) or 3
-        Fly.hold(r, CFrame.new(origin + Vector3.new(0, top, 0)))
         if not Fly.waitFloor(origin + Vector3.new(0, top, 0), alive) then
             setStatus("⚠️ Lantai BackBC belum ada, ditahan")
             return false
@@ -1241,6 +1327,7 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         r = summitRoot()
         if not r then return false end
         r.Anchored = false
+        r.CFrame = CFrame.new(origin + Vector3.new(0, top, 0))
         r.AssemblyLinearVelocity = Vector3.new(0, -20, 0)
         task.wait(0.25)
 
@@ -2423,38 +2510,23 @@ local function soloDestroyClone()
     end
 end
 
--- ═══ TERBANG (khusus Solo) ═══
+-- ═══ TELEPORT (khusus Solo, tanpa anchor) ═══
 local function soloTpStepByStep(targetPos, label)
-    return Fly.to(targetPos, label, Shared.SoloSummit_SpeedMode, SoloState,
+    return Fly.jump(targetPos, label, SoloState,
         function() return SoloState.enabled end,
-        function(t) SoloState.status = t end,
-        math.huge) -- Solo: teleport langsung (sekali pindah)
+        function(t) SoloState.status = t end)
 end
 
 -- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Solo) ═══
 -- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
 local function soloReadLeaderCP()
-    local ls = LocalPlayer:FindFirstChild("leaderstats")
-    local stat = ls and ls:FindFirstChild("Checkpoint")
-    if not stat then return nil, false end
-
-    local v = stat.Value
-    if type(v) == "string" and v:lower():find("summit") then
-        return #SummitCheckpoints + 1, true
-    end
-    local n = tonumber(v)
-    if not n then return nil, false end
-    return n, n > #SummitCheckpoints
+    return Fly.readCP()
 end
 
--- CP dianggap kesentuh kalau leaderstats >= nomor CP (fallback: cek jarak)
+-- CP sah HANYA kalau leaderstats sudah >= nomor CP
 local function soloCPReached(cp)
     local lsCP = soloReadLeaderCP()
-    if lsCP then
-        return lsCP >= cp.number
-    end
-    local ok = summitVerifyCP(cp.position)
-    return ok
+    return lsCP ~= nil and lsCP >= cp.number
 end
 
 -- ═══ TP KE CP + CEK + RETRY (khusus Solo) ═══
@@ -2474,6 +2546,18 @@ local function soloTpToCP(cp, label)
                 break
             end
             task.wait(0.1)
+        end
+
+        if not reached and SoloState.enabled then
+            SoloState.status = label .. " 🚶 coba jalan di CP..."
+            reached = Fly.walkTouch(cp.position,
+                function() return soloCPReached(cp) end,
+                function() return SoloState.enabled end)
+        end
+
+        if not reached and Fly.readCP() == nil then
+            SoloState.status = "⚠️ Angka CP di leaderstats gak kebaca, ditahan"
+            warn("[VRILZ] leaderstats CP tidak kebaca")
         end
 
         if reached then
@@ -2609,7 +2693,14 @@ local function initSoloSummit()
                 SoloState.enabled = false
                 SoloState.status = "⏹ Stopping..."
                 task.wait(0.2)
-                pcall(Fly.rescue, SoloState)
+                if SoloState.inAir and SoloState.lastSafe then
+                    local back = soloRoot()
+                    if back then
+                        back.CFrame = CFrame.new(SoloState.lastSafe)
+                        back.AssemblyLinearVelocity = Vector3.zero
+                    end
+                    SoloState.inAir = false
+                end
                 local r = soloRoot()
                 if r then r.Anchored = false end
                 soloDestroyClone()
