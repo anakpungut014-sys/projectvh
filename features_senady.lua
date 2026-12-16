@@ -416,6 +416,8 @@ local SummitCfg = {
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 1.0,
     MaxRetryPerCP = 5,
+    FloorCheckDepth = 60,     -- lantai harus ada maksimal segini di bawah titik tujuan (studs)
+    FloorTimeout = 8,         -- tunggu lantai ke-load maksimal segini (detik)
 }
 
 -- posisi HRP saat leaderstats.CP naik: CP 1 sampai CP 30
@@ -488,7 +490,7 @@ local function summitLockChar()
         hum.WalkSpeed = 0
         hum.JumpPower = 0
         hum.JumpHeight = 0
-        hum.PlatformStand = true
+        hum.PlatformStand = false -- jangan true: karakter jadi lemas & roboh saat dilepas
         hum.AutoRotate = false
     end
     if hrp then
@@ -540,6 +542,35 @@ local function summitOffset(n) -- n mulai dari 0
     return Vector3.new(math.cos(ang) * radius, 3, math.sin(ang) * radius)
 end
 
+-- ═══ PENGAMAN ANTI-JATUH ═══
+local function summitFloorBelow(pos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { LocalPlayer.Character }
+    params.RespectCanCollide = true -- zona trigger tembus tidak dihitung lantai
+    params.IgnoreWater = true
+    return workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -SummitCfg.FloorCheckDepth, 0), params)
+end
+
+-- tunggu sampai lantai di bawah pos benar-benar ada (karakter masih di-anchor)
+local function summitWaitFloor(pos, keepWaiting)
+    local stop = os.clock() + SummitCfg.FloorTimeout
+    local lastRequest = -10
+    while os.clock() < stop do
+        if keepWaiting and not SummitRun.enabled then return nil end
+        local hit = summitFloorBelow(pos)
+        if hit then return hit end
+        if os.clock() - lastRequest > 1.5 then
+            lastRequest = os.clock()
+            task.spawn(function()
+                pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 3) end)
+            end)
+        end
+        task.wait(0.1)
+    end
+    return nil
+end
+
 -- ═══ TP STEP-BY-STEP ke targetPos (HRP anchored selama jalan, lalu jatuh natural di tujuan) ═══
 local function summitTpFast(targetPos, label, offset)
     local root = summitRoot()
@@ -588,8 +619,21 @@ local function summitTpFast(targetPos, label, offset)
     if not r then return false end
     r.CFrame = CFrame.new(target)
     r.AssemblyLinearVelocity = Vector3.zero
-    r.Anchored = false      -- lepas: jatuh natural supaya CP kesentuh
-    SummitRun.inAir = false -- sudah menapak di area tujuan
+
+    -- PENGAMAN 1: jangan dilepas sebelum lantainya ada
+    SummitRun.status = (label or "TP") .. " ⏳ tunggu lantai..."
+    local floor = summitWaitFloor(target, true)
+    if not SummitRun.enabled then return false end
+    r = summitRoot()
+    if not r then return false end
+    if not floor then
+        SummitRun.status = (label or "TP") .. " ⚠️ lantai belum ada, ditahan"
+        return false -- tetap anchored (tidak jatuh), nanti dicoba lagi
+    end
+
+    r.CFrame = CFrame.new(target)
+    r.AssemblyLinearVelocity = Vector3.zero
+    r.Anchored = false -- lepas: jatuh natural supaya CP kesentuh
 
     local dropStartY = r.Position.Y
     local elapsed = 0
@@ -597,6 +641,14 @@ local function summitTpFast(targetPos, label, offset)
         if not SummitRun.enabled then return false end
         local rr = summitRoot()
         if not rr then return false end
+        -- PENGAMAN 2: kalau tembus lantai, langsung ditarik balik & ditahan
+        if rr.Position.Y < floor.Position.Y - 3 then
+            rr.Anchored = true
+            rr.AssemblyLinearVelocity = Vector3.zero
+            rr.CFrame = CFrame.new(target)
+            SummitRun.status = (label or "TP") .. " ⚠️ tembus lantai, ditarik balik"
+            return false
+        end
         if (dropStartY - rr.Position.Y) >= 12 then break end -- sudah turun 12 studs
         if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end -- sudah diam
         task.wait(0.05)
@@ -605,6 +657,8 @@ local function summitTpFast(targetPos, label, offset)
 
     local rFinal = summitRoot()
     if rFinal and SummitRun.enabled then
+        -- dianggap aman hanya kalau sudah dekat lantai
+        SummitRun.inAir = (rFinal.Position.Y - floor.Position.Y) > 8
         rFinal.Anchored = true
         rFinal.AssemblyLinearVelocity = Vector3.zero
     end
@@ -735,22 +789,23 @@ end
 
 -- beres-beres setelah berhenti: buka kunci; kalau berhenti di tengah perjalanan -> bawa ke titik aman
 local function summitFinish()
-    local rescue = SummitRun.inAir
-    summitUnlockChar()
-    if rescue then
+    if SummitRun.inAir then
         local cpNum = summitStat("CP") or 0
         local cp = SummitCheckpoints[cpNum]
-        local p = cp and cp.position or SummitBasePos
-        pcall(function() LocalPlayer:RequestStreamAroundAsync(p, 2) end)
-        local root = summitRoot()
-        if root then
-            root.CFrame = CFrame.new(p + Vector3.new(0, SummitCfg.TPHeight, 0))
+        local spots = { cp and cp.position or SummitBasePos, SummitBasePos }
+        for _, p in ipairs(spots) do
+            local root = summitRoot()
+            if not root then break end
+            local target = p + Vector3.new(0, SummitCfg.TPHeight, 0)
+            root.Anchored = true -- tetap ditahan selama area di-load
             root.AssemblyLinearVelocity = Vector3.zero
-            summitLog("berhenti di tengah jalan -> dibawa ke", cp and ("CP " .. cpNum) or "basecamp")
+            root.CFrame = CFrame.new(target)
+            if summitWaitFloor(target, false) then break end
         end
+        summitLog("berhenti di tengah jalan -> dibawa ke titik aman")
         SummitRun.inAir = false
-        summitUnlockChar()
     end
+    summitUnlockChar()
 end
 
 local function summitThread()
@@ -813,7 +868,8 @@ function Features.startAutoSummit()
 
     Features._summitStop = function()
         SummitRun.enabled = false
-        pcall(summitUnlockChar)
+        -- kalau thread masih jalan, biar summitFinish yang buka kunci (setelah di titik aman)
+        if not SummitRun.running then pcall(summitUnlockChar) end
     end
 
     _G.VRILZ_SummitState = SummitRun
