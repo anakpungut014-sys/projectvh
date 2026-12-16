@@ -511,6 +511,30 @@ end
     end
 
     -- ===== KUNCI KARAKTER (aman): nilai asli disimpan per-humanoid =====
+    -- ===== NOCLIP saat terbang: biar tidak nabrak atap/tebing/batu di jalur (penyebab nyangkut / mental) =====
+    local ncConn, ncOrig = nil, {}
+    local function setNoclip(on)
+        if on then
+            if ncConn then return end
+            ncConn = RunService.Stepped:Connect(function()
+                local char = LocalPlayer.Character
+                if not char then return end
+                for _, d in ipairs(char:GetDescendants()) do
+                    if d:IsA("BasePart") then
+                        if ncOrig[d] == nil then ncOrig[d] = d.CanCollide end
+                        d.CanCollide = false
+                    end
+                end
+            end)
+        else
+            if ncConn then ncConn:Disconnect() ncConn = nil end
+            for part, v in pairs(ncOrig) do
+                if part and part.Parent then pcall(function() part.CanCollide = v end) end
+            end
+            ncOrig = {}
+        end
+    end
+
     local saved = nil
 
     local function lockChar()
@@ -532,6 +556,7 @@ end
     end
 
     local function unlockChar()
+        setNoclip(false)
         local _, root, hum = getParts()
         if hum then
             local s = (saved and saved.hum == hum) and saved or nil
@@ -610,7 +635,8 @@ end
             if not root.Parent or hum.Health <= 0 then failWhy = "karakter mati/respawn" return false end
             if os.clock() > deadline then failWhy = "timeout terbang" return false end
             if lastSet and (root.Position - lastSet).Magnitude > PULL_BACK_DIST then
-                failWhy = "ditarik balik server (anti-cheat)"
+                failWhy = string.format("ditarik balik server %.0f stud di (%.0f, %.0f, %.0f)",
+                    (root.Position - lastSet).Magnitude, lastSet.X, lastSet.Y, lastSet.Z)
                 return false -- ditarik balik server
             end
 
@@ -684,7 +710,9 @@ end
 
     -- pembungkus: error di dalam terbang tidak boleh mematikan loop
     local function flyTo(p, offset, speed, force)
+        setNoclip(true)
         local ok, res = pcall(flyToInner, p, offset, speed, force)
+        setNoclip(false)
         if not ok then
             failWhy = "error: " .. tostring(res)
             warn("[Summit] flyTo error:", res)
@@ -829,6 +857,9 @@ end
                         lastProgress = os.clock()
                         sleep(cfg.delay) -- jeda hanya sekali per CP
                         lastProgress = os.clock()
+                    else
+                        logf("mendarat di CP " .. nextCp .. " tapi CP tidak naik | percobaan #" .. try
+                            .. " | offset", off)
                     end
                 else
                     -- terbang gagal (ditarik balik / jatuh / timeout)
