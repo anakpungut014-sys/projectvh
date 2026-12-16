@@ -821,6 +821,7 @@ local SummitCfg = {
     FlySpeeds = { Low = 110, Medium = 125, High = 140 },
     FloorCheckDepth = 60,   -- lantai harus ada maksimal segini di bawah titik tujuan
     FloorTimeout = 8,       -- tunggu lantai ke-load maksimal segini (detik)
+    WaitBetweenStep = 0.03,
     TPHeight = 5,
     WaitBetweenCP = 2.0,
     SoloWaits = { Low = 1.0, Medium = 0.5, High = 0.1 },
@@ -902,7 +903,7 @@ end
 
 -- terbang mulus ke targetPos, mendarat hanya kalau ada lantai, lalu ditahan lagi
 -- state: menyimpan inAir dan lastSafe
-function Fly.to(targetPos, label, mode, state, alive, setStatus)
+function Fly.to(targetPos, label, mode, state, alive, setStatus, stride)
     local root = Fly.root()
     if not root then return false end
 
@@ -918,11 +919,12 @@ function Fly.to(targetPos, label, mode, state, alive, setStatus)
     local traveled, lastStream = 0, 0
 
     while traveled < dist do
-        local dt = task.wait()
+        -- stride diisi (Solo): loncat per studs; kosong (Auto Summit): mulus per detik
+        local dt = task.wait(stride and SummitCfg.WaitBetweenStep or nil)
         if not alive() then return false end
         local r = Fly.root()
         if not r then return false end
-        traveled = math.min(traveled + speed * dt, dist)
+        traveled = math.min(traveled + (stride or speed * dt), dist)
         local pos = Vector3.new(startPos.X + dir.X * traveled, target.Y, startPos.Z + dir.Z * traveled)
         Fly.hold(r, CFrame.new(pos))
         if os.clock() - lastStream > 0.5 then
@@ -2425,7 +2427,8 @@ end
 local function soloTpStepByStep(targetPos, label)
     return Fly.to(targetPos, label, Shared.SoloSummit_SpeedMode, SoloState,
         function() return SoloState.enabled end,
-        function(t) SoloState.status = t end)
+        function(t) SoloState.status = t end,
+        math.huge) -- Solo: teleport langsung (sekali pindah)
 end
 
 -- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Solo) ═══
