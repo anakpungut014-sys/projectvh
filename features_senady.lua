@@ -572,7 +572,7 @@ local function summitWaitFloor(pos, keepWaiting)
 end
 
 -- ═══ TP STEP-BY-STEP ke targetPos (HRP anchored selama jalan, lalu jatuh natural di tujuan) ═══
-local function summitTpFast(targetPos, label, offset)
+local function summitTpFast(targetPos, label, offset, direct)
     local root = summitRoot()
     if not root then return false end
 
@@ -587,6 +587,7 @@ local function summitTpFast(targetPos, label, offset)
     local hDist = hVec.Magnitude
     local dir = hDist > 0.5 and hVec.Unit or Vector3.zero
     local stride = SummitCfg.AutoSteps[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.StepDistance
+    if direct then stride = math.max(hDist, 1) end -- TP langsung: sekali pindah
     local steps = math.max(1, math.ceil(hDist / stride))
     local lastStream = 0
 
@@ -754,7 +755,7 @@ local function summitMainLoop()
         local reached = false
         for attempt = 1, 5 do
             if not SummitRun.enabled then return end
-            summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1))
+            summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1), true)
             for _ = 1, 30 do -- tunggu maksimal 3 detik
                 if (summitStat("SUMMIT") or 0) > before then
                     reached = true
@@ -776,7 +777,7 @@ local function summitMainLoop()
 
         -- balik ke basecamp, lalu putaran baru
         SummitRun.status = "🏠 Balik ke basecamp..."
-        summitTpFast(SummitBasePos, "🏠 Basecamp")
+        summitTpFast(SummitBasePos, "🏠 Basecamp", nil, true)
 
         -- genapkan sampai total putaran ~LoopSeconds (4 menit kalau mulai dari CP 1)
         local loopEnd = loopStart + slot * cpDone + SummitCfg.ReserveEnd
