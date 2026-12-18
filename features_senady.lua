@@ -735,14 +735,28 @@ local function summitTpFast(targetPos, label, offset, direct)
 
     r.CFrame = CFrame.new(target)
     r.AssemblyLinearVelocity = Vector3.zero
+    r.AssemblyAngularVelocity = Vector3.zero
     r.Anchored = false
+
+    -- kunci humanoid biar gak gerak sendiri (bukan anchor!)
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.WalkSpeed = 0
+        hum.JumpPower = 0
+        hum.JumpHeight = 0
+        hum.AutoRotate = false
+        hum.PlatformStand = false
+    end
 
     local dropStartY = r.Position.Y
     local elapsed = 0
-    while elapsed < 2.0 do
+    local landed = false
+    while elapsed < 3.0 do
         if not SummitRun.enabled then return false end
         local rr = summitRoot()
         if not rr then return false end
+
+        -- PENGAMAN 1: tembus lantai -> tarik balik + anchor sementara
         if rr.Position.Y < floor.Position.Y - 3 then
             rr.Anchored = true
             rr.AssemblyLinearVelocity = Vector3.zero
@@ -750,17 +764,48 @@ local function summitTpFast(targetPos, label, offset, direct)
             SummitRun.status = (label or "TP") .. " ⚠️ tembus lantai, ditarik balik"
             return false
         end
-        if (dropStartY - rr.Position.Y) >= 12 then break end
-        if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end
+
+        -- PENGAMAN 2: mendarat = dekat lantai + diam
+        local distToFloor = rr.Position.Y - floor.Position.Y
+        if distToFloor <= 2.5 and rr.AssemblyLinearVelocity.Magnitude < 1.0 then
+            landed = true
+            break
+        end
+
         task.wait(0.05)
         elapsed = elapsed + 0.05
     end
 
+    if landed then
+        SummitRun.status = (label or "TP") .. " 🦶 mendarat, tunggu trigger..."
+        task.wait(0.6) -- diam 0.6s biar Touched / zona CP fire
+
+        -- PENGAMAN 3: kalau selama diam malah jatuh lagi, tarik balik
+        local rr = summitRoot()
+        if rr and rr.Position.Y < floor.Position.Y - 3 then
+            rr.Anchored = true
+            rr.AssemblyLinearVelocity = Vector3.zero
+            rr.CFrame = CFrame.new(target)
+            SummitRun.status = (label or "TP") .. " ⚠️ jatuh lagi, ditarik balik"
+            return false
+        end
+
+        -- PENGAMAN 3b: geser horizontal > 5 studs -> snap balik
+        if rr then
+            local hDist = Vector3.new(rr.Position.X - target.X, 0, rr.Position.Z - target.Z).Magnitude
+            if hDist > 5 then
+                rr.CFrame = CFrame.new(target.X, rr.Position.Y, target.Z)
+                rr.AssemblyLinearVelocity = Vector3.zero
+            end
+        end
+    else
+        SummitRun.status = (label or "TP") .. " ⚠️ belum mendarat"
+    end
+
+    -- TIDAK di-anchor: biar fisika + Touched tetap jalan
+    SummitRun.inAir = false
     local rFinal = summitRoot()
-    if rFinal and SummitRun.enabled then
-        SummitRun.inAir = (rFinal.Position.Y - floor.Position.Y) > 8
-        rFinal.Anchored = true
-        rFinal.AssemblyLinearVelocity = Vector3.zero
+    if rFinal then
         Stealth.lastPos = rFinal.Position
     end
     return true
@@ -906,6 +951,22 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
         local reached = false
         for _ = 1, 20 do
             if summitCPReached(cp) then reached = true break end
+
+            -- ═══ TAMBAHAN: kalau HRP jatuh/geser selama nunggu, tarik balik ═══
+            local rr = summitRoot()
+            if rr then
+                local dropY = targetBefore.Y - rr.Position.Y
+                local hDist = Vector3.new(rr.Position.X - targetBefore.X, 0,
+                                          rr.Position.Z - targetBefore.Z).Magnitude
+                if dropY > 10 or hDist > 8 then
+                    rr.Anchored = true
+                    rr.AssemblyLinearVelocity = Vector3.zero
+                    rr.CFrame = CFrame.new(targetBefore)
+                    task.wait(0.15)
+                    rr.Anchored = false
+                end
+            end
+
             if stealthGuard(targetBefore) then break end
             task.wait(0.1)
         end
