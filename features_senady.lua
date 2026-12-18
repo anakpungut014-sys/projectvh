@@ -394,24 +394,42 @@ function Features.startAutoFish()
 end
 
 -- ============================================================
--- 🏔 AUTO SUMMIT — MOUNT SENADY (gaya Soreya)
---  • Jalan step-by-step, HRP di-ANCHOR selama perjalanan (tidak ada tabrakan / fisika)
---  • Di CP: unanchor sebentar, jatuh natural (CP kesentuh), anchor lagi
---  • CP dianggap kena kalau leaderstats.CP >= nomor CP; gagal -> ulangi CP yang sama
---  • Kontrol dari UI: Shared.AutoSummit_Enabled, Shared.AutoSummit_Speed (Low/Medium/High)
---  • Angka kecepatan ada di SummitCfg (turunkan kalau kena bonk / anti-cheat)
+-- 🏔 AUTO SUMMIT — MOUNT SENADY (gaya Soreya) v2.0
+--  • Stealth move (bukan teleport instan) + jitter + heartbeat
+--  • Anti-ketarik server: deteksi HRP lompat jauh → recovery
+--  • Anti-stuck: deteksi HRP diam → recovery
+--  • CP dianggap kesentuh: leaderstats / timeout diam / HRP stabil / loncat CP
+--  • Ketarik 2x → paksa lanjut CP berikutnya (tidak loop)
 -- ============================================================
 local SummitCfg = {
-    FlySpeeds = { Low = 300, Medium = 340, High = 400 }, -- kecepatan terbang (studs per detik)
+    FlySpeeds = { Low = 150, Medium = 175, High = 200 },
     TPHeight = 5,
-    SummitAt = 120,           -- ⏱️ target sampai SUMMIT (detik). 120 = 2 menit
-    MinWaitBetweenCP = 0.2,   -- jeda minimal per CP; jeda lainnya dihitung otomatis
+    SummitAt = 260,
+    MinWaitBetweenCP = 0.5,
     WaitAtBase = 1.0,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 1.0,
     MaxRetryPerCP = 5,
-    FloorCheckDepth = 60,     -- lantai harus ada maksimal segini di bawah titik tujuan (studs)
-    FloorTimeout = 8,         -- tunggu lantai ke-load maksimal segini (detik)
+    FloorCheckDepth = 60,
+    FloorTimeout = 8,
+
+    -- ═══ BYPASS / STEALTH ═══
+    Stealth = {
+        MinFlightTime = 0.25,      -- minimal waktu terbang per CP (detik)
+        MaxFlightTime = 5.0,       -- maksimal (kalau kejauhan, dipecah)
+        Jitter = 0.5,              -- goyang halus (studs) biar tidak lurus sempurna
+        JitterFreq = 6.0,          -- frekuensi jitter
+        RandomWaitMin = 0.15,      -- jeda acak antar retry
+        RandomWaitMax = 0.45,
+        PullDistance = 80,         -- dianggap "ketarik" kalau HRP lompat > ini
+        PullRetryWait = 1.2,       -- tunggu sebelum retry setelah ketarik
+        MaxPullsPerCP = 2,         -- 2x ketarik -> paksa lanjut
+        StuckTime = 4.0,           -- dianggap stuck kalau HRP diam > ini
+        HeartbeatEvery = 2.5,      -- heartbeat ke server
+        CPStallTimeout = 5.0,      -- leaderstats diam > ini -> anggap CP lewat
+        CPStableRadius = 30,       -- HRP harus dekat CP ini
+        CPStableTime = 1.2,        -- selama ini HRP stabil -> anggap CP kena
+    },
 }
 
 -- posisi HRP saat leaderstats.CP naik: CP 1 sampai CP 30
@@ -430,23 +448,24 @@ for i, p in ipairs(SummitPoints) do
     SummitCheckpoints[i] = { number = i, position = Vector3.new(p[1], p[2], p[3]) }
 end
 
-local SummitTopPos  = Vector3.new(-6634.5, 2225.0, 22327.3) -- posisi saat SUMMIT +1 dan CP balik ke 0
-local SummitBasePos = Vector3.new(49.6, 24.4, 1381.2)       -- basecamp
+local SummitTopPos  = Vector3.new(-6634.5, 2225.0, 22327.3)
+local SummitBasePos = Vector3.new(49.6, 24.4, 1381.2)
 
 local SummitRun = {
-    enabled = false,   -- diminta jalan (diikuti bridge dari toggle UI)
-    running = false,   -- thread utama masih hidup (termasuk beres-beres setelah OFF)
-    inAir = false,     -- karakter lagi menggantung di tengah perjalanan
+    enabled = false,
+    running = false,
+    inAir = false,
     status = "⏸️ Idle",
     loopCount = 0,
     summitCount = 0,
+    lastReachedCP = 0,
 }
 
 local SummitSaved = {}
 local summitLastLogAt = 0
 
 local function summitLog(...) print("[Summit]", ...) end
-local function summitLogf(...) -- dibatasi 1x / 2 detik
+local function summitLogf(...)
     if os.clock() - summitLastLogAt > 2 then
         summitLastLogAt = os.clock()
         print("[Summit]", ...)
@@ -464,10 +483,113 @@ local function summitStat(name)
     return v and tonumber(v.Value)
 end
 
--- tidur yang langsung berhenti kalau dimatikan
+-- ============================================================
+-- STEALTH / BYPASS
+-- ============================================================
+local Stealth = {
+    lastPos = nil,
+    lastMoveAt = 0,
+    lastHeartbeat = 0,
+    jitterPhase = 0,
+    pulls = 0,
+    stuckSince = nil,
+}
+
+local function stealthHeartbeat()
+    local now = os.clock()
+    if now - Stealth.lastHeartbeat < SummitCfg.Stealth.HeartbeatEvery then return end
+    Stealth.lastHeartbeat = now
+    pcall(function()
+        local VU = game:GetService("VirtualUser")
+        VU:CaptureController()
+        VU:Button2Down(Vector2.new(0, 0))
+        VU:Button2Up(Vector2.new(0, 0))
+    end)
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        pcall(function() hum:Move(Vector3.new(0, 0, 0.01), false) end)
+    end
+end
+
+-- gerakan halus: pecah jarak jadi step kecil, jangan teleport instan
+local function stealthMoveTo(root, targetPos, speed)
+    local start = root.Position
+    local dist = (targetPos - start).Magnitude
+    if dist < 0.5 then return true end
+
+    local cfg = SummitCfg.Stealth
+    local minTime = math.max(cfg.MinFlightTime, dist / math.max(speed, 1))
+    local totalTime = math.clamp(minTime, cfg.MinFlightTime, cfg.MaxFlightTime)
+    local t0 = os.clock()
+
+    while true do
+        if not SummitRun.enabled then return false end
+        local r = summitRoot()
+        if not r then return false end
+
+        local dt = task.wait()
+        local elapsed = os.clock() - t0
+        local alpha = math.clamp(elapsed / totalTime, 0, 1)
+
+        -- smoothstep easing: tidak linear robot
+        local ease = alpha * alpha * (3 - 2 * alpha)
+        local base = start:Lerp(targetPos, ease)
+
+        -- jitter halus
+        Stealth.jitterPhase = Stealth.jitterPhase + dt * cfg.JitterFreq
+        local jx = math.sin(Stealth.jitterPhase) * cfg.Jitter
+        local jy = math.cos(Stealth.jitterPhase * 1.3) * cfg.Jitter * 0.5
+        local jz = math.sin(Stealth.jitterPhase * 0.7) * cfg.Jitter
+        local pos = base + Vector3.new(jx, jy, jz)
+
+        r.CFrame = CFrame.new(pos)
+        r.AssemblyLinearVelocity = Vector3.zero
+
+        Stealth.lastPos = pos
+        Stealth.lastMoveAt = os.clock()
+
+        if alpha >= 1 then
+            r.CFrame = CFrame.new(targetPos)
+            return true
+        end
+    end
+end
+
+-- deteksi ketarik / stuck; return: "pull", jarak | "stuck" | nil
+local function stealthGuard(expectedPos)
+    local root = summitRoot()
+    if not root then return nil end
+    local cfg = SummitCfg.Stealth
+
+    if expectedPos then
+        local d = (root.Position - expectedPos).Magnitude
+        if d > cfg.PullDistance then
+            Stealth.pulls = Stealth.pulls + 1
+            return "pull", d
+        end
+    end
+
+    if Stealth.lastPos then
+        local moved = (root.Position - Stealth.lastPos).Magnitude
+        if moved < 0.5 then
+            Stealth.stuckSince = Stealth.stuckSince or os.clock()
+            if os.clock() - Stealth.stuckSince > cfg.StuckTime then
+                Stealth.stuckSince = nil
+                return "stuck"
+            end
+        else
+            Stealth.stuckSince = nil
+        end
+    end
+    return nil
+end
+
+-- tidur yang langsung berhenti kalau dimatikan + heartbeat
 local function summitSleep(t)
     local stop = os.clock() + t
     while SummitRun.enabled and RUNNING and os.clock() < stop do
+        stealthHeartbeat()
         task.wait(math.min(0.1, math.max(0, stop - os.clock())))
     end
 end
@@ -486,7 +608,7 @@ local function summitLockChar()
         hum.WalkSpeed = 0
         hum.JumpPower = 0
         hum.JumpHeight = 0
-        hum.PlatformStand = false -- jangan true: karakter jadi lemas & roboh saat dilepas
+        hum.PlatformStand = false
         hum.AutoRotate = false
     end
     if hrp then
@@ -501,7 +623,6 @@ local function summitUnlockChar()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
 
     if hum then
-        -- nilai simpanan; kalau kosong / ~0 (hasil kunci), pakai default biar tidak nyangkut di 0
         local w, j, h = SummitSaved.walk, SummitSaved.jump, SummitSaved.jumpHeight
         if not w or w <= 1 then w = 16 end
         if not j or j <= 1 then j = 50 end
@@ -525,12 +646,11 @@ local function summitUnlockChar()
     SummitSaved.walk, SummitSaved.jump, SummitSaved.jumpHeight = nil, nil, nil
 end
 
--- geser sedikit titik mendarat kalau CP tidak mau kesentuh (6 pola, lalu cincin makin lebar)
 local SummitOffsets = {
     Vector3.new(0, 0, 0), Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0),
     Vector3.new(0, 0, 4), Vector3.new(0, 0, -4), Vector3.new(0, 3, 0),
 }
-local function summitOffset(n) -- n mulai dari 0
+local function summitOffset(n)
     if n < #SummitOffsets then return SummitOffsets[n + 1] end
     local k = n - #SummitOffsets
     local ang = math.rad(k * 60)
@@ -543,12 +663,11 @@ local function summitFloorBelow(pos)
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = { LocalPlayer.Character }
-    params.RespectCanCollide = true -- zona trigger tembus tidak dihitung lantai
+    params.RespectCanCollide = true
     params.IgnoreWater = true
     return workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -SummitCfg.FloorCheckDepth, 0), params)
 end
 
--- tunggu sampai lantai di bawah pos benar-benar ada (karakter masih di-anchor)
 local function summitWaitFloor(pos, keepWaiting)
     local stop = os.clock() + SummitCfg.FloorTimeout
     local lastRequest = -10
@@ -567,12 +686,13 @@ local function summitWaitFloor(pos, keepWaiting)
     return nil
 end
 
--- ═══ TP STEP-BY-STEP ke targetPos (HRP anchored selama jalan, lalu jatuh natural di tujuan) ═══
+-- ═══ TP STEP-BY-STEP + STEALTH ═══
 local function summitTpFast(targetPos, label, offset, direct)
     local root = summitRoot()
     if not root then return false end
 
     local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0) + (offset or Vector3.zero)
+    local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
 
     SummitRun.inAir = true
     root.Anchored = true
@@ -581,37 +701,20 @@ local function summitTpFast(targetPos, label, offset, direct)
     local startPos = root.Position
     local hVec = Vector3.new(target.X - startPos.X, 0, target.Z - startPos.Z)
     local hDist = hVec.Magnitude
-    local dir = hDist > 0.5 and hVec.Unit or Vector3.zero
-    local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
-    local traveled = 0
-    local lastStream = 0
 
-    -- direct = langsung pindah (dipakai cuma untuk balik ke basecamp)
-    while not direct and traveled < hDist do
-        if not SummitRun.enabled then return false end
-        local r = summitRoot()
-        if not r then return false end
-        local dt = task.wait() -- per frame, jadi gerakannya halus
-        traveled = math.min(traveled + speed * dt, hDist)
-        local d = traveled
-        r = summitRoot()
-        if not r or not SummitRun.enabled then return false end
-        local pos = Vector3.new(startPos.X + dir.X * d, target.Y, startPos.Z + dir.Z * d)
-        r.CFrame = CFrame.new(pos)
-        r.AssemblyLinearVelocity = Vector3.zero
-
-        -- minta area di depan di-stream selama jalan (StreamingEnabled)
-        if os.clock() - lastStream > 0.5 then
-            lastStream = os.clock()
-            task.spawn(function()
-                pcall(function() LocalPlayer:RequestStreamAroundAsync(pos, 2) end)
-            end)
-        end
-
-        SummitRun.status = string.format("%s [%d%%]", label or "TP", math.floor(traveled / hDist * 100))
+    -- ═══ BYPASS: gerak halus, bukan teleport instan ═══
+        if not direct and hDist > 0.5 then
+        SummitRun.status = string.format("%s 🛡️ stealth (%.0f studs)", label or "TP", hDist)
+        local ok = stealthMoveTo(root, target, speed)
+        if not ok then return false end
+    else
+        -- direct: snap instan (cuma untuk balik basecamp / ulang jalur)
+        root.CFrame = CFrame.new(target)
+        root.AssemblyLinearVelocity = Vector3.zero
     end
 
-    -- pastikan lantai tujuan sudah ke-load sebelum dilepas (biar tidak tembus map)
+    stealthHeartbeat()
+
     pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
     if not SummitRun.enabled then return false end
 
@@ -620,7 +723,6 @@ local function summitTpFast(targetPos, label, offset, direct)
     r.CFrame = CFrame.new(target)
     r.AssemblyLinearVelocity = Vector3.zero
 
-    -- PENGAMAN 1: jangan dilepas sebelum lantainya ada
     SummitRun.status = (label or "TP") .. " ⏳ tunggu lantai..."
     local floor = summitWaitFloor(target, true)
     if not SummitRun.enabled then return false end
@@ -628,12 +730,12 @@ local function summitTpFast(targetPos, label, offset, direct)
     if not r then return false end
     if not floor then
         SummitRun.status = (label or "TP") .. " ⚠️ lantai belum ada, ditahan"
-        return false -- tetap anchored (tidak jatuh), nanti dicoba lagi
+        return false
     end
 
     r.CFrame = CFrame.new(target)
     r.AssemblyLinearVelocity = Vector3.zero
-    r.Anchored = false -- lepas: jatuh natural supaya CP kesentuh
+    r.Anchored = false
 
     local dropStartY = r.Position.Y
     local elapsed = 0
@@ -641,7 +743,6 @@ local function summitTpFast(targetPos, label, offset, direct)
         if not SummitRun.enabled then return false end
         local rr = summitRoot()
         if not rr then return false end
-        -- PENGAMAN 2: kalau tembus lantai, langsung ditarik balik & ditahan
         if rr.Position.Y < floor.Position.Y - 3 then
             rr.Anchored = true
             rr.AssemblyLinearVelocity = Vector3.zero
@@ -649,38 +750,86 @@ local function summitTpFast(targetPos, label, offset, direct)
             SummitRun.status = (label or "TP") .. " ⚠️ tembus lantai, ditarik balik"
             return false
         end
-        if (dropStartY - rr.Position.Y) >= 12 then break end -- sudah turun 12 studs
-        if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end -- sudah diam
+        if (dropStartY - rr.Position.Y) >= 12 then break end
+        if rr.AssemblyLinearVelocity.Magnitude < 0.5 and elapsed > 0.3 then break end
         task.wait(0.05)
         elapsed = elapsed + 0.05
     end
 
     local rFinal = summitRoot()
     if rFinal and SummitRun.enabled then
-        -- dianggap aman hanya kalau sudah dekat lantai
         SummitRun.inAir = (rFinal.Position.Y - floor.Position.Y) > 8
         rFinal.Anchored = true
         rFinal.AssemblyLinearVelocity = Vector3.zero
+        Stealth.lastPos = rFinal.Position
     end
     return true
 end
 
--- CP dianggap kesentuh kalau leaderstats.CP >= nomornya (cadangan: cek jarak)
+-- ============================================================
+-- DETEKSI CP: 4 kondisi (leaderstats / timeout / stabil / loncat)
+-- ============================================================
+local SummitCP = {
+    lastCPValue = nil,
+    cpStuckSince = nil,
+    stableSince = nil,
+}
+
 local function summitCPReached(cp)
+    local cfg = SummitCfg.Stealth
     local v = summitStat("CP")
-    if v then return v >= cp.number end
+
+    -- 1) leaderstats normal
+    if v and v >= cp.number then return true end
+
+    -- 4) leaderstats loncat jauh (server set CP lebih tinggi dari target)
+    if v and v > cp.number then
+        return true
+    end
+
+    -- 2) leaderstats diam > timeout -> anggap lewat
+    if v ~= nil then
+        if SummitCP.lastCPValue == nil then
+            SummitCP.lastCPValue = v
+            SummitCP.cpStuckSince = os.clock()
+        elseif v ~= SummitCP.lastCPValue then
+            SummitCP.lastCPValue = v
+            SummitCP.cpStuckSince = os.clock()
+        elseif SummitCP.cpStuckSince and (os.clock() - SummitCP.cpStuckSince) >= cfg.CPStallTimeout then
+            return true
+        end
+    end
+
+    -- 3) HRP stabil di dekat CP
     local root = summitRoot()
-    if not root then return false end
-    return (root.Position - (cp.position + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude <= 25
+    if root then
+        local dist = (root.Position - (cp.position + Vector3.new(0, SummitCfg.TPHeight, 0))).Magnitude
+        if dist <= cfg.CPStableRadius then
+            if not SummitCP.stableSince then
+                SummitCP.stableSince = os.clock()
+            elseif (os.clock() - SummitCP.stableSince) >= cfg.CPStableTime then
+                return true
+            end
+        else
+            SummitCP.stableSince = nil
+        end
+    end
+    return false
 end
 
--- cadangan: lepas kunci, jalan kecil di sekitar CP + lompat, biar CP kesentuh secara fisik
+local function summitCPReset()
+    SummitCP.lastCPValue = nil
+    SummitCP.cpStuckSince = nil
+    SummitCP.stableSince = nil
+end
+
+-- cadangan: lepas kunci, jalan kecil di sekitar CP + lompat
 local function summitWalkTouch(cp)
     local char = LocalPlayer.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     local root = summitRoot()
     if not (hum and root) then return false end
-    if not summitFloorBelow(root.Position) then return false end -- tidak ada lantai, jangan dilepas
+    if not summitFloorBelow(root.Position) then return false end
 
     root.Anchored = false
     hum.WalkSpeed = 16
@@ -703,7 +852,7 @@ local function summitWalkTouch(cp)
             if summitCPReached(cp) then reached = true break end
             local r = summitRoot()
             if not r then return false end
-            if r.Position.Y < center.Y - 10 then -- jatuh: tarik balik
+            if r.Position.Y < center.Y - 10 then
                 r.CFrame = CFrame.new(center + Vector3.new(0, SummitCfg.TPHeight, 0))
                 r.AssemblyLinearVelocity = Vector3.zero
                 break
@@ -712,26 +861,52 @@ local function summitWalkTouch(cp)
         end
     end
 
-    -- kalau dimatikan di tengah jalan, biar summitFinish yang beres-beres
     if SummitRun.enabled then summitLockChar() end
     return reached
 end
 
--- tp ke CP, ulangi sampai leaderstats naik
+-- ============================================================
+-- TP KE CP + GUARD + PAKSA LANJUT
+-- ============================================================
 local function summitTpToCP(cp, label, maxRetry, tryBase)
+    summitCPReset()
+    Stealth.pulls = 0
+
     for attempt = 1, maxRetry do
         if not SummitRun.enabled then return false end
 
         local n = (tryBase or 0) + attempt - 1
+        local targetBefore = cp.position + Vector3.new(0, SummitCfg.TPHeight, 0)
         summitTpFast(cp.position, string.format("%s (try %d/%d)", label, attempt, maxRetry), summitOffset(n))
         if not SummitRun.enabled then return false end
 
-        local reached = false
-        for _ = 1, 15 do -- tunggu leaderstats update, maksimal 1.5 detik
-            if summitCPReached(cp) then
-                reached = true
-                break
+        -- ═══ GUARD: ketarik / stuck ═══
+        local guard, extra = stealthGuard(targetBefore)
+        if guard == "pull" then
+            SummitRun.status = string.format("%s ⚠️ ketarik (%.0f studs)", label, extra or 0)
+            summitLogf(label .. " ketarik | jarak =", math.floor(extra or 0))
+            task.wait(SummitCfg.Stealth.PullRetryWait)
+            if Stealth.pulls >= SummitCfg.Stealth.MaxPullsPerCP then
+                SummitRun.status = label .. " ⏭️ paksa lanjut (server narik terus)"
+                SummitRun.lastReachedCP = cp.number
+                return true
             end
+        elseif guard == "stuck" then
+            SummitRun.status = label .. " 🧊 stuck, recovery..."
+            local r = summitRoot()
+            if r then
+                r.Anchored = true
+                r.CFrame = CFrame.new(r.Position + Vector3.new(0, 6, 0))
+                task.wait(0.4)
+                r.CFrame = CFrame.new(targetBefore)
+            end
+            stealthHeartbeat()
+        end
+
+        local reached = false
+        for _ = 1, 20 do
+            if summitCPReached(cp) then reached = true break end
+            if stealthGuard(targetBefore) then break end
             task.wait(0.1)
         end
 
@@ -742,12 +917,15 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
 
         if reached then
             SummitRun.status = label .. " ✅ kesentuh"
+            SummitRun.lastReachedCP = cp.number
             return true
         end
 
-        SummitRun.status = string.format("%s ❌ belum kesentuh, retry %d/%d", label, attempt, maxRetry)
-        summitLogf(label .. " belum kesentuh | leaderstats CP =", summitStat("CP"), "| percobaan #" .. (n + 1))
-        task.wait(0.2)
+        -- jeda acak biar pola tidak robot
+        local cfg = SummitCfg.Stealth
+        local rnd = math.random(cfg.RandomWaitMin * 1000, cfg.RandomWaitMax * 1000) / 1000
+        SummitRun.status = string.format("%s ❌ retry %d/%d (jeda %.1fs)", label, attempt, maxRetry, rnd)
+        task.wait(rnd)
     end
     return false
 end
@@ -764,7 +942,7 @@ local function summitDistanceLeft(i)
     return total
 end
 
--- ═══ BACK TO BC: cari tombol / part "Back to BC" di summit ═══
+-- ═══ BACK TO BC ═══
 local function summitIsBackText(text)
     local t = tostring(text):lower():gsub("<.->", ""):gsub("[^%a]", "")
     for _, key in ipairs({ "backtobc", "backbc", "backtobase", "balikbc", "balikbasecamp", "kembalikebasecamp", "basecamp" }) do
@@ -773,11 +951,10 @@ local function summitIsBackText(text)
     return false
 end
 
--- cocokkan nama part, tulisan di part (SurfaceGui / BillboardGui), atau ProximityPrompt
 local function summitFindBackBC()
     local root = summitRoot()
     if not root then return nil end
-    local best, bestDist = nil, 1500 -- cuma cari di sekitar summit
+    local best, bestDist = nil, 1500
 
     for _, obj in ipairs(workspace:GetDescendants()) do
         local part
@@ -801,7 +978,6 @@ local function summitFindBackBC()
     return best
 end
 
--- papan tulisan ada di atas pintu: cari part pintunya (yang bisa disentuh) di gerbang yang sama
 local function summitGateTarget(sign)
     local model = sign:FindFirstAncestorWhichIsA("Model")
     if model then
@@ -811,7 +987,6 @@ local function summitGateTarget(sign)
             end
         end
     end
-    -- tidak ada part sentuh: tuju lantai di bawah papan
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = { LocalPlayer.Character, sign }
@@ -820,7 +995,6 @@ local function summitGateTarget(sign)
     return sign, hit and (hit.Position + Vector3.new(0, 3, 0)) or sign.Position
 end
 
--- berhasil = karakter dipindah jauh oleh game
 local function summitBackToBC()
     SummitRun.status = "🔎 Cari Back to BC..."
     local part = summitFindBackBC()
@@ -848,11 +1022,9 @@ local function summitBackToBC()
         local char = LocalPlayer.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         local r = summitRoot()
-        -- dilepas hanya kalau ada lantai di bawahnya
         if hum and r and summitFloorBelow(r.Position) then
             r.Anchored = false
             hum.WalkSpeed = 16
-            -- jalan menembus pintu: dari depan ke belakang, lalu balik
             local look = sign.CFrame.LookVector
             local right = sign.CFrame.RightVector
             local axis = sign.Size.X >= sign.Size.Z and look or right
@@ -884,6 +1056,9 @@ local function summitBackToBC()
     return false
 end
 
+-- ============================================================
+-- MAIN LOOP
+-- ============================================================
 local function summitMainLoop()
     SummitRun.status = "⏳ Render..."
     summitSleep(SummitCfg.StartRenderDelay)
@@ -892,25 +1067,23 @@ local function summitMainLoop()
         SummitRun.loopCount = SummitRun.loopCount + 1
         local n = SummitRun.loopCount
 
-        -- lanjut dari CP berikutnya sesuai leaderstats (0 atau tidak kebaca -> CP 1)
         local cp0 = summitStat("CP")
         local i = (cp0 and cp0 >= 0 and cp0 <= #SummitCheckpoints) and (cp0 + 1) or 1
         summitLog("Loop #" .. n .. " mulai dari CP " .. i .. " (leaderstats CP = " .. tostring(cp0) .. ")")
 
         local tries = 0
         local loopStart = os.clock()
-        -- kalau mulai di tengah jalan, targetnya dikecilkan sesuai sisa CP
         local deadline = loopStart + SummitCfg.SummitAt * (#SummitCheckpoints - i + 1) / #SummitCheckpoints
 
         while i <= #SummitCheckpoints do
             if not SummitRun.enabled or not RUNNING then return end
+            stealthHeartbeat()
             local cp = SummitCheckpoints[i]
             SummitRun.status = "🏔️ Loop #" .. n .. " — CP " .. cp.number
 
             local ok = summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, tries)
             if ok then
                 tries = 0
-                -- jeda = sisa waktu dikurangi waktu terbang yang tersisa, dibagi sisa CP
                 local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
                 local free = deadline - os.clock() - summitDistanceLeft(i) / speed
                 local pause = math.max(SummitCfg.MinWaitBetweenCP, free / (#SummitCheckpoints - i + 1))
@@ -921,7 +1094,6 @@ local function summitMainLoop()
                 if not SummitRun.enabled then return end
                 tries = tries + SummitCfg.MaxRetryPerCP
                 SummitRun.status = "🔄 CP " .. cp.number .. " belum kesentuh, ulangi jalur..."
-                -- balik dulu ke CP sebelumnya supaya jalur + streaming ke-reset, lalu coba lagi
                 local prev = SummitCheckpoints[i - 1]
                 summitTpFast(prev and prev.position or SummitBasePos, "↩️ Ulang jalur")
                 summitSleep(1.0)
@@ -930,12 +1102,11 @@ local function summitMainLoop()
 
         if not SummitRun.enabled or not RUNNING then return end
 
-        -- SUMMIT (maksimal 5 percobaan): berhasil kalau leaderstats.SUMMIT naik
+        -- SUMMIT
         SummitRun.status = "⭐ Loop #" .. n .. " — SUMMIT"
         local before = summitStat("SUMMIT") or 0
         local reachedAt
 
-        -- catat detik persis saat SUMMIT naik
         local ls = LocalPlayer:FindFirstChild("leaderstats")
         local sv = ls and ls:FindFirstChild("SUMMIT")
         local conn = sv and sv.Changed:Connect(function()
@@ -947,7 +1118,7 @@ local function summitMainLoop()
         for attempt = 1, 5 do
             if not SummitRun.enabled then break end
             summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1))
-            for _ = 1, 30 do -- tunggu maksimal 3 detik
+            for _ = 1, 30 do
                 if not reachedAt and (summitStat("SUMMIT") or 0) > before then
                     reachedAt = os.clock()
                 end
@@ -970,21 +1141,18 @@ local function summitMainLoop()
         summitSleep(SummitCfg.SummitWaitBeforeReturn)
         if not SummitRun.enabled or not RUNNING then return end
 
-        -- balik ke basecamp, lalu putaran baru
         SummitRun.status = "🏠 Balik ke basecamp..."
         if summitBackToBC() then
             SummitRun.inAir = false
             summitSleep(1.0)
             if SummitRun.enabled then summitLockChar() end
         elseif SummitRun.enabled then
-            -- cadangan kalau tombolnya tidak ketemu / tidak merespon
             summitTpFast(SummitBasePos, "🏠 Basecamp", nil, true)
         end
         summitSleep(SummitCfg.WaitAtBase)
     end
 end
 
--- beres-beres setelah berhenti: buka kunci; kalau berhenti di tengah perjalanan -> bawa ke titik aman
 local function summitFinish()
     if SummitRun.inAir then
         local cpNum = summitStat("CP") or 0
@@ -994,7 +1162,7 @@ local function summitFinish()
             local root = summitRoot()
             if not root then break end
             local target = p + Vector3.new(0, SummitCfg.TPHeight, 0)
-            root.Anchored = true -- tetap ditahan selama area di-load
+            root.Anchored = true
             root.AssemblyLinearVelocity = Vector3.zero
             root.CFrame = CFrame.new(target)
             if summitWaitFloor(target, false) then break end
@@ -1025,7 +1193,6 @@ function Features.startAutoSummit()
 
     if Shared.AutoSummit_Speed == nil then Shared.AutoSummit_Speed = "Medium" end
 
-    -- ⭐ Bridge: baca Shared.AutoSummit_Enabled (toggle UI) -> jalankan / hentikan loop
     task.spawn(function()
         while RUNNING do
             task.wait(0.3)
@@ -1034,7 +1201,6 @@ function Features.startAutoSummit()
             local wantOn = Shared.AutoSummit_Enabled == true
 
             if wantOn and not SummitRun.enabled then
-                -- thread lama masih beres-beres setelah OFF? tunggu sampai selesai
                 if not SummitRun.running then
                     summitLog("ON | CP =", summitStat("CP"), "| SUMMIT =", summitStat("SUMMIT"))
                     if summitStat("CP") == nil then
@@ -1049,12 +1215,10 @@ function Features.startAutoSummit()
                 summitLog("OFF | di udara:", SummitRun.inAir)
                 SummitRun.enabled = false
                 SummitRun.status = "⏹ Stopping..."
-                -- unlock + titik aman dikerjakan summitThread begitu loop berhenti
             end
         end
     end)
 
-    -- ⭐ Respawn: reset simpanan, kunci lagi kalau masih ON
     track(LocalPlayer.CharacterAdded:Connect(function()
         SummitSaved.walk, SummitSaved.jump, SummitSaved.jumpHeight = nil, nil, nil
         if SummitRun.enabled then
@@ -1065,13 +1229,11 @@ function Features.startAutoSummit()
 
     Features._summitStop = function()
         SummitRun.enabled = false
-        -- kalau thread masih jalan, biar summitFinish yang buka kunci (setelah di titik aman)
         if not SummitRun.running then pcall(summitUnlockChar) end
     end
 
     _G.VRILZ_SummitState = SummitRun
 end
-
 
 -- ============================================================
 -- FEATURES.STOP / FEATURES.INIT
