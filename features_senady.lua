@@ -402,10 +402,10 @@ end
 --  • Angka kecepatan ada di SummitCfg (turunkan kalau kena bonk / anti-cheat)
 -- ============================================================
 local SummitCfg = {
-    FlySpeeds = { Low = 150, Medium = 175, High = 200 }, -- kecepatan terbang (studs per detik)
+    FlySpeeds = { Low = 300, Medium = 340, High = 400 }, -- kecepatan terbang (studs per detik)
     TPHeight = 5,
-    SummitAt = 250,           -- ⏱️ target sampai SUMMIT (detik). 250 = 4 menit 10 detik
-    MinWaitBetweenCP = 0.5,   -- jeda minimal per CP; jeda lainnya dihitung otomatis
+    SummitAt = 120,           -- ⏱️ target sampai SUMMIT (detik). 120 = 2 menit
+    MinWaitBetweenCP = 0.2,   -- jeda minimal per CP; jeda lainnya dihitung otomatis
     WaitAtBase = 1.0,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 1.0,
