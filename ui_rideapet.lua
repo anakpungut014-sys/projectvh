@@ -760,6 +760,8 @@ local function notify(text, type)
     end)
 end
 
+notify = function() end -- semua notif dimatikan
+
 -- ====== CARD (RIPPLE SAJA) ======
 local function makeCard(parent, title, layoutOrder)
     local card = Instance.new("Frame")
