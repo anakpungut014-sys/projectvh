@@ -117,6 +117,7 @@ local SummitCfg = {
     MaxRetryPerCP = 5,
     FloorCheckDepth = 60,
     FloorTimeout = 8,
+    CPWaitTime = 3.5,            -- tunggu leaderstats CP update sebelum dianggap gagal
     ReturnWait = 30,             -- batas retry fire remote sebelum TP manual
 
     Stealth = {
@@ -137,9 +138,7 @@ local SummitCfg = {
         VelocityLimit = 180,
         PullWindow = 3.0,
         MaxPullsInWindow = 2,
-        LockRadius = 3,
-        LockDropY = 3,
-        LockInterval = 0.05,
+        LockInterval = 0.05,         -- jeda cek tiap langkah tunggu CP
     },
 }
 
@@ -479,7 +478,9 @@ local function summitTpFast(targetPos, label, offset, direct)
 
     stealthHeartbeat()
 
-    pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
+    task.spawn(function()
+        pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
+    end)
     if not SummitRun.enabled then return false end
 
     local r = summitRoot()
@@ -518,12 +519,9 @@ local function summitTpFast(targetPos, label, offset, direct)
         local rr = summitRoot()
         if not rr then return false end
 
-        -- PENGAMAN 1: tembus lantai -> tarik balik
+        -- tembus lantai -> gagal, di-retry lewat jalur normal (tanpa tarik paksa)
         if rr.Position.Y < floor.Position.Y - 3 then
-            rr.Anchored = true
-            rr.AssemblyLinearVelocity = Vector3.zero
-            rr.CFrame = CFrame.new(target)
-            SummitRun.status = (label or "TP") .. " ⚠️ tembus lantai, ditarik balik"
+            SummitRun.status = (label or "TP") .. " ⚠️ tembus lantai, retry"
             return false
         end
 
@@ -542,23 +540,11 @@ local function summitTpFast(targetPos, label, offset, direct)
         SummitRun.status = (label or "TP") .. " 🦶 mendarat, tunggu trigger..."
         task.wait(0.6)
 
-        -- PENGAMAN 3: kalau jatuh lagi, tarik balik
+        -- jatuh lagi -> gagal, di-retry (tanpa tarik paksa)
         local rr = summitRoot()
         if rr and rr.Position.Y < floor.Position.Y - 3 then
-            rr.Anchored = true
-            rr.AssemblyLinearVelocity = Vector3.zero
-            rr.CFrame = CFrame.new(target)
-            SummitRun.status = (label or "TP") .. " ⚠️ jatuh lagi, ditarik balik"
+            SummitRun.status = (label or "TP") .. " ⚠️ jatuh lagi, retry"
             return false
-        end
-
-        -- PENGAMAN 3b: geser horizontal > 5 studs -> snap balik
-        if rr then
-            local hd = Vector3.new(rr.Position.X - target.X, 0, rr.Position.Z - target.Z).Magnitude
-            if hd > 5 then
-                rr.CFrame = CFrame.new(target.X, rr.Position.Y, target.Z)
-                rr.AssemblyLinearVelocity = Vector3.zero
-            end
         end
     else
         SummitRun.status = (label or "TP") .. " ⚠️ belum mendarat"
@@ -644,17 +630,12 @@ local function summitWalkTouch(cp)
     for _, off in ipairs(spots) do
         if not SummitRun.enabled or reached then break end
         hum:MoveTo(center + off)
-        hum.Jump = true
         local stop = os.clock() + 1.2
         while os.clock() < stop and SummitRun.enabled do
             if summitCPReached(cp) then reached = true break end
             local r = summitRoot()
             if not r then return false end
-            if r.Position.Y < center.Y - 10 then
-                r.CFrame = CFrame.new(center + Vector3.new(0, SummitCfg.TPHeight, 0))
-                r.AssemblyLinearVelocity = Vector3.zero
-                break
-            end
+            if r.Position.Y < center.Y - 10 then break end
             task.wait(0.1)
         end
     end
@@ -703,45 +684,23 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
 
             task.wait(SummitCfg.Stealth.PullRetryWait)
         elseif guard == "stuck" then
-            SummitRun.status = label .. " 🧊 stuck, recovery..."
-            local r = summitRoot()
-            if r then
-                r.Anchored = true
-                r.CFrame = CFrame.new(r.Position + Vector3.new(0, 6, 0))
-                task.wait(0.4)
-                r.CFrame = CFrame.new(targetBefore)
-            end
+            SummitRun.status = label .. " 🧊 stuck, kirim aktivitas..."
             stealthHeartbeat()
         end
 
-        -- ═══ LOOP TUNGGU + LOCK POSISI ═══
+        -- ═══ LOOP TUNGGU (tanpa tarik/snap posisi) ═══
         local reached = false
-        local waitCount = 20
-        local lockRadius = SummitCfg.Stealth.LockRadius or 3
-        local lockDropY = SummitCfg.Stealth.LockDropY or 3
-        local lockInterval = SummitCfg.Stealth.LockInterval or 0.05
+        local waitStep = SummitCfg.Stealth.LockInterval or 0.05
+        local tWait = os.clock()
+        local waitUntil = tWait + (SummitCfg.CPWaitTime or 3.5)
 
-        for _ = 1, waitCount do
+        while os.clock() < waitUntil do
+            if not SummitRun.enabled then return false end
             if summitCPReached(cp) then reached = true break end
-
-            local rr = summitRoot()
-            if rr then
-                local hd = Vector3.new(rr.Position.X - targetBefore.X, 0,
-                                       rr.Position.Z - targetBefore.Z).Magnitude
-                local dropY = targetBefore.Y - rr.Position.Y
-
-                if hd > lockRadius or dropY > lockDropY then
-                    rr.Anchored = true
-                    rr.AssemblyLinearVelocity = Vector3.zero
-                    rr.AssemblyAngularVelocity = Vector3.zero
-                    rr.CFrame = CFrame.new(targetBefore)
-                    task.wait(0.1)
-                    rr.Anchored = false
-                end
-            end
-
-            if stealthGuard(targetBefore) then break end
-            task.wait(lockInterval)
+            -- hanya putus kalau beneran ketarik; diam di CP itu normal
+            local g = stealthGuard(targetBefore)
+            if g == "pull" then break end
+            task.wait(waitStep)
         end
 
         if not reached and SummitRun.enabled then
@@ -752,6 +711,14 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
         if reached then
             SummitRun.status = label .. " ✅ kesentuh"
             SummitRun.lastReachedCP = cp.number
+            -- tahan diam di tempat selama jeda, supaya tidak hanyut / terlempar fisika
+            local rh = summitRoot()
+            if rh then
+                rh.AssemblyLinearVelocity = Vector3.zero
+                rh.AssemblyAngularVelocity = Vector3.zero
+                rh.Anchored = true
+            end
+            summitLogf(label, "kesentuh dalam", string.format("%.1f", os.clock() - tWait), "detik")
             return true
         end
 
