@@ -1,5 +1,14 @@
 -- ============================================================
 -- VRILZHUB FEATURES — MOUNT FORGOTTEN v1.0
+-- Anti-AFK + Auto Summit (anti-ketarik, anti-stuck, anti-jatuh, paksa lanjut)
+-- Dikontrol dari UI lewat Shared:
+--   Shared.AutoSummit_Enabled  (bool)   -> toggle
+--   Shared.AutoSummit_Speed    ("Low"/"Medium"/"High")
+--   Shared.AutoSummit_Status   (string, dibaca UI)
+--   Shared.AutoSummit_CP       (number, CP sekarang, dibaca UI)
+--   Shared.AntiAFK_Enabled     (bool)
+-- Data game: leaderstats.Checkpoint (string: Basecamp / CP 1..CP 20 / Summit)
+--            leaderstats.Summit (angka), attribute Cue di player
 -- ============================================================
 
 local Features = {}
@@ -139,7 +148,7 @@ local SummitPoints = {
     {2030.1, 554.0, -1698.3},  -- CP 6
     {2025.5, 714.0, -2561.6},  -- CP 7
     {2022.5, 777.6, -3286.5},  -- CP 8
-    {2140.0, 824.6, -4018.2},  -- CP 9
+    {2142.2, 824.6, -4015.9},  -- CP 9
     {3022.8, 768.2, -3885.7},  -- CP 10
     {4032.4, 778.7, -3992.5},  -- CP 11
     {4933.1, 769.1, -4150.1},  -- CP 12
