@@ -7100,30 +7100,6 @@ do
         Shared.AutoFish_Mode = v
         notify("🎣 Mode Auto Fish: " .. v, "info")
     end)
-
-    -- status dari Features (Shared.AutoFish_Status)
-    local fishStatus = Instance.new("TextLabel")
-    fishStatus.Size = UDim2.new(1, 0, 0, 36)
-    fishStatus.BackgroundTransparency = 1
-    fishStatus.Text = "⏸️ Idle"
-    fishStatus.TextColor3 = C.Muted
-    fishStatus.Font = Enum.Font.Gotham
-    fishStatus.TextSize = CFG.FONT_LABEL - 1
-    fishStatus.TextWrapped = true
-    fishStatus.TextXAlignment = Enum.TextXAlignment.Left
-    fishStatus.TextYAlignment = Enum.TextYAlignment.Top
-    fishStatus.LayoutOrder = 10
-    fishStatus.ZIndex = 4
-    fishStatus.Parent = fishContent
-    registerTheme(fishStatus, "Muted", "TextColor3")
-
-    task.spawn(function()
-        while fishStatus and fishStatus.Parent do
-            local s = Shared and Shared.AutoFish_Status
-            if s and fishStatus.Text ~= s then fishStatus.Text = s end
-            task.wait(0.5)
-        end
-    end)
 end
 
 registerTab("Info", "129516985087314", "Info", true)
