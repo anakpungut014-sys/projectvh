@@ -1,6 +1,6 @@
 -- ============================================================
 -- VRILZHUB FEATURES — MOUNT FORGOTTEN v1.0
--- Anti-AFK + Auto Summit (stealth, anti-ketarik, anti-stuck, paksa lanjut)
+-- Anti-AFK + Auto Summit (anti-ketarik, anti-stuck, anti-jatuh, paksa lanjut)
 -- Dikontrol dari UI lewat Shared:
 --   Shared.AutoSummit_Enabled  (bool)   -> toggle
 --   Shared.AutoSummit_Speed    ("Low"/"Medium"/"High")
@@ -99,7 +99,7 @@ end
 
 -- ============================================================
 -- 🏔 AUTO SUMMIT — MOUNT FORGOTTEN (gaya Senady) v1.0
---  • Stealth move (bukan teleport instan) + jitter + heartbeat
+--  • Gerak bertahap ke CP (bukan teleport instan)
 --  • Anti-ketarik server: deteksi HRP lompat jauh / velocity aneh -> recovery
 --  • Anti-stuck: deteksi HRP diam -> recovery
 --  • CP dianggap kesentuh: leaderstats / timeout diam / HRP stabil / loncat CP
@@ -120,18 +120,14 @@ local SummitCfg = {
     CPWaitTime = 3.5,            -- tunggu leaderstats CP update sebelum dianggap gagal
     ReturnWait = 30,             -- batas retry fire remote sebelum TP manual
 
-    Stealth = {
+    Guard = {
         MinFlightTime = 0.35,
         MaxFlightTime = 6.0,
-        Jitter = 0.8,
-        JitterFreq = 4.5,
-        RandomWaitMin = 0.25,
-        RandomWaitMax = 0.65,
+        RetryWait = 0.5,             -- jeda tetap antar retry
         PullDistance = 35,
         PullRetryWait = 0.8,
         MaxPullsPerCP = 3,
         StuckTime = 3.0,
-        HeartbeatEvery = 1.5,
         CPStallTimeout = 10.0,
         CPStableRadius = 20,
         CPStableTime = 1.5,
@@ -236,50 +232,22 @@ local function summitCPNum()
 end
 
 -- ============================================================
--- STEALTH / BYPASS
+-- GUARD: ANTI-KETARIK / ANTI-STUCK
 -- ============================================================
-local Stealth = {
+local Guard = {
     lastPos = nil,
     lastMoveAt = 0,
-    lastHeartbeat = 0,
-    jitterPhase = 0,
     pulls = 0,
     stuckSince = nil,
 }
 
-local function stealthHeartbeat()
-    local now = os.clock()
-    if now - Stealth.lastHeartbeat < SummitCfg.Stealth.HeartbeatEvery then return end
-    Stealth.lastHeartbeat = now
-
-    pcall(function()
-        local VU = game:GetService("VirtualUser")
-        VU:CaptureController()
-        VU:Button2Down(Vector2.new(0, 0))
-        task.wait(0.02)
-        VU:Button2Up(Vector2.new(0, 0))
-    end)
-
-    local char = LocalPlayer.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        pcall(function() hum:Move(Vector3.new(0, 0, 0.05), false) end)
-        task.wait(0.05)
-        pcall(function() hum:Move(Vector3.new(0, 0, -0.05), false) end)
-        task.wait(0.05)
-        pcall(function() hum:Move(Vector3.new(0.05, 0, 0), false) end)
-        task.wait(0.05)
-        pcall(function() hum:Move(Vector3.zero, false) end)
-    end
-end
-
 -- gerakan halus: pecah jarak jadi step kecil, bukan teleport instan
-local function stealthMoveTo(root, targetPos, speed)
+local function summitMoveTo(root, targetPos, speed)
     local start = root.Position
     local dist = (targetPos - start).Magnitude
     if dist < 0.5 then return true end
 
-    local cfg = SummitCfg.Stealth
+    local cfg = SummitCfg.Guard
     local minTime = math.max(cfg.MinFlightTime, dist / math.max(speed, 1))
     local totalTime = math.clamp(minTime, cfg.MinFlightTime, cfg.MaxFlightTime)
     local t0 = os.clock()
@@ -296,17 +264,13 @@ local function stealthMoveTo(root, targetPos, speed)
         local ease = alpha * alpha * (3 - 2 * alpha)
         local base = start:Lerp(targetPos, ease)
 
-        Stealth.jitterPhase = Stealth.jitterPhase + dt * cfg.JitterFreq
-        local jx = math.sin(Stealth.jitterPhase) * cfg.Jitter
-        local jy = math.cos(Stealth.jitterPhase * 1.3) * cfg.Jitter * 0.5
-        local jz = math.sin(Stealth.jitterPhase * 0.7) * cfg.Jitter
-        local pos = base + Vector3.new(jx, jy, jz)
+        local pos = base
 
         r.CFrame = CFrame.new(pos)
         r.AssemblyLinearVelocity = Vector3.zero
 
-        Stealth.lastPos = pos
-        Stealth.lastMoveAt = os.clock()
+        Guard.lastPos = pos
+        Guard.lastMoveAt = os.clock()
 
         if alpha >= 1 then
             r.CFrame = CFrame.new(targetPos)
@@ -316,45 +280,44 @@ local function stealthMoveTo(root, targetPos, speed)
 end
 
 -- deteksi ketarik / stuck; return: "pull", jarak | "stuck" | nil
-local function stealthGuard(expectedPos)
+local function summitGuard(expectedPos)
     local root = summitRoot()
     if not root then return nil end
-    local cfg = SummitCfg.Stealth
+    local cfg = SummitCfg.Guard
 
     if expectedPos then
         local d = (root.Position - expectedPos).Magnitude
         if d > cfg.PullDistance then
-            Stealth.pulls = Stealth.pulls + 1
+            Guard.pulls = Guard.pulls + 1
             return "pull", d
         end
     end
 
     local vel = root.AssemblyLinearVelocity.Magnitude
     if vel > (cfg.VelocityLimit or 180) then
-        Stealth.pulls = Stealth.pulls + 1
+        Guard.pulls = Guard.pulls + 1
         return "pull", vel
     end
 
-    if Stealth.lastPos then
-        local moved = (root.Position - Stealth.lastPos).Magnitude
+    if Guard.lastPos then
+        local moved = (root.Position - Guard.lastPos).Magnitude
         if moved < 0.5 then
-            Stealth.stuckSince = Stealth.stuckSince or os.clock()
-            if os.clock() - Stealth.stuckSince > cfg.StuckTime then
-                Stealth.stuckSince = nil
+            Guard.stuckSince = Guard.stuckSince or os.clock()
+            if os.clock() - Guard.stuckSince > cfg.StuckTime then
+                Guard.stuckSince = nil
                 return "stuck"
             end
         else
-            Stealth.stuckSince = nil
+            Guard.stuckSince = nil
         end
     end
     return nil
 end
 
--- tidur yang langsung berhenti kalau dimatikan + heartbeat
+-- tidur yang langsung berhenti kalau dimatikan
 local function summitSleep(t)
     local stop = os.clock() + t
     while SummitRun.enabled and RUNNING and os.clock() < stop do
-        stealthHeartbeat()
         task.wait(math.min(0.1, math.max(0, stop - os.clock())))
     end
 end
@@ -451,7 +414,7 @@ local function summitWaitFloor(pos, keepWaiting)
     return nil
 end
 
--- ═══ TP STEP-BY-STEP + STEALTH ═══
+-- ═══ TP STEP-BY-STEP ═══
 local function summitTpFast(targetPos, label, offset, direct)
     local root = summitRoot()
     if not root then return false end
@@ -468,15 +431,14 @@ local function summitTpFast(targetPos, label, offset, direct)
     local hDist = hVec.Magnitude
 
     if not direct and hDist > 0.5 then
-        SummitRun.status = string.format("%s 🛡️ stealth (%.0f studs)", label or "TP", hDist)
-        local ok = stealthMoveTo(root, target, speed)
+        SummitRun.status = string.format("%s ✈️ fly (%.0f studs)", label or "TP", hDist)
+        local ok = summitMoveTo(root, target, speed)
         if not ok then return false end
     else
         root.CFrame = CFrame.new(target)
         root.AssemblyLinearVelocity = Vector3.zero
     end
 
-    stealthHeartbeat()
 
     task.spawn(function()
         pcall(function() LocalPlayer:RequestStreamAroundAsync(target, 3) end)
@@ -553,7 +515,7 @@ local function summitTpFast(targetPos, label, offset, direct)
     SummitRun.inAir = false
     local rFinal = summitRoot()
     if rFinal then
-        Stealth.lastPos = rFinal.Position
+        Guard.lastPos = rFinal.Position
     end
     return true
 end
@@ -568,7 +530,7 @@ local SummitCP = {
 }
 
 local function summitCPReached(cp)
-    local cfg = SummitCfg.Stealth
+    local cfg = SummitCfg.Guard
     local v = summitCPNum()
 
     -- 1) + 4) leaderstats sama / loncat lebih tinggi dari target
@@ -649,7 +611,7 @@ end
 -- ============================================================
 local function summitTpToCP(cp, label, maxRetry, tryBase)
     summitCPReset()
-    Stealth.pulls = 0
+    Guard.pulls = 0
     local pullTimes = {}
 
     for attempt = 1, maxRetry do
@@ -661,12 +623,12 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
         if not SummitRun.enabled then return false end
 
         -- ═══ GUARD: ketarik / stuck ═══
-        local guard, extra = stealthGuard(targetBefore)
+        local guard, extra = summitGuard(targetBefore)
         if guard == "pull" then
             table.insert(pullTimes, os.clock())
             local recent = {}
             for _, t in ipairs(pullTimes) do
-                if os.clock() - t <= (SummitCfg.Stealth.PullWindow or 3.0) then
+                if os.clock() - t <= (SummitCfg.Guard.PullWindow or 3.0) then
                     table.insert(recent, t)
                 end
             end
@@ -676,21 +638,20 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
             summitLogf(label .. " ketarik | jarak/vel =", math.floor(extra or 0),
                        "| pull dalam window =", #pullTimes)
 
-            if #pullTimes >= (SummitCfg.Stealth.MaxPullsInWindow or 2) then
+            if #pullTimes >= (SummitCfg.Guard.MaxPullsInWindow or 2) then
                 SummitRun.status = label .. " ⏭️ ketarik beruntun, paksa lanjut"
                 SummitRun.lastReachedCP = cp.number
                 return true
             end
 
-            task.wait(SummitCfg.Stealth.PullRetryWait)
+            task.wait(SummitCfg.Guard.PullRetryWait)
         elseif guard == "stuck" then
-            SummitRun.status = label .. " 🧊 stuck, kirim aktivitas..."
-            stealthHeartbeat()
+            SummitRun.status = label .. " 🧊 stuck, retry..."
         end
 
         -- ═══ LOOP TUNGGU (tanpa tarik/snap posisi) ═══
         local reached = false
-        local waitStep = SummitCfg.Stealth.LockInterval or 0.05
+        local waitStep = SummitCfg.Guard.LockInterval or 0.05
         local tWait = os.clock()
         local waitUntil = tWait + (SummitCfg.CPWaitTime or 3.5)
 
@@ -698,7 +659,7 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
             if not SummitRun.enabled then return false end
             if summitCPReached(cp) then reached = true break end
             -- hanya putus kalau beneran ketarik; diam di CP itu normal
-            local g = stealthGuard(targetBefore)
+            local g = summitGuard(targetBefore)
             if g == "pull" then break end
             task.wait(waitStep)
         end
@@ -722,8 +683,8 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
             return true
         end
 
-        local cfg = SummitCfg.Stealth
-        local rnd = math.random(cfg.RandomWaitMin * 1000, cfg.RandomWaitMax * 1000) / 1000
+        local cfg = SummitCfg.Guard
+        local rnd = cfg.RetryWait or 0.5
         SummitRun.status = string.format("%s ❌ retry %d/%d (jeda %.1fs)", label, attempt, maxRetry, rnd)
         task.wait(rnd)
     end
@@ -869,7 +830,6 @@ local function summitReturnToBase()
         while os.clock() < t do
             if not SummitRun.enabled or not RUNNING then return false end
             if summitAtBase() then return true end
-            stealthHeartbeat()
             task.wait(0.25)
         end
     end
@@ -903,7 +863,6 @@ local function summitMainLoop()
 
         while i <= #SummitCheckpoints do
             if not SummitRun.enabled or not RUNNING then return end
-            stealthHeartbeat()
             local cp = SummitCheckpoints[i]
             SummitRun.status = "🏔️ Loop #" .. n .. " — CP " .. cp.number
 
