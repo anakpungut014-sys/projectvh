@@ -86,21 +86,10 @@ end
 -- ============================================================
 -- 🎣 AUTO FISH v8.1 — HIDE FISHING MINIGAME ONLY (CRASH FIX)
 -- ============================================================
--- FIX v8.1:
---  ✅ CRASH FIX: "Visible is not a valid member of ScreenGui"
---     (ternary trap → sekarang cek tipe + pcall, mustahil error)
---  ✅ Auto-learn diperketat: cuma GUI yang BARU DIBUAT pas minigame
---     (Backpack yang cuma di-enable nggak kelearn lagi)
---  ✅ blacklist += "backpack"
---  ✅ Cuma GUI minigame mancing yang dihide, GUI lain aman
--- ============================================================
 
 local RS         = game:GetService("ReplicatedStorage")
 local VIM        = game:GetService("VirtualInputManager")
-local RunService = game:GetService("RunService")
-local Players    = game:GetService("Players")
 
-local LocalPlayer = Players.LocalPlayer
 local PlayerGui   = LocalPlayer:WaitForChild("PlayerGui")
 Shared = Shared or {}
 
@@ -142,7 +131,7 @@ local function applyTurboSpeed(v)
     FishSpeed.tapsPerFrame = tonumber(Shared and Shared.AutoFish_Taps) or 10
 end
 
--- ⭐ BARU: helper Ghost Mode (TAMBAH INI)
+-- ⭐ helper Ghost Mode
 local function isGhostModeOn()
     return Shared and Shared.GhostMode_Enabled == true
 end
@@ -158,12 +147,11 @@ end
 -- ⭐ Recompute berdasarkan Turbo + premium + GHOST
 local function refreshSpeed()
     if isGhostModeOn() then
-        -- ⚡ GHOST MODE = MAX SPEED INSTAN
         FishSpeed.castCooldown  = 0
         FishSpeed.castPowerWait = 0
         FishSpeed.loopDelay     = 0
-        FishSpeed.tapsPerFrame  = 50    -- ⭐ 50 tap/frame
-        FishSpeed.reelMaxTime   = 5     -- safety cap lebih pendek
+        FishSpeed.tapsPerFrame  = 50
+        FishSpeed.reelMaxTime   = 5
     elseif isTurboOn() then
         applyTurboSpeed(Shared.AutoFish_Speed or SPEED_DEFAULT)
     else
@@ -176,35 +164,29 @@ _G.VRILZ_ApplyFishSpeed = function(v)
     if not isPremiumUser() then return end
     if Shared then
         Shared.AutoFish_Speed = clampSpeed(v)
-        -- reset preset biar fallback
         Shared.AutoFish_Taps = nil
         Shared.AutoFish_Loop = nil
     end
     refreshSpeed()
 end
 
--- ⭐ BARU: dipanggil dari dropdown preset
+-- ⭐ dipanggil dari dropdown preset
 _G.VRILZ_ApplyFishPreset = function(cd, taps, loopDelay)
     if not isPremiumUser() then return end
     if Shared then
         Shared.AutoFish_Speed = clampSpeed(cd)
         Shared.AutoFish_Taps  = tonumber(taps) or 12
         Shared.AutoFish_Loop  = tonumber(loopDelay) or 0.02
-        -- ⭐ TIDAK auto ON Turbo — user harus ON manual
     end
-    -- Gak apply langsung — nunggu Turbo ON
-    -- refreshSpeed() akan apply kalau isTurboOn() = true
 end
 
 -- Init awal
 if Shared and Shared.AutoFish_Speed == nil then
     Shared.AutoFish_Speed = SPEED_DEFAULT
 end
--- ⭐ Init AutoFish OFF
 if Shared and Shared.AutoFish_Enabled == nil then
     Shared.AutoFish_Enabled = false
 end
--- ⭐ Init Turbo OFF
 if Shared and Shared.AutoFish_Turbo == nil then
     Shared.AutoFish_Turbo = false
 end
@@ -274,7 +256,6 @@ local function autoCast()
     FishState.status = "Casting..."
     pcall(function()
         castEvent:FireServer(true)
-        -- ⚡ kalau castPowerWait = 0 → langsung fire, gak nunggu frame
         if FishSpeed.castPowerWait > 0 then
             task.wait(FishSpeed.castPowerWait)
         end
@@ -317,11 +298,11 @@ end
 local HideMini = {
     enabled   = true,
     keywords  = { "minigame", "reel", "fishbar", "catch", "fishing" },
-    blacklist = { "vrilz", "backpack" },  -- ⭐ GUI sendiri + backpack → JANGAN dihide
+    blacklist = { "vrilz", "backpack" },
 }
 
-local knownExact = {}   -- [namaLower] = true
-local hiddenNow  = {}   -- [instance] = {prop, val}
+local knownExact = {}
+local hiddenNow  = {}
 local hiding     = false
 local prevSnap   = nil
 
@@ -351,7 +332,6 @@ local function learn(name)
     end
 end
 
--- ⭐ FIX CRASH: cek tipe dulu + pcall → ScreenGui nggak pernah kena "Visible"
 local function hardHide(inst, prop)
     if hiddenNow[inst] then return end
     if prop == "Enabled" then
@@ -361,7 +341,7 @@ local function hardHide(inst, prop)
         hiddenNow[inst] = { prop = "Enabled", val = cur }
         inst.Enabled = false
     else
-        if not inst:IsA("GuiObject") then return end  -- ScreenGui bukan GuiObject → aman
+        if not inst:IsA("GuiObject") then return end
         local ok, cur = pcall(function() return inst.Visible end)
         if not ok then return end
         hiddenNow[inst] = { prop = "Visible", val = cur }
@@ -400,7 +380,6 @@ local function restoreAll()
     table.clear(hiddenNow)
 end
 
--- snapshot: gui apa aja yang UDAH ADA (buat deteksi yang baru dibuat)
 local function takeSnap()
     local snap = {}
     for _, g in ipairs(PlayerGui:GetChildren()) do
@@ -418,12 +397,10 @@ task.spawn(function()
             and ((rod and getStatusValue(rod, "MiniGameActive")) or false)
 
         if not active then
-            if hiding then hiding = false; restoreAll() end  -- ⭐ minigame selesai → balik
+            if hiding then hiding = false; restoreAll() end
             prevSnap = takeSnap()
         else
             hiding = true
-            -- ⭐ cuma GUI yang BARU DIBUAT pas minigame → learn + hide
-            --    (GUI lama yang cuma di-enable kayak Backpack → DIABAIKAN)
             if prevSnap then
                 for _, g in ipairs(PlayerGui:GetChildren()) do
                     if g:IsA("ScreenGui") and not prevSnap[g] and not isBlacklisted(g.Name) then
@@ -433,7 +410,7 @@ task.spawn(function()
                 end
             end
             prevSnap = takeSnap()
-            hideTargets()  -- hide target: keyword / sniffed / manual
+            hideTargets()
         end
     end
 end)
@@ -470,7 +447,7 @@ task.spawn(function()
     end
 end)
 
--- 🔎 DEBUG: jalankan pas minigame muncul → liat semua nama GUI
+-- 🔎 DEBUG
 _G.VRILZ_DebugGui = function()
     print("=== PlayerGui ===")
     for _, g in ipairs(PlayerGui:GetChildren()) do
@@ -484,9 +461,7 @@ _G.VRILZ_DebugGui = function()
         end
     end
 end
--- manual: _G.VRILZ_HideMiniAdd("NamaGui") / ("NamaGui/NamaFrame")
 _G.VRILZ_HideMiniAdd = function(n) learn(n) end
--- kalau ada yang kelearn salah: _G.VRILZ_HideMiniRemove("NamaGui")
 _G.VRILZ_HideMiniRemove = function(n)
     knownExact[n:lower()] = nil
     print("[HideMini] removed:", n)
@@ -497,7 +472,7 @@ local function recastNow()
     if recasting or not FishState.enabled or not FishState.autoCast then return end
     recasting = true
     task.spawn(function()
-        local maxTries = isGhostModeOn() and 8 or 30   -- ⭐ ghost = 8 frame only
+        local maxTries = isGhostModeOn() and 8 or 30
         for _ = 1, maxTries do
             local rod = getEquippedRod()
             if not FishState.enabled or not rod then break end
@@ -524,17 +499,17 @@ local function doReelSpamTap()
     local taps  = 0
     FishState.status = "⚡ INSTANT REEL..."
 
--- ⭐ BURST INSTAN 250ms (no-wait, full speed) — cuma di Ghost Mode
-if isGhostModeOn() then
-    local burstEnd = os.clock() + 0.25
-    while os.clock() < burstEnd and FishState.enabled and not FishState.reelAbort do
-        for _ = 1, FishSpeed.tapsPerFrame do
-            tapOnce()
-            taps += 1
+    -- ⭐ BURST INSTAN 250ms — cuma di Ghost Mode
+    if isGhostModeOn() then
+        local burstEnd = os.clock() + 0.25
+        while os.clock() < burstEnd and FishState.enabled and not FishState.reelAbort do
+            for _ = 1, FishSpeed.tapsPerFrame do
+                tapOnce()
+                taps += 1
+            end
+            task.wait()
         end
-        task.wait()   -- ⬅️ WAJIB: yield biar executor gak freeze
     end
-end
 
     local miss = 0
     local minigameSeen = false
@@ -604,7 +579,6 @@ end
 local function doReelSpam()
     if FishState.reeling then return end
 
-    -- Turbo OFF / Ghost OFF → pakai cara lama (tap spam)
     if not shouldFastReel() then
         return doReelSpamTap()
     end
@@ -622,13 +596,11 @@ local function doReelSpam()
     local delay = getFastDelay()
     FishState.status = string.format("⚡ Fast reel (%.2fs)", delay)
 
-    -- tunggu delay preset
     while os.clock() - start < delay do
         if not FishState.enabled or FishState.reelAbort then break end
         RunService.Heartbeat:Wait()
     end
 
-    -- dibatalin (AutoFish OFF / minigame udah Stop) → jangan fire
     if not FishState.enabled or FishState.reelAbort then
         FishState.reeling = false
         return
@@ -636,7 +608,6 @@ local function doReelSpam()
 
     pcall(function() mg:FireServer(true) end)
 
-    -- tunggu minigame beres (max 1.5s)
     local t1 = os.clock()
     while os.clock() - t1 < 1.5
         and FishState.enabled
@@ -652,7 +623,6 @@ local function doReelSpam()
         return
     end
 
-    -- masih aktif = server nolak → balik ke tap spam
     FishState.reeling = false
     return doReelSpamTap()
 end
@@ -671,7 +641,6 @@ local function hookRod(rod)
     fishHookedRods[rod] = true
 
     miniGame.OnClientEvent:Connect(function(action, info)
-        -- ⭐ hide INSTAN pas minigame mulai
         if action == "Start" and HideMini.enabled then
             hideTargets()
         end
@@ -681,7 +650,7 @@ local function hookRod(rod)
             if not FishState.reeling then
                 task.spawn(doReelSpam)
             end
-                elseif action == "Stop" then
+        elseif action == "Stop" then
             FishState.reelAbort = true
             FishState.status = "Reel done"
             recastNow()
@@ -700,7 +669,7 @@ local function hookRod(rod)
             FishState.stats.caught += 1
             local name = (typeof(info) == "table" and info.baseName) or tostring(info) or "Fish"
             FishState.status = "✅ Caught: " .. name
-                if Shared and Shared.WebhookNotifyFish and _G.VRILZ_SendFishWebhook then
+            if Shared and Shared.WebhookNotifyFish and _G.VRILZ_SendFishWebhook then
                 task.spawn(function() _G.VRILZ_SendFishWebhook(info) end)
             end
             recastNow()
@@ -719,7 +688,6 @@ end
 local function startFishLoop()
     task.spawn(function()
         while true do
-            -- ⚡ kalau loopDelay <= 0.01, pakai Heartbeat (lebih responsif)
             if FishSpeed.loopDelay <= 0.01 then
                 RunService.Heartbeat:Wait()
             else
@@ -775,7 +743,6 @@ _G.VRILZ_FishUI = {
 local function initAutoFish()
     startFishLoop()
 
-    -- 🔄 sinkron toggle AutoFish → HideMinigame (Ghost Mode TIDAK diaktifin)
     task.spawn(function()
         while true do
             task.wait(0.3)
@@ -790,8 +757,7 @@ local function initAutoFish()
                     FishState.autoReel    = true
                     FishState.reelAbort   = false
                     FishState.enabled     = true
-                    -- ⭐ Ghost Mode TIDAK diaktifin (biar gak pake anchor + clone)
-                    HideMini.enabled         = true   -- ⭐ Hide ON
+                    HideMini.enabled         = true
                     local rod = getEquippedRod()
                     if rod and getStatusValue(rod, "MiniGameActive") then
                         hideTargets()
@@ -799,9 +765,8 @@ local function initAutoFish()
                 else
                     FishState.enabled   = false
                     FishState.reelAbort = true
-                    -- ⭐ Ghost Mode TIDAK dimatiin
-                    HideMini.enabled         = false  -- ⭐ Hide OFF
-                    restoreAll()                      -- ⭐ GUI minigame balik normal
+                    HideMini.enabled         = false
+                    restoreAll()
                 end
             end
         end
@@ -810,17 +775,12 @@ end
 
 -- ============================================================
 -- 🏔 AUTO SUMMIT v2 — STANDALONE (Baca AutoSummit_StartCP dari UI)
--- ✅ Gak perlu soreyacp.txt
--- ✅ Validasi CP wajib kesentuh
--- ✅ Start CP dari dropdown UI
--- ✅ Auto-OFF Ghost biar TP jalan
 -- ============================================================
 
 local SummitCfg = {
-    -- kecepatan terbang (studs per detik) per pilihan dropdown, sama seperti Senady
     FlySpeeds = { Low = 110, Medium = 125, High = 140 },
-    FloorCheckDepth = 60,   -- lantai harus ada maksimal segini di bawah titik tujuan
-    FloorTimeout = 8,       -- tunggu lantai ke-load maksimal segini (detik)
+    FloorCheckDepth = 60,
+    FloorTimeout = 8,
     WaitBetweenStep = 0.03,
     TPHeight = 5,
     WaitBetweenCP = 2.0,
@@ -830,6 +790,7 @@ local SummitCfg = {
     StartRenderDelay = 2.0,
     CPTolerance = 25,
     MaxRetryPerCP = 5,
+    SoloCycleTime = 180,   -- ⭐ total detik per 1 summit (Solo Mode): naik CP → standby di CP 20 → summit
 }
 
 local SummitCheckpoints = {
@@ -902,7 +863,6 @@ function Fly.waitFloor(pos, alive)
 end
 
 -- terbang mulus ke targetPos, mendarat hanya kalau ada lantai, lalu ditahan lagi
--- state: menyimpan inAir dan lastSafe
 function Fly.to(targetPos, label, mode, state, alive, setStatus, stride)
     local root = Fly.root()
     if not root then return false end
@@ -919,7 +879,6 @@ function Fly.to(targetPos, label, mode, state, alive, setStatus, stride)
     local traveled, lastStream = 0, 0
 
     while traveled < dist do
-        -- stride diisi (Solo): loncat per studs; kosong (Auto Summit): mulus per detik
         local dt = task.wait(stride and SummitCfg.WaitBetweenStep or nil)
         if not alive() then return false end
         local r = Fly.root()
@@ -951,7 +910,7 @@ function Fly.to(targetPos, label, mode, state, alive, setStatus, stride)
     end
 
     r.CFrame = CFrame.new(target)
-    r.Anchored = false -- jatuh natural supaya CP kesentuh
+    r.Anchored = false
 
     local startY, elapsed = target.Y, 0
     while elapsed < 2.0 do
@@ -985,7 +944,6 @@ function Fly.jump(targetPos, label, state, alive, setStatus)
     if not r then return false end
     local target = targetPos + Vector3.new(0, SummitCfg.TPHeight, 0)
 
-    -- PENGAMAN 1: selama lantai belum ada, karakter tetap di tempat lama
     setStatus((label or "TP") .. " ⏳ cek lantai...")
     local floor = Fly.waitFloor(target, alive)
     r = Fly.root()
@@ -1005,7 +963,6 @@ function Fly.jump(targetPos, label, state, alive, setStatus)
         if not alive() then return false end
         local rr = Fly.root()
         if not rr then return false end
-        -- PENGAMAN 2: tembus lantai -> balik ke titik aman terakhir
         if rr.Position.Y < floor.Position.Y - 3 then
             rr.CFrame = CFrame.new(state.lastSafe or target)
             rr.AssemblyLinearVelocity = Vector3.zero
@@ -1163,7 +1120,6 @@ local function summitDetectCurrentCP()
 end
 
 -- ═══ DETEKSI CP DARI POSISI REAL (TANPA RADIUS) ═══
--- Selalu return CP terdekat, gak peduli jaraknya
 local function summitDetectCPByPosition()
     local root = summitRoot()
     if not root then return nil end
@@ -1185,10 +1141,7 @@ local function summitDetectCPByPosition()
     return nil
 end
 
--- ═══ TENTUKAN CP AWAL: LANGSUNG KE CP BERIKUTNYA (sama seperti Lonely) ═══
--- leaderstats 12 -> langsung ke CP 13 (tidak balik dulu ke CP 12)
--- leaderstats 20 -> langsung ke SUMMIT (hasil 21)
--- leaderstats 0 atau lebih dari 20 -> mulai dari CP 1
+-- ═══ TENTUKAN CP AWAL: LANGSUNG KE CP BERIKUTNYA ═══
 local function summitResolveStartCP()
     local lsCP = Fly.readCP()
 
@@ -1201,7 +1154,7 @@ local function summitResolveStartCP()
     return lsCP + 1, "leaderstats CP " .. lsCP .. " -> lanjut"
 end
 
--- ═══ NOTIF: "Lu lagi di CP X" ═══
+-- ═══ NOTIF ═══
 local function summitNotifyCP(cpNum)
     local msg = cpNum > #SummitCheckpoints and "📍 Next: SUMMIT" or ("📍 Next: CP " .. cpNum)
     if _G.VRILZ_Notify then
@@ -1224,8 +1177,6 @@ local function summitVerifyCP(cpPos, tolerance)
     return dist <= tolerance, dist
 end
 
--- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Auto Summit) ═══
--- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
 local function summitReadLeaderCP()
     return Fly.readCP()
 end
@@ -1244,7 +1195,6 @@ local function summitTpToCP(cp, label, maxRetry)
         summitTpFast(cp.position, label .. " (try " .. attempt .. "/" .. maxRetry .. ")")
         task.wait(0.15)
 
-        -- tunggu leaderstats update, maksimal 1 detik
         local reached = false
         for _ = 1, 10 do
             if summitCPReached(cp) then
@@ -1296,10 +1246,7 @@ local function summitFindBackBC()
 end
 
 -- Dipakai Auto Summit dan Solo Mode.
--- Karakter harus benar-benar MENYENTUH part BackBC, bukan cuma melayang di atasnya.
--- Berhasil = karakter sudah dipindah jauh oleh game.
 local function summitBackBC(tpFn, alive, setStatus, noFallback)
-    -- dekati dulu supaya part-nya ter-load (StreamingEnabled)
     tpFn(SummitBackBCPos, "🏠 BackBC")
     task.wait(0.3)
 
@@ -1352,7 +1299,7 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         end
     end
 
-    -- cadangan 1: remote reset (nama sama seperti di Lonely, kalau ada)
+    -- cadangan 1: remote reset
     local storage = game:GetService("ReplicatedStorage")
     local events = storage:FindFirstChild("CPEvents")
     local remote = (events and events:FindFirstChild("ResetToBC")) or storage:FindFirstChild("ResetCPEvent")
@@ -1362,7 +1309,7 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         if moved() then return true end
     end
 
-        if noFallback then return false end
+    if noFallback then return false end
 
     -- cadangan 2: terbang manual ke area CP 1
     if not alive() then return false end
@@ -1393,7 +1340,6 @@ local function summitMainLoop()
         task.wait(1)
     end
 
-    -- kalau leaderstats sudah summit → ke BackBC dulu, jangan langsung CP 1
     local _, atSummit = summitReadLeaderCP()
     if atSummit then
         if not summitGoBackBC() then return end
@@ -1402,7 +1348,7 @@ local function summitMainLoop()
 
     local startNum, reason = summitResolveStartCP()
     if startNum < 1 then startNum = 1 end
-    if startNum > #SummitCheckpoints + 1 then startNum = 1 end   -- 21 = langsung summit
+    if startNum > #SummitCheckpoints + 1 then startNum = 1 end
 
     SummitRun.status = "🚀 Mulai dari CP " .. startNum .. " (" .. reason .. ")"
     summitNotifyCP(startNum)
@@ -1411,7 +1357,6 @@ local function summitMainLoop()
         SummitRun.loopCount += 1
         local n = SummitRun.loopCount
 
-        -- naik CP satu-satu; kalau gagal, ULANGI CP yang sama
         local i = startNum
         while i <= #SummitCheckpoints do
             if not SummitRun.enabled then return end
@@ -1433,7 +1378,6 @@ local function summitMainLoop()
 
         if not SummitRun.enabled then return end
 
-        -- SUMMIT (maksimal 5 percobaan)
         SummitRun.status = "⭐ Loop #" .. n .. " — SUMMIT"
         local summitReached = false
         for attempt = 1, 5 do
@@ -1458,13 +1402,11 @@ local function summitMainLoop()
         task.wait(SummitCfg.SummitWaitBeforeReturn)
         if not SummitRun.enabled then return end
 
-        -- habis summit WAJIB ke BackBC dulu
         if not summitGoBackBC() then return end
         task.wait(SummitCfg.WaitAtBackBC)
 
         if not SummitRun.enabled then return end
 
-        -- putaran baru selalu dari CP 1 (setelah BackBC berhasil)
         startNum = 1
         SummitRun.status = "🔄 Loop berikutnya dari CP 1 (putaran baru)"
         summitNotifyCP(1)
@@ -1474,7 +1416,6 @@ local function summitMainLoop()
 end
 
 local function initAutoSummit()
-    -- Load saved CP
     if readfile and isfile then
         local ok, exists = pcall(isfile, "vrilz_summit_cp.txt")
         if ok and exists then
@@ -1491,7 +1432,6 @@ local function initAutoSummit()
         Shared.AutoSummit_StartCP = 1
     end
 
-    -- ⭐ Bridge: baca Shared.AutoSummit_Enabled → jalanin loop
     task.spawn(function()
         while true do
             task.wait(0.3)
@@ -1503,7 +1443,6 @@ local function initAutoSummit()
                     Shared.GhostMode_Enabled = false
                     task.wait(0.8)
                 end
-                -- ⭐ KUNCI char
                 local r0 = summitRoot()
                 SummitRun.lastSafe = r0 and Fly.floorBelow(r0.Position) and r0.Position or nil
                 SummitRun.inAir = false
@@ -1514,7 +1453,6 @@ local function initAutoSummit()
             elseif not wantOn and SummitRun.enabled then
                 SummitRun.enabled = false
                 SummitRun.status = "⏹ Stopping..."
-                -- ⭐ ke titik aman dulu, baru BUKA kunci char
                 task.wait(0.2)
                 pcall(Fly.rescue, SummitRun)
                 summitUnlockChar()
@@ -1522,7 +1460,6 @@ local function initAutoSummit()
         end
     end)
 
-    -- ⭐ AUTO-UPDATE DROPDOWN UI sesuai leaderstats
     task.spawn(function()
         local lastCP = -1
         while true do
@@ -1531,7 +1468,6 @@ local function initAutoSummit()
             if valid and cpNum ~= lastCP then
                 lastCP = cpNum
                 Shared.AutoSummit_StartCP = cpNum
-                -- Update dropdown UI (kalau ada)
                 if _G.VRILZ_UpdateSummitDropdown then
                     pcall(_G.VRILZ_UpdateSummitDropdown, cpNum)
                 end
@@ -1539,7 +1475,6 @@ local function initAutoSummit()
         end
     end)
 
-    -- ⭐ Respawn safety: re-lock kalau char respawn saat ON
     LocalPlayer.CharacterAdded:Connect(function()
         SummitSaved.walk = nil
         SummitSaved.jump = nil
@@ -1552,8 +1487,6 @@ local function initAutoSummit()
         end
     end)
 
-    
-    -- ⭐ Save function (kalau UI panggil)
     _G.VRILZ_SaveSummitCP = function(num)
         num = tonumber(num) or 1
         if num < 1 then num = 1 end
@@ -1570,7 +1503,6 @@ end
 
 -- ============================================================
 -- 🛒 SHOP FEATURES — Auto Sell / Upgrade Rod / Buy Skin
--- Default: SEMUA RARITY = FALSE (user pilih sendiri)
 -- ============================================================
 local ShopSpeed = { loopDelay = 1.0 }
 
@@ -1578,7 +1510,6 @@ local ShopState = {
     autoSell      = false,
     autoUpgradeRod= false,
     autoBuySkin   = false,
-    -- ⭐ DEFAULT NONE
     sellRarities  = {
         Common=false, Uncommon=false, Rare=false, Epic=false,
         Legendary=false, Mythic=false, SECRET=false, FORGOTTEN=false,
@@ -1587,7 +1518,6 @@ local ShopState = {
     stats  = { sold=0, koinsEarned=0, rodsUpgraded=0, skinsBought=0, lastError="" },
 }
 
-local RS = game:GetService("ReplicatedStorage")
 local ShopRemotes = {}
 pcall(function()
     local M = RS:WaitForChild("Remote"):WaitForChild("Mancing")
@@ -1632,7 +1562,6 @@ local function shouldSell(rarity)
 end
 
 local function doAutoSell()
-    -- Safety: kalau gak ada rarity dipilih → jangan jual
     local any = false
     for _, v in pairs(ShopState.sellRarities) do
         if v == true then any = true break end
@@ -1781,11 +1710,9 @@ local function initShop() startShopLoop() end
 
 -- ============================================================
 -- 👻 GHOST MODE v3 — Real char invisible + DIKUNCI di tempat
--- Clone berbaju diem 15 studs + camera di clone
--- Real char gak bisa gerak/lompat sampai ghost di-OFF kan
 -- ============================================================
 
-local GHOST_DISTANCE = 15 -- jarak clone dari char asli (studs)
+local GHOST_DISTANCE = 15
 
 local GhostState = {
     enabled         = false,
@@ -1797,7 +1724,6 @@ local GhostState = {
     savedJump       = nil,
 }
 
--- ═══ KUNCI real char: anchor HRP + WalkSpeed/Jump 0 ═══
 local function ghostLock(char)
     local hum = char:FindFirstChildOfClass("Humanoid")
     local hrp = char:FindFirstChild("HumanoidRootPart")
@@ -1806,12 +1732,11 @@ local function ghostLock(char)
         if GhostState.savedJump == nil then GhostState.savedJump = hum.JumpPower end
         hum.WalkSpeed  = 0
         hum.JumpPower  = 0
-        hum.JumpHeight = 0 -- game yang pakai JumpHeight juga ke-cover
+        hum.JumpHeight = 0
     end
     if hrp then hrp.Anchored = true end
 end
 
--- ═══ BUKA kunci ═══
 local function ghostUnlock(char)
     local hum = char:FindFirstChildOfClass("Humanoid")
     local hrp = char:FindFirstChild("HumanoidRootPart")
@@ -1900,7 +1825,6 @@ local function ghostCreateClone(char)
         if d:IsA("Tool") then d:Destroy() end
     end
 
-    -- Humanoid clone dipertahankan (biar baju ke-render) tapi di-neuter
     local hum = clone:FindFirstChildOfClass("Humanoid")
     if hum then
         hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -1909,7 +1833,6 @@ local function ghostCreateClone(char)
         pcall(function() hum.EvaluateStateMachine = false end)
     end
 
-    -- safety ekstra: copy ulang baju dari char asli
     for _, cls in ipairs({"Shirt", "Pants", "ShirtGraphic"}) do
         local src = char:FindFirstChildOfClass(cls)
         if src then
@@ -1919,7 +1842,6 @@ local function ghostCreateClone(char)
         end
     end
 
-    -- clone 15 studs di belakang char asli
     clone:PivotTo(hrp.CFrame * CFrame.new(0, 0, GHOST_DISTANCE))
 
     for _, d in ipairs(clone:GetDescendants()) do
@@ -1934,7 +1856,6 @@ local function ghostCreateClone(char)
     clone.Parent = workspace
     GhostState.clone = clone
 
-    -- camera nempel ke clone
     local cam = workspace.CurrentCamera
     local cloneHRP = clone:FindFirstChild("HumanoidRootPart")
     if cam and cloneHRP then
@@ -1948,14 +1869,14 @@ local function ghostEnable()
     ghostCreateClone(char)
     task.wait(0.1)
     ghostHide(char)
-    ghostLock(char)   -- ⭐ KUNCI real char
+    ghostLock(char)
     GhostState.enabled = true
 end
 
 local function ghostDisable()
     local char = LocalPlayer.Character
     if char then
-        ghostUnlock(char)  -- ⭐ BUKA kunci dulu
+        ghostUnlock(char)
         ghostRestore(char)
     end
     if GhostState.clone then
@@ -1976,7 +1897,6 @@ local function initGhostMode()
             GhostState.clone:Destroy()
             GhostState.clone = nil
         end
-        -- reset lock state (char baru = nilai default)
         GhostState.savedWalk = nil
         GhostState.savedJump = nil
         if GhostState.enabled then
@@ -2000,22 +1920,18 @@ local function initGhostMode()
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if hrp then
-                    -- clone kehapus → recreate
                     if GhostState.clone and not GhostState.clone.Parent then
                         pcall(ghostCreateClone, char)
                     end
-                    -- server force-restore transparency → re-hide
                     if GhostState.clone and GhostState.clone.Parent
                         and hrp.Transparency < 1 then
                         pcall(ghostHide, char)
                     end
-                    -- ⭐ RE-ASSERT LOCK: game/fitur lain ubah speed atau unanchor → balikin
                     local hum = char:FindFirstChildOfClass("Humanoid")
                     if hum and (hum.WalkSpeed ~= 0 or not hrp.Anchored) then
                         pcall(ghostLock, char)
                     end
                 end
-                -- camera tetap nempel clone
                 local cam = workspace.CurrentCamera
                 local cloneHRP = GhostState.clone and GhostState.clone:FindFirstChild("HumanoidRootPart")
                 if cam and cloneHRP and cam.CameraSubject ~= cloneHRP then
@@ -2120,7 +2036,7 @@ end
 local function joinFindServer(placeId, mode, keyword, maxScan)
     maxScan = maxScan or 150
 
-        if mode == "jobid" then
+    if mode == "jobid" then
         if not keyword or keyword == "" then return nil, "Server ID empty" end
         local raw = keyword:gsub("%s+", "")
         local isValid = raw:match(
@@ -2131,7 +2047,7 @@ local function joinFindServer(placeId, mode, keyword, maxScan)
         end
         return { id = raw, name = "Manual Server ID", playing = 0, maxPlayers = 0 }, nil, 1
     end
-    
+
     if mode == "server" then
         local scanned, cursor, candidates = 0, nil, {}
         while scanned < maxScan do
@@ -2377,6 +2293,8 @@ end
 
 -- ============================================================
 -- 🏔 SOLO SUMMIT MODE
+-- 1 putaran = SoloCycleTime (default 180 detik / 3 menit):
+-- naik CP 1→20, DIAM di CP 20 sampai waktu genap, baru SUMMIT → BackBC
 -- ============================================================
 local SoloState = {
     enabled = false,
@@ -2478,7 +2396,6 @@ local function soloSpawnClone()
         end
     end
 
-    -- Pivot ke CP1
     local cp1 = SummitCheckpoints[1].position
     local offset = Vector3.new(0, SummitCfg.TPHeight, 0)
     clone:PivotTo(CFrame.new(cp1 + offset))
@@ -2495,7 +2412,6 @@ local function soloSpawnClone()
     clone.Parent = workspace
     SoloState.clone = clone
 
-    -- camera nempel clone HRP
     local cam = workspace.CurrentCamera
     local cloneHRP = clone:FindFirstChild("HumanoidRootPart")
     if cam and cloneHRP then
@@ -2517,8 +2433,6 @@ local function soloTpStepByStep(targetPos, label)
         function(t) SoloState.status = t end)
 end
 
--- ═══ BACA CHECKPOINT DARI LEADERSTATS (khusus Solo) ═══
--- return: angka CP (nil kalau gak kebaca), isSummit (true kalau udah summit)
 local function soloReadLeaderCP()
     return Fly.readCP()
 end
@@ -2538,7 +2452,6 @@ local function soloTpToCP(cp, label)
         soloTpStepByStep(cp.position, label .. " (try " .. attempt .. "/" .. maxRetry .. ")")
         task.wait(0.15)
 
-        -- tunggu leaderstats update, maksimal 1 detik
         local reached = false
         for _ = 1, 10 do
             if soloCPReached(cp) then
@@ -2594,7 +2507,6 @@ local function soloMainLoop()
         task.wait(1)
     end
 
-    -- kalau leaderstats sudah summit → ke BackBC dulu, jangan langsung CP 1
     local _, atSummit = soloReadLeaderCP()
     if atSummit then
         if not soloGoBackBC() then return end
@@ -2607,6 +2519,7 @@ local function soloMainLoop()
     while SoloState.enabled do
         SoloState.loopCount += 1
         local n = SoloState.loopCount
+        local cycleStart = os.clock()   -- ⭐ waktu mulai putaran (dasar hitungan 3 menit)
 
         -- naik CP satu-satu; kalau gagal, ULANGI CP yang sama
         local i = startNum
@@ -2627,6 +2540,16 @@ local function soloMainLoop()
             end
         end
 
+        if not SoloState.enabled then return end
+
+        -- ⭐ STANDBY di CP 20 sampai total waktu putaran genap (default 180 detik)
+        local cycleTarget = tonumber(Shared.SoloSummit_CycleTime) or SummitCfg.SoloCycleTime
+        while SoloState.enabled do
+            local remain = cycleTarget - (os.clock() - cycleStart)
+            if remain <= 0 then break end
+            SoloState.status = string.format("⏳ Standby di CP 20 — summit %ds lagi", math.ceil(remain))
+            task.wait(0.5)
+        end
         if not SoloState.enabled then return end
 
         -- SUMMIT (maksimal 5 percobaan)
@@ -2733,45 +2656,42 @@ end
 function Features.Init(sharedState)
     Shared = sharedState
 
-    -- ⭐ update _G refs SEKARANG (Shared udah beneran ada)
     _G.VRILZ_Shared = Shared
     _G.VRILZ_UI_Shared = Shared
 
     pcall(Features.startAntiAFK)
 
-    -- ⭐ TAMBAH INI
     if not Features._autoFishStarted then
         Features._autoFishStarted = true
         pcall(initAutoFish)
     end
 
-    -- ⭐ AUTO SUMMIT
     if not Features._autoSummitStarted then
         Features._autoSummitStarted = true
         pcall(initAutoSummit)
     end
-        -- ⭐ SHOP
+
     if not Features._shopStarted then
         Features._shopStarted = true
         pcall(initShop)
     end
-    -- ⭐ GHOST MODE  ← TAMBAH INI
+
     if not Features._ghostStarted then
         Features._ghostStarted = true
         pcall(initGhostMode)
     end
-        -- ⭐ AUTO JOIN
+
     if not Features._autoJoinStarted then
         Features._autoJoinStarted = true
         pcall(initAutoJoin)
     end
-    -- ⭐ SOLO SUMMIT MODE
+
     if not Features._soloSummitStarted then
         Features._soloSummitStarted = true
         pcall(initSoloSummit)
     end
 end
 
-    _G.VRILZ_Features = Features
+_G.VRILZ_Features = Features
 
 return Features
