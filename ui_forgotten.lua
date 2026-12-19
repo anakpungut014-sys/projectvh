@@ -1216,6 +1216,15 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         chevronL.Rotation = -45
         chevronR.Rotation = 45
 
+        -- scroll otomatis ke item yang sedang terpilih
+        task.delay(0.24, function()
+            if not isOpen then return end
+            local idx = table.find(items, selectedValue)
+            if idx then
+                listFrame.CanvasPosition = Vector2.new(0, math.max(0, (idx - 2) * (itemHeight + 2)))
+            end
+        end)
+
         -- Compact popover: jangan selebar field/window.
         local width = math.min(CFG.DROPDOWN_POPUP_W, math.max(140, container.AbsoluteSize.X - 12))
         listFrame.Size = UDim2.fromOffset(width, 0)
@@ -1256,6 +1265,7 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         end
     end)
 
+        local optRefs = {}
         for i, item in ipairs(items) do
         local opt = Instance.new("TextButton")
         opt.Size = UDim2.new(1, -8, 0, itemHeight)
@@ -1329,6 +1339,8 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
             end
         end)
 
+        optRefs[item] = {opt = opt, nameLbl = nameLbl, optStroke = optStroke, nameGradient = nameGradient}
+
         if item == selectedValue then
             opt.BackgroundColor3 = C.Accent
             nameLbl.TextColor3 = Color3.new(1, 1, 1)
@@ -1363,8 +1375,31 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
             if onSelect then onSelect(item) end
         end)
     end
-    
-    return container
+
+    -- setValue: ganti pilihan lewat kode (tanpa memanggil onSelect), dipakai untuk auto-sync
+    local function setValue(v)
+        if v == nil or not optRefs[v] then return end
+        selectedValue = v
+        selectedLbl.Text = v
+        for item, r in pairs(optRefs) do
+            if item == v then
+                r.opt.BackgroundColor3 = C.Accent
+                r.nameLbl.TextColor3 = Color3.new(1, 1, 1)
+                r.nameLbl.TextStrokeColor3 = C.Accent2
+                r.nameLbl.TextStrokeTransparency = 0.3
+                r.optStroke.Transparency = 0.15
+                r.nameGradient.Enabled = false
+            else
+                r.opt.BackgroundColor3 = C.Surface3
+                r.nameLbl.TextColor3 = C.Text
+                r.nameLbl.TextStrokeTransparency = 1
+                r.optStroke.Transparency = 1
+                r.nameGradient.Enabled = true
+            end
+        end
+    end
+
+    return container, setValue
 end
 
 -- ====== DROPDOWN MULTI-SELECT (NONE LOGIC) ======
@@ -6996,23 +7031,57 @@ do
 
     local sumCard, sumContent = makeCard(sumLeft, "🏔 AUTO SUMMIT", 1)
 
-    local sumLbl = Instance.new("TextLabel")
-    sumLbl.Size = UDim2.new(1, 0, 0, 16)
-    sumLbl.BackgroundTransparency = 1
-    sumLbl.Text = "Auto climb Mount Forgotten to the summit:"
-    sumLbl.TextColor3 = C.Muted
-    sumLbl.Font = Enum.Font.GothamSemibold
-    sumLbl.TextSize = CFG.FONT_MUTED
-    sumLbl.TextXAlignment = Enum.TextXAlignment.Left
-    sumLbl.ZIndex = 3
-    sumLbl.Parent = sumContent
-    registerTheme(sumLbl, "Muted", "TextColor3")
-
     makeToggle(sumContent, "Enable Auto Summit", false, function(v)
         Shared.AutoSummit_Enabled = v
         if v then notify("🏔 Auto Summit: ON", "success")
         else notify("🏔 Auto Summit: OFF", "info") end
     end, "AutoSummit_Enabled")
+
+    -- 📍 DROPDOWN CP: otomatis ikut posisi checkpoint player (Shared.AutoSummit_CP)
+    local CP_ITEMS = {"Basecamp"}
+    for i = 1, 20 do CP_ITEMS[#CP_ITEMS + 1] = "CP " .. i end
+    CP_ITEMS[#CP_ITEMS + 1] = "Summit"
+
+    local function cpNumToLabel(n)
+        n = tonumber(n)
+        if n == nil then return nil end
+        if n <= 0 then return "Basecamp" end
+        if n >= 21 then return "Summit" end
+        return "CP " .. math.floor(n)
+    end
+
+    -- fallback: baca langsung leaderstats.Checkpoint kalau Shared belum keisi
+    local function readCurrentCP()
+        local n = Shared and Shared.AutoSummit_CP
+        if n ~= nil then return n end
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        local v = ls and ls:FindFirstChild("Checkpoint")
+        if v then
+            local t = tostring(v.Value):lower()
+            if t:find("summit", 1, true) then return 21 end
+            if t:find("base", 1, true) then return 0 end
+            return tonumber(t:match("cp%s*(%d+)"))
+        end
+        return nil
+    end
+
+    local cpDropdown, cpSetValue
+    cpDropdown, cpSetValue = makeDropdownGlobal(sumContent, CP_ITEMS, cpNumToLabel(readCurrentCP()) or "Basecamp", function()
+        -- dropdown ini cuma penunjuk CP sekarang, pilihan manual dibalikin ke CP asli
+        cpSetValue(cpNumToLabel(readCurrentCP()) or "Basecamp")
+    end)
+
+    task.spawn(function()
+        local last = nil
+        while cpDropdown and cpDropdown.Parent do
+            local label = cpNumToLabel(readCurrentCP())
+            if label and label ~= last then
+                last = label
+                cpSetValue(label)
+            end
+            task.wait(0.5)
+        end
+    end)
 end
 
 registerTab("Info", "129516985087314", "Info", true)
