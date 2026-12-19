@@ -183,11 +183,10 @@ local SummitRun = {
 local SummitSaved = {}
 local summitLastLogAt = 0
 
-local function summitLog(...) print("[Summit]", ...) end
+local function summitLog(...) end
 local function summitLogf(...)
     if os.clock() - summitLastLogAt > 2 then
         summitLastLogAt = os.clock()
-        print("[Summit]", ...)
     end
 end
 
