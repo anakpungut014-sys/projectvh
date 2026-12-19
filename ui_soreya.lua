@@ -1036,7 +1036,8 @@ local function notify(text, type)
     end)
 end
 
-_G.VRILZ_Notify = notify
+notify = function() end
+_G.VRILZ_Notify = notify 
 -- ====== CARD (RIPPLE SAJA) ======
 local function makeCard(parent, title, layoutOrder)
     local card = Instance.new("Frame")
