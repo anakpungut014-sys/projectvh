@@ -7,6 +7,9 @@
 --   Shared.AutoSummit_Status   (string, dibaca UI)
 --   Shared.AutoSummit_CP       (number, CP sekarang, dibaca UI)
 --   Shared.AntiAFK_Enabled     (bool)
+--   Shared.AutoFish_Enabled    (bool)   -> toggle Auto Fish
+--   Shared.AutoFish_Mode       ("Instan"/"Low"/"Medium"/"High")
+--   Shared.AutoFish_Status     (string, dibaca UI)
 -- Data game: leaderstats.Checkpoint (string: Basecamp / CP 1..CP 20 / Summit)
 --            leaderstats.Summit (angka), attribute Cue di player
 -- ============================================================
@@ -34,7 +37,7 @@ function Features.startAntiAFK()
 
     local busy = false
     local function featureBusy()
-        return Shared.AutoSummit_Enabled == true
+        return Shared.AutoSummit_Enabled == true or Shared.AutoFish_Enabled == true
     end
 
     local function doAction()
@@ -1010,14 +1013,280 @@ function Features.startAutoSummit()
 end
 
 -- ============================================================
+-- AUTO FISH — mode Instan / Low / Medium / High
+--   Instan : bar langsung penuh begitu minigame muncul + klik bawaan game
+--   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
+--            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
+--             diterima server dan disimpan ke file)
+-- Cast / loop ulang tetap lewat tombol Auto bawaan game (dinyalakan otomatis)
+-- ============================================================
+local FishRun = { enabled = false, caught = 0 }
+
+function Features.startAutoFish()
+    if Features._autoFishStarted then return end
+    Features._autoFishStarted = true
+
+    local RS = game:GetService("ReplicatedStorage")
+    if Shared.AutoFish_Mode == nil then Shared.AutoFish_Mode = "Instan" end
+
+    local FC, ARC
+    local weStartedAuto = false
+    local sess = { active = false }
+    local cacheReel, lastScan = nil, 0
+    local fishRemote
+    local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
+
+    -- jeda (detik) dari minigame muncul sampai remote reel dikirim
+    local DELAY = { low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
+    pcall(function()
+        if readfile and isfile and isfile(DELAY_FILE) then
+            local n = tonumber(readfile(DELAY_FILE))
+            if n then DELAY.high = math.clamp(n, 0.3, 5) end
+        end
+    end)
+    local function saveDelay()
+        if writefile then pcall(writefile, DELAY_FILE, string.format("%.2f", DELAY.high)) end
+    end
+
+    local function setMsg(t)
+        reelMsg, reelMsgAt = t, os.clock()
+    end
+
+    local function modeKey()
+        local m = tostring(Shared.AutoFish_Mode or "Instan"):lower()
+        if m == "low" or m == "medium" or m == "high" then return m end
+        return "instan"
+    end
+
+    -- ===== modul game =====
+    local function setup()
+        if FC and ARC then return true end
+        local ok, err = pcall(function()
+            local fol = RS.Shared.Sistem.Fishing
+            FC = require(fol.FishingController)
+            ARC = require(fol.AutoFishingController)
+        end)
+        if not ok or type(FC) ~= "table" or type(ARC) ~= "table" then
+            FC, ARC = nil, nil
+            return false, tostring(err)
+        end
+        return true
+    end
+
+    local function findRod()
+        for _, h in ipairs({ LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack") }) do
+            if h then
+                for _, t in ipairs(h:GetChildren()) do
+                    if t:IsA("Tool") and t:GetAttribute("FishingRod") ~= nil then return t end
+                end
+            end
+        end
+    end
+
+    local function autoOn()
+        if not ARC then return false end
+        local ok, v = pcall(function() return ARC:IsOn() end)
+        return ok and v == true
+    end
+    local function toggleAuto()
+        if ARC then pcall(function() ARC:Toggle() end) end
+    end
+
+    local function reelGuiVisible()
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        local root = pg and pg:FindFirstChild("Root")
+        local g = root and root:FindFirstChild("Fishing")
+        return g ~= nil and g.Visible == true
+    end
+
+    -- state minigame: FC._reel, cadangan cari lewat getgc
+    local function findReel()
+        if FC and type(FC._reel) == "table" then return FC._reel end
+        if cacheReel then return cacheReel end
+        if getgc and os.clock() - lastScan > 0.5 then
+            lastScan = os.clock()
+            local ok, list = pcall(getgc, true)
+            if ok and list then
+                for _, t in ipairs(list) do
+                    if type(t) == "table" then
+                        local okk, hit = pcall(function()
+                            return type(rawget(t, "progress")) == "number"
+                                and type(rawget(t, "done")) == "boolean"
+                                and rawget(t, "started") ~= nil
+                        end)
+                        if okk and hit then
+                            cacheReel = t
+                            return t
+                        end
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    -- isi bar penuh (progress = 1)
+    local function fillBar()
+        local r = findReel()
+        if type(r) == "table" and not r.done and type(r.progress) == "number" then
+            r.progress = 1
+        end
+    end
+
+    local function getFishRemote()
+        if fishRemote and fishRemote.Parent then return fishRemote end
+        for _, d in ipairs(RS:GetDescendants()) do
+            if d.Name == "FishingAction" and d:IsA("RemoteFunction") then
+                fishRemote = d
+                return d
+            end
+        end
+    end
+
+    -- kirim remote reel sekali (retry hanya kalau server balas "fast")
+    local function fireReelRemote(s, m)
+        local rem = getFishRemote()
+        if not rem then
+            setMsg("⚠️ Remote FishingAction tidak ketemu, pakai _finishReel")
+            if FC and type(FC._finishReel) == "function" then pcall(FC._finishReel, FC) end
+            return
+        end
+        local hadFast = false
+        for _ = 1, 5 do
+            if not (FishRun.enabled and s.active) then return end
+            fillBar()
+            local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
+            if ok and a == true then
+                if m == "high" then
+                    -- bersih tanpa "fast": turunin dikit buat nyari batas tercepat
+                    if not hadFast then DELAY.high = math.max(0.3, DELAY.high - 0.05) end
+                    saveDelay()
+                end
+                FishRun.caught = FishRun.caught + 1
+                local nm = type(b) == "table" and b.name or nil
+                setMsg(string.format("✅ %s: %s (jeda %.2fs)", m, tostring(nm or "reel diterima"), DELAY[m]))
+                -- tunggu GUI minigame hilang, kalau nyangkut sinkron lewat fungsi game
+                local t1 = os.clock()
+                while os.clock() - t1 < 1.5 and s.active do
+                    fillBar()
+                    task.wait(0.1)
+                end
+                if s.active and FC and type(FC._finishReel) == "function" then
+                    pcall(FC._finishReel, FC)
+                end
+                return
+            end
+            if ok and a == false and tostring(b) == "fast" then
+                hadFast = true
+                DELAY[m] = DELAY[m] + 0.1
+                setMsg(string.format("⏱ %s: terlalu cepat, jeda naik %.2fs", m, DELAY[m]))
+                while FishRun.enabled and s.active and os.clock() - s.t0 < DELAY[m] do
+                    task.wait(0.03)
+                end
+            else
+                setMsg("❌ Reel gagal: " .. tostring(ok and b or a))
+                return
+            end
+        end
+    end
+
+    -- ===== selesaikan minigame tiap frame =====
+    track(RunService.Heartbeat:Connect(function()
+        local vis = reelGuiVisible()
+        if vis and not sess.active then
+            sess = { active = true, t0 = os.clock(), fired = false }
+            cacheReel = nil
+        elseif (not vis) and sess.active then
+            sess.active = false
+        end
+        if not (FishRun.enabled and sess.active and FC) then return end
+
+        local r = findReel()
+        if not r then return end
+        local m = modeKey()
+
+        if m == "instan" then
+            if not r.done and type(r.progress) == "number" then r.progress = 1 end
+            if not sess.fired then
+                sess.fired = true
+                if type(FC._click) == "function" then pcall(FC._click, FC) end
+                FishRun.caught = FishRun.caught + 1
+                setMsg("⚡ Instan: bar penuh")
+            end
+            return
+        end
+
+        if not sess.fired and os.clock() - sess.t0 >= DELAY[m] then
+            sess.fired = true
+            task.spawn(fireReelRemote, sess, m)
+        end
+    end))
+
+    -- ===== loop utama: rod, Auto bawaan (cast), status =====
+    task.spawn(function()
+        local lastToggle, lastSetup, hold = -100, -100, 0
+        while RUNNING do
+            task.wait(0.3)
+            local wantOn = Shared.AutoFish_Enabled == true
+            if wantOn then
+                FishRun.enabled = true
+                if not (FC and ARC) then
+                    if os.clock() - lastSetup > 5 then
+                        lastSetup = os.clock()
+                        local ok, err = setup()
+                        baseStatus = ok and "✅ Modul ketemu" or ("❌ Modul fishing tidak ketemu: " .. tostring(err))
+                    end
+                elseif not findRod() then
+                    baseStatus = "🎒 Rod tidak ada di tas"
+                    if weStartedAuto and autoOn() then toggleAuto() weStartedAuto = false end
+                elseif not autoOn() then
+                    if ARC.OffReason == "nowater" then
+                        baseStatus = "🌊 Tidak kena air, dekati air"
+                        hold = os.clock() + 10
+                    end
+                    if os.clock() - lastToggle > 2 and os.clock() > hold then
+                        lastToggle = os.clock()
+                        baseStatus = "🎣 Nyalain Auto bawaan..."
+                        toggleAuto()
+                        weStartedAuto = true
+                    end
+                else
+                    baseStatus = "🎣 Jalan"
+                end
+            elseif FishRun.enabled then
+                FishRun.enabled = false
+                if weStartedAuto and autoOn() then toggleAuto() end
+                weStartedAuto = false
+                baseStatus = "⏸️ Idle"
+                reelMsg = nil
+            end
+
+            local msg = (reelMsg and os.clock() - reelMsgAt < 6) and reelMsg or baseStatus
+            Shared.AutoFish_Status = msg .. "  |  Tangkapan: " .. FishRun.caught
+        end
+    end)
+
+    Features._fishStop = function()
+        FishRun.enabled = false
+        if weStartedAuto and autoOn() then toggleAuto() end
+        weStartedAuto = false
+    end
+
+    _G.VRILZ_AutoFishState = FishRun
+end
+
+-- ============================================================
 -- FEATURES.STOP / FEATURES.INIT
 -- ============================================================
 function Features.Stop()
     RUNNING = false
     if Shared then
         Shared.AutoSummit_Enabled = false
+        Shared.AutoFish_Enabled = false
     end
     if Features._summitStop then pcall(Features._summitStop) end
+    if Features._fishStop then pcall(Features._fishStop) end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 end
 
@@ -1039,6 +1308,7 @@ function Features.Init(sharedState)
     end
     start("AntiAFK", Features.startAntiAFK)
     start("AutoSummit", Features.startAutoSummit)
+    start("AutoFish", Features.startAutoFish)
 end
 
 _G.VRILZ_Features = Features
