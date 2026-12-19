@@ -111,13 +111,13 @@ local SummitCfg = {
     TPHeight = 4,
     SummitAt = 230,              -- total detik 1 putaran (log asli pemain: ~220 detik)
     MinWaitBetweenCP = 0.5,
-    WaitAtBase = 1.5,
-    SummitWaitBeforeReturn = 1.0,
+    WaitAtBase = 5.0,            -- diam 5 detik di basecamp sebelum mulai lagi
+    SummitWaitBeforeReturn = 3.0, -- diam 3 detik di summit sebelum fire remote balik ke BC
     StartRenderDelay = 1.0,
     MaxRetryPerCP = 5,
     FloorCheckDepth = 60,
     FloorTimeout = 8,
-    ReturnWait = 50,             -- tunggu game balikin ke basecamp (log asli: ~36 detik)
+    ReturnWait = 30,             -- batas retry fire remote sebelum TP manual
 
     Stealth = {
         MinFlightTime = 0.35,
@@ -782,22 +782,132 @@ local function summitAtBase()
     return r ~= nil and (r.Position - SummitBasePos).Magnitude < 150
 end
 
+-- tombol "Basecamp" bawaan game: Root.CheckpointGui (hasil scan)
+-- menekan tombol aslinya = game sendiri yang manggil RF.CheckpointReturn
+-- dengan argumen yang benar, jadi aman dan tidak perlu nebak remote
+local function summitFindBCButton()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local root = pg and pg:FindFirstChild("Root")
+    local gui = root and root:FindFirstChild("CheckpointGui")
+    if not gui then return nil end
+    for _, o in ipairs(gui:GetDescendants()) do
+        if o:IsA("TextButton") and tostring(o.Text):lower():find("basecamp", 1, true) then
+            return o
+        end
+    end
+    return nil
+end
+
+-- ambil controller CheckpointUI + index tombol dari handler Activated
+-- (hasil scan: upvalue[1] = controller {_go, _remote, Toggle, _panel}, upvalue[2] = index)
+local function summitGetHandlerInfo(btn)
+    if not (btn and getconnections and debug and debug.getupvalues) then return nil end
+    local ok, cons = pcall(getconnections, btn.Activated)
+    if not (ok and cons) then return nil end
+    for _, c in ipairs(cons) do
+        local f = c.Function
+        if f then
+            local okU, ups = pcall(debug.getupvalues, f)
+            if okU and ups then
+                local ctrl, idx
+                for _, u in pairs(ups) do
+                    if type(u) == "table" and rawget(u, "_go") ~= nil and rawget(u, "_remote") ~= nil then
+                        ctrl = u
+                    elseif type(u) == "number" then
+                        idx = u
+                    end
+                end
+                if ctrl and idx then return ctrl, idx end
+            end
+        end
+    end
+    return nil
+end
+
+-- cara 1: fire handler tombol; cara 2: panggil _go(index) milik game langsung
+local function summitClickButton(btn, direct)
+    if not btn then return false end
+
+    if direct then
+        local ctrl, idx = summitGetHandlerInfo(btn)
+        if ctrl and type(ctrl._go) == "function" then
+            local ok, err = pcall(ctrl._go, ctrl, idx)
+            if not ok then summitLog("_go error:", err) end
+            return ok
+        end
+        return false
+    end
+
+    local fired = false
+    if getconnections then
+        for _, ev in ipairs({ btn.Activated, btn.MouseButton1Click }) do
+            local ok, cons = pcall(getconnections, ev)
+            if ok and cons then
+                for _, c in ipairs(cons) do
+                    pcall(function() c:Fire() end)
+                    fired = true
+                end
+            end
+        end
+    end
+    if not fired and firesignal then
+        fired = pcall(firesignal, btn.Activated)
+    end
+    return fired
+end
+
+-- buka panel "Balik ke CP" kalau tertutup
+local function summitOpenPanel(btn)
+    local panel = btn and btn:FindFirstAncestor("Panel")
+    if panel and panel:IsA("GuiObject") and not panel.Visible then
+        local ctrl = summitGetHandlerInfo(btn)
+        if ctrl and type(ctrl.Toggle) == "function" then
+            pcall(ctrl.Toggle, ctrl)
+            task.wait(0.4)
+        end
+    end
+end
+
 local function summitReturnToBase()
-    SummitRun.status = "🏠 Tunggu game balik ke basecamp..."
+    SummitRun.status = "🏠 Fire remote balik ke BC..."
 
     -- lepas kunci supaya teleport dari server bisa masuk
     local r0 = summitRoot()
     if r0 then r0.Anchored = false end
 
-    local stop = os.clock() + SummitCfg.ReturnWait
-    while os.clock() < stop do
+    local stopAt = os.clock() + SummitCfg.ReturnWait
+    local attempt = 0
+
+    while os.clock() < stopAt do
         if not SummitRun.enabled or not RUNNING then return false end
         if summitAtBase() then return true end
-        stealthHeartbeat()
-        task.wait(0.25)
+
+        attempt = attempt + 1
+        local btn = summitFindBCButton()
+        if btn then
+            -- ganjil: panggil _go(index) milik game (= fire CheckpointReturn)
+            -- genap : fire tombol Basecamp; tiap 3x coba, buka panel dulu
+            local direct = (attempt % 2 == 1)
+            if attempt % 3 == 0 then summitOpenPanel(btn) end
+            local ok = summitClickButton(btn, direct)
+            if direct and not ok then ok = summitClickButton(btn, false) end
+            SummitRun.status = "🏠 Fire remote Basecamp (try " .. attempt .. ")"
+            summitLog("Back BC try", attempt, direct and "(_go)" or "(tombol)", "| ok =", ok)
+        else
+            summitLogf("tombol Basecamp di CheckpointGui tidak ketemu")
+        end
+
+        -- tunggu efek remote (maks 4 detik)
+        local t = os.clock() + 4
+        while os.clock() < t do
+            if not SummitRun.enabled or not RUNNING then return false end
+            if summitAtBase() then return true end
+            stealthHeartbeat()
+            task.wait(0.25)
+        end
     end
 
-    -- game tidak balikin sendiri -> TP langsung ke basecamp
+    -- terakhir: TP langsung ke basecamp
     SummitRun.status = "🏠 TP manual ke basecamp"
     summitTpFast(SummitBasePos, "🏠 Basecamp", nil, true)
     task.wait(1.0)
@@ -879,14 +989,15 @@ local function summitMainLoop()
             SummitRun.status = "⚠️ Summit gak kesentuh, tetap balik ke basecamp"
         end
 
+        SummitRun.status = "🧍 Diam di summit " .. SummitCfg.SummitWaitBeforeReturn .. " detik..."
         summitSleep(SummitCfg.SummitWaitBeforeReturn)
         if not SummitRun.enabled or not RUNNING then return end
 
         if summitReturnToBase() then
             SummitRun.inAir = false
-            summitSleep(1.0)
             if SummitRun.enabled then summitLockChar() end
         end
+        SummitRun.status = "🧍 Diam di BC " .. SummitCfg.WaitAtBase .. " detik..."
         summitSleep(SummitCfg.WaitAtBase)
     end
 end
