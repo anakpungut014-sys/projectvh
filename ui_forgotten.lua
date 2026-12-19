@@ -9775,11 +9775,13 @@ function UI.Init(sharedState)
 
     -- ⭐ PRELOAD TAB ICONS (biar gak blank pas pertama launch)
 task.spawn(function()
-    local preloads = {
-        "rbxassetid://129516985087314",  -- Info
-        "rbxassetid://83047761221446",   -- Live Chat
-        "rbxassetid://97834340359225",   -- Settings
-    }
+local preloads = {
+    "rbxassetid://129516985087314",  -- Info
+    "rbxassetid://118895892824960",  -- Auto Summit
+    "rbxassetid://127234197393484",  -- Auto Fish
+    "rbxassetid://83047761221446",   -- Live Chat
+    "rbxassetid://97834340359225",   -- Settings
+}
         pcall(function()
             game:GetService("ContentProvider"):PreloadAsync(preloads)
         end)
