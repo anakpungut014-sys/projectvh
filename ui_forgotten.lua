@@ -5067,8 +5067,8 @@ do
         "Version        : 1.0",
         "Last Update    : 02 Nov 2026",
         "Status         : Online ✅",
-        "Changelog      : Game, Name, Game",
-        "                  NAme, Game, Game",
+        "Changelog      : Auto Summit, Live Chat",
+        "                  Anti Afk, Auto Fish",
     }
     for i, line in ipairs(infoLines) do
         local lbl = Instance.new("TextLabel")
@@ -7853,7 +7853,7 @@ local function buildLoadingScreen(parent)
     local sub = label(content, {
         Position = UDim2.fromOffset(79, 46),
         Size = UDim2.fromOffset(200, 14),
-        Text = "Isi Game", TextColor3 = WHITE,
+        Text = "Mount Forgotten", TextColor3 = WHITE,
         Font = Enum.Font.GothamMedium, TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6,
     })
@@ -9321,7 +9321,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     label(card, {
         Position = UDim2.fromOffset(RX, 270),
         Size = UDim2.fromOffset(RW, 12),
-        Text = "VRILZHUB  •  Game Name  •  v1.0",
+        Text = "VRILZHUB  •  Mount Forgotten  •  v1.0",
         TextColor3 = Color3.fromRGB(120, 92, 98),
         Font = Enum.Font.GothamMedium,
         TextSize = 9,
