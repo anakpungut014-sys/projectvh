@@ -2516,6 +2516,8 @@ local function soloMainLoop()
     local startNum = summitResolveStartCP()
     if startNum < 1 or startNum > #SummitCheckpoints + 1 then startNum = 1 end
 
+    local firstRound = true   -- ⭐ putaran pertama TANPA standby 3 menit
+
     while SoloState.enabled do
         SoloState.loopCount += 1
         local n = SoloState.loopCount
@@ -2543,7 +2545,9 @@ local function soloMainLoop()
         if not SoloState.enabled then return end
 
         -- ⭐ STANDBY di CP 20 sampai total waktu putaran genap (default 180 detik)
-        local cycleTarget = tonumber(Shared.SoloSummit_CycleTime) or SummitCfg.SoloCycleTime
+        -- putaran pertama dilewati, standby mulai putaran ke-2 dst
+        local cycleTarget = firstRound and 0
+            or (tonumber(Shared.SoloSummit_CycleTime) or SummitCfg.SoloCycleTime)
         while SoloState.enabled do
             local remain = cycleTarget - (os.clock() - cycleStart)
             if remain <= 0 then break end
@@ -2583,6 +2587,7 @@ local function soloMainLoop()
         task.wait(SummitCfg.WaitAtBackBC)
 
         startNum = 1
+        firstRound = false   -- ⭐ putaran berikutnya wajib standby sampai 3 menit
         task.wait(0.5)
     end
 end
