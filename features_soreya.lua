@@ -790,7 +790,7 @@ local SummitCfg = {
     StartRenderDelay = 2.0,
     CPTolerance = 25,
     MaxRetryPerCP = 5,
-    SoloCycleTime = 180,   -- ⭐ total detik per 1 summit (Solo Mode): naik CP → standby di CP 20 → summit
+    SoloCycleTime = 120,   -- ⭐ total detik per 1 summit (Solo Mode): naik CP → standby di CP 20 → summit
 }
 
 local SummitCheckpoints = {
