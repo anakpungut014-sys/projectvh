@@ -7081,8 +7081,54 @@ do
     end)
 end
 
+-- TAB AUTO FISH (Instan / Low / Medium / High)
+do
+    local fishPage, fishLeft, fishRight = createTwoColumnPage("AutoFish")
+    pages.AutoFish = fishPage
+
+    local fishCard, fishContent = makeCard(fishLeft, "🎣 AUTO FISH", 1)
+
+    makeToggle(fishContent, "Enable Auto Fish", false, function(v)
+        Shared.AutoFish_Enabled = v
+        if v then notify("🎣 Auto Fish: ON", "success")
+        else notify("🎣 Auto Fish: OFF", "info") end
+    end, "AutoFish_Enabled")
+
+    -- 📍 DROPDOWN MODE: Instan / Low / Medium / High
+    local FISH_MODES = { "Instan", "Low", "Medium", "High" }
+    makeDropdownGlobal(fishContent, FISH_MODES, Shared.AutoFish_Mode or "Instan", function(v)
+        Shared.AutoFish_Mode = v
+        notify("🎣 Mode Auto Fish: " .. v, "info")
+    end)
+
+    -- status dari Features (Shared.AutoFish_Status)
+    local fishStatus = Instance.new("TextLabel")
+    fishStatus.Size = UDim2.new(1, 0, 0, 36)
+    fishStatus.BackgroundTransparency = 1
+    fishStatus.Text = "⏸️ Idle"
+    fishStatus.TextColor3 = C.Muted
+    fishStatus.Font = Enum.Font.Gotham
+    fishStatus.TextSize = CFG.FONT_LABEL - 1
+    fishStatus.TextWrapped = true
+    fishStatus.TextXAlignment = Enum.TextXAlignment.Left
+    fishStatus.TextYAlignment = Enum.TextYAlignment.Top
+    fishStatus.LayoutOrder = 10
+    fishStatus.ZIndex = 4
+    fishStatus.Parent = fishContent
+    registerTheme(fishStatus, "Muted", "TextColor3")
+
+    task.spawn(function()
+        while fishStatus and fishStatus.Parent do
+            local s = Shared and Shared.AutoFish_Status
+            if s and fishStatus.Text ~= s then fishStatus.Text = s end
+            task.wait(0.5)
+        end
+    end)
+end
+
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
+registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
 
@@ -9736,6 +9782,8 @@ function UI.Init(sharedState)
     Shared.ShowTitle = true 
     Shared.AutoSummit_Enabled = false
     Shared.AutoSummit_Speed = "Medium"
+    Shared.AutoFish_Enabled = false
+    Shared.AutoFish_Mode = "Instan"
 
     -- Live Chat state
     Shared.LiveChat_Messages = {}
