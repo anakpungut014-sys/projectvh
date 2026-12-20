@@ -7107,19 +7107,7 @@ do
     local srPage, srLeft, srRight = createTwoColumnPage("SpeedRun")
     pages.SpeedRun = srPage
 
-    local srCard, srContent = makeCard(srLeft, "🏁 AUTO SPEED RUN", 1)
-
-    local srLbl = Instance.new("TextLabel")
-    srLbl.Size = UDim2.new(1, 0, 0, 16)
-    srLbl.BackgroundTransparency = 1
-    srLbl.Text = "Sentuh part SpeedRun → CP 1-20 → diam di CP 20"
-    srLbl.TextColor3 = C.Muted
-    srLbl.Font = Enum.Font.GothamSemibold
-    srLbl.TextSize = CFG.FONT_MUTED
-    srLbl.TextXAlignment = Enum.TextXAlignment.Left
-    srLbl.ZIndex = 3
-    srLbl.Parent = srContent
-    registerTheme(srLbl, "Muted", "TextColor3")
+    local srCard, srContent = makeCard(srLeft, "", 1)
 
     makeToggle(srContent, "Enable Auto Speed Run", false, function(v)
         Shared.SpeedRun_Enabled = v
@@ -7127,31 +7115,20 @@ do
         else notify("🏁 Auto Speed Run: OFF", "info") end
     end, "SpeedRun_Enabled")
 
-    local waitCard, waitContent = makeCard(srLeft, "⏱ DIAM DI CP 20", 2)
-
-    local waitLbl = Instance.new("TextLabel")
-    waitLbl.Size = UDim2.new(1, 0, 0, 16)
-    waitLbl.BackgroundTransparency = 1
-    waitLbl.Text = "Lama diam di CP 20 (menit):"
-    waitLbl.TextColor3 = C.Muted
-    waitLbl.Font = Enum.Font.GothamSemibold
-    waitLbl.TextSize = CFG.FONT_MUTED
-    waitLbl.TextXAlignment = Enum.TextXAlignment.Left
-    waitLbl.ZIndex = 3
-    waitLbl.Parent = waitContent
-    registerTheme(waitLbl, "Muted", "TextColor3")
+    local waitCard, waitContent = makeCard(srLeft, "", 2)
 
     -- input manual: ketik menit, dibatasi 3.50 – 5.00
     local waitBox = Instance.new("TextBox")
     waitBox.Name = "SpeedRunWaitInput"
     waitBox.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H)
-    waitBox.BackgroundColor3 = C.Surface3
+    waitBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     waitBox.BorderSizePixel = 0
     waitBox.ClearTextOnFocus = false
     waitBox.Font = Enum.Font.GothamBold
     waitBox.TextSize = CFG.FONT_LABEL
     waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-    waitBox.PlaceholderText = "3.50 - 5.00"
+    waitBox.TextStrokeTransparency = 0.4
+    waitBox.PlaceholderText = ""
     waitBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
     waitBox.Text = string.format("%.2f", Shared.SpeedRun_Wait or 3.5)
     waitBox.ZIndex = 3
@@ -7160,6 +7137,17 @@ do
     local waitCorner = Instance.new("UICorner")
     waitCorner.CornerRadius = UDim.new(0, 8)
     waitCorner.Parent = waitBox
+
+    local waitGrad = Instance.new("UIGradient")
+    waitGrad.Color = ColorSequence.new(Color3.fromRGB(255, 160, 70), Color3.fromRGB(190, 70, 10))
+    waitGrad.Rotation = 90
+    waitGrad.Parent = waitBox
+
+    local waitStroke = Instance.new("UIStroke")
+    waitStroke.Color = Color3.fromRGB(255, 190, 120)
+    waitStroke.Thickness = 1.5
+    waitStroke.Transparency = 0.15
+    waitStroke.Parent = waitBox
 
     waitBox.FocusLost:Connect(function()
         local n = tonumber((tostring(waitBox.Text):gsub(",", ".")))
@@ -7173,10 +7161,10 @@ end
 
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
-registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
+registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 
                 -- ⭐ AUTO BUKA TAB INFO PAS PERTAMA LAUNCH
     task.defer(function()
@@ -9850,7 +9838,6 @@ task.spawn(function()
 local preloads = {
     "rbxassetid://129516985087314",  -- Info
     "rbxassetid://118895892824960",  -- Auto Summit
-    "rbxassetid://110524519183579",  -- Speed Run
     "rbxassetid://127234197393484",  -- Auto Fish
     "rbxassetid://83047761221446",   -- Live Chat
     "rbxassetid://97834340359225",   -- Settings
