@@ -951,6 +951,120 @@ local function summitThread()
     SummitRun.running = false
 end
 
+-- ============================================================
+-- 🏁 AUTO SPEED RUN — start di part SpeedRun -> CP 1-20 -> diam di CP 20
+--   selama Shared.SpeedRun_Wait (menit) -> ulang dari part start
+-- ============================================================
+local SPEEDRUN_PATH = { "SummitKitSistem", "SpeedRun", "SpeedRun" }
+
+local function speedRunFindStart()
+    local node = workspace
+    for _, name in ipairs(SPEEDRUN_PATH) do
+        node = node and node:FindFirstChild(name)
+    end
+    if not node then return nil end
+    if node:IsA("BasePart") then return node.Position end
+    if node:IsA("Model") then return node:GetPivot().Position end
+    return nil
+end
+
+local function speedRunMainLoop()
+    SummitRun.status = "⏳ Speed Run siap..."
+    summitSleep(SummitCfg.StartRenderDelay)
+
+    while SummitRun.enabled and RUNNING do
+        local startPos = speedRunFindStart()
+        if not startPos then
+            SummitRun.status = "⚠️ Part SpeedRun tidak ketemu"
+            summitSleep(2)
+        else
+            SummitRun.loopCount = SummitRun.loopCount + 1
+            local n = SummitRun.loopCount
+            SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
+
+            local ok = summitTpFast(startPos, "Start", nil, true)
+            if not SummitRun.enabled or not RUNNING then return end
+
+            if not ok then
+                SummitRun.status = "⚠️ Start gagal, coba lagi"
+                summitSleep(2)
+            else
+                -- diam sebentar di atas part biar Touched kepanggil
+                local r = summitRoot()
+                if r then r.CFrame = CFrame.new(startPos + Vector3.new(0, 3, 0)) end
+                summitSleep(1.0)
+
+                local allOK = true
+                for i = 1, #SummitCheckpoints do
+                    if not SummitRun.enabled or not RUNNING then return end
+                    local cp = SummitCheckpoints[i]
+                    SummitRun.status = string.format("🏁 Run #%d — CP %d", n, cp.number)
+                    if not summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, 0) then
+                        allOK = false
+                        break
+                    end
+                    if i < #SummitCheckpoints then
+                        summitSleep(SummitCfg.CPPauseSeconds)
+                    end
+                end
+
+                if allOK and SummitRun.enabled then
+                    local waitSec = (tonumber(Shared.SpeedRun_Wait) or 3.5) * 60
+                    SummitRun.status = string.format("⏳ CP 20 selesai, diam %.2f menit", waitSec / 60)
+                    summitSleep(waitSec)
+                elseif not allOK then
+                    SummitRun.status = "🔄 Run #" .. n .. " gagal, ulang dari start"
+                    summitSleep(2)
+                end
+            end
+        end
+    end
+end
+
+local function speedRunThread()
+    SummitRun.running = true
+    while SummitRun.enabled and RUNNING do
+        local ok, err = pcall(speedRunMainLoop)
+        if ok then break end
+        warn("[SpeedRun] error (diulang 2 detik lagi):", err)
+        summitSleep(2)
+    end
+    SummitRun.enabled = false
+    pcall(summitFinish)
+    SummitRun.status = "⏸️ Idle"
+    SummitRun.running = false
+end
+
+function Features.startAutoSpeedRun()
+    if Features._speedRunStarted then return end
+    Features._speedRunStarted = true
+
+    if Shared.SpeedRun_Wait == nil then Shared.SpeedRun_Wait = 3.5 end
+
+    task.spawn(function()
+        while RUNNING do
+            task.wait(0.3)
+            local wantOn = Shared.SpeedRun_Enabled == true
+
+            if wantOn and not SummitRun.enabled and not SummitRun.running then
+                if Shared.AutoSummit_Enabled == true then
+                    -- Auto Summit lagi jalan, speed run gak boleh bareng
+                    Shared.SpeedRun_Enabled = false
+                    warn("[SpeedRun] matikan Auto Summit dulu sebelum pakai Speed Run")
+                else
+                    SummitRun.mode = "speed"
+                    SummitRun.enabled = true
+                    SummitRun.status = "🚀 Speed Run starting..."
+                    task.spawn(speedRunThread)
+                end
+            elseif not wantOn and SummitRun.enabled and SummitRun.mode == "speed" then
+                SummitRun.enabled = false
+                SummitRun.status = "⏹ Stopping..."
+            end
+        end
+    end)
+end
+
 function Features.startAutoSummit()
     if Features._autoSummitStarted then return end
     Features._autoSummitStarted = true
@@ -971,11 +1085,12 @@ function Features.startAutoSummit()
                         warn("[Summit] leaderstats.Checkpoint tidak kebaca -> pakai cek jarak sebagai cadangan")
                     end
                     summitLockChar()
+                    SummitRun.mode = "summit"
                     SummitRun.enabled = true
                     SummitRun.status = "🚀 Starting..."
                     task.spawn(summitThread)
                 end
-            elseif not wantOn and SummitRun.enabled then
+            elseif not wantOn and SummitRun.enabled and SummitRun.mode ~= "speed" then
                 summitLog("OFF | di udara:", SummitRun.inAir)
                 SummitRun.enabled = false
                 SummitRun.status = "⏹ Stopping..."
@@ -1270,6 +1385,7 @@ function Features.Stop()
     RUNNING = false
     if Shared then
         Shared.AutoSummit_Enabled = false
+        Shared.SpeedRun_Enabled = false
         Shared.AutoFish_Enabled = false
     end
     if Features._summitStop then pcall(Features._summitStop) end
@@ -1295,6 +1411,7 @@ function Features.Init(sharedState)
     end
     start("AntiAFK", Features.startAntiAFK)
     start("AutoSummit", Features.startAutoSummit)
+    start("SpeedRun", Features.startAutoSpeedRun)
     start("AutoFish", Features.startAutoFish)
 end
 
