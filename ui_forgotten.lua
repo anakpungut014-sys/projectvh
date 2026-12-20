@@ -7102,8 +7102,60 @@ do
     end)
 end
 
+-- TAB SPEED RUN (Mount Forgotten)
+do
+    local srPage, srLeft, srRight = createTwoColumnPage("SpeedRun")
+    pages.SpeedRun = srPage
+
+    local srCard, srContent = makeCard(srLeft, "🏁 AUTO SPEED RUN", 1)
+
+    local srLbl = Instance.new("TextLabel")
+    srLbl.Size = UDim2.new(1, 0, 0, 16)
+    srLbl.BackgroundTransparency = 1
+    srLbl.Text = "Sentuh part SpeedRun → CP 1-20 → diam di CP 20"
+    srLbl.TextColor3 = C.Muted
+    srLbl.Font = Enum.Font.GothamSemibold
+    srLbl.TextSize = CFG.FONT_MUTED
+    srLbl.TextXAlignment = Enum.TextXAlignment.Left
+    srLbl.ZIndex = 3
+    srLbl.Parent = srContent
+    registerTheme(srLbl, "Muted", "TextColor3")
+
+    makeToggle(srContent, "Enable Auto Speed Run", false, function(v)
+        Shared.SpeedRun_Enabled = v
+        if v then notify("🏁 Auto Speed Run: ON", "success")
+        else notify("🏁 Auto Speed Run: OFF", "info") end
+    end, "SpeedRun_Enabled")
+
+    local waitCard, waitContent = makeCard(srLeft, "⏱ DIAM DI CP 20", 2)
+
+    local waitLbl = Instance.new("TextLabel")
+    waitLbl.Size = UDim2.new(1, 0, 0, 16)
+    waitLbl.BackgroundTransparency = 1
+    waitLbl.Text = "Lama diam di CP 20 (menit):"
+    waitLbl.TextColor3 = C.Muted
+    waitLbl.Font = Enum.Font.GothamSemibold
+    waitLbl.TextSize = CFG.FONT_MUTED
+    waitLbl.TextXAlignment = Enum.TextXAlignment.Left
+    waitLbl.ZIndex = 3
+    waitLbl.Parent = waitContent
+    registerTheme(waitLbl, "Muted", "TextColor3")
+
+    -- 3.50 sampai 5.00 menit, naik 0.25
+    local WAIT_ITEMS = {}
+    for m = 350, 500, 25 do
+        WAIT_ITEMS[#WAIT_ITEMS + 1] = string.format("%.2f menit", m / 100)
+    end
+    makeDropdownGlobal(waitContent, WAIT_ITEMS, "3.50 menit", function(v)
+        local n = tonumber(tostring(v):match("[%d%.]+"))
+        if n then Shared.SpeedRun_Wait = n end
+        notify("⏱ Diam di CP 20: " .. tostring(v), "success")
+    end)
+end
+
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
+registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
@@ -9757,6 +9809,8 @@ function UI.Init(sharedState)
     Shared.HD4K_Enabled = false
     Shared.ShowTitle = true 
     Shared.AutoSummit_Enabled = false
+    Shared.SpeedRun_Enabled = false
+    Shared.SpeedRun_Wait = 3.5
     Shared.AutoSummit_Speed = "Medium"
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Mode = "Instan"
@@ -9778,6 +9832,7 @@ task.spawn(function()
 local preloads = {
     "rbxassetid://129516985087314",  -- Info
     "rbxassetid://118895892824960",  -- Auto Summit
+    "rbxassetid://110524519183579",  -- Spped Run
     "rbxassetid://127234197393484",  -- Auto Fish
     "rbxassetid://83047761221446",   -- Live Chat
     "rbxassetid://97834340359225",   -- Settings
