@@ -953,7 +953,7 @@ end
 
 -- ============================================================
 -- 🏁 AUTO SPEED RUN — start di part SpeedRun -> CP 1-20 -> diam di CP 20
---   selama Shared.SpeedRun_Wait (menit) -> ulang dari part start
+--   total SpeedRun_TargetSec sejak sentuh part -> TP summit -> ulang dari part start
 -- ============================================================
 local SPEEDRUN_PATH = { "SummitKitSistem", "SpeedRun", "SpeedRun" }
 
@@ -987,6 +987,8 @@ local function speedRunMainLoop()
         else
             SummitRun.loopCount = SummitRun.loopCount + 1
             local n = SummitRun.loopCount
+            local targetSec = math.clamp(tonumber(Shared.SpeedRun_TargetSec) or 230, 230, 240)
+            local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
             SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
 
             -- timer mulai tepat saat karakter nyentuh part
@@ -998,13 +1000,13 @@ local function speedRunMainLoop()
                 SummitRun.status = "⚠️ Start gagal, coba lagi"
                 summitSleep(2)
             else
-                -- diam sebentar di atas part biar Touched kepanggil
                 local r = summitRoot()
                 if r then r.CFrame = CFrame.new(startPos + Vector3.new(0, 3, 0)) end
                 summitSleep(1.0)
 
                 local allOK = true
-                for i = 1, #SummitCheckpoints do
+                local cpCount = #SummitCheckpoints
+                for i = 1, cpCount do
                     if not SummitRun.enabled or not RUNNING then return end
                     local cp = SummitCheckpoints[i]
                     SummitRun.status = string.format("🏁 Run #%d — CP %d", n, cp.number)
@@ -1012,21 +1014,30 @@ local function speedRunMainLoop()
                         allOK = false
                         break
                     end
-                    if i < #SummitCheckpoints then
-                        summitSleep(SummitCfg.CPPauseSeconds)
+                    if i < cpCount then
+                        -- jeda dibagi dari sisa waktu, maksimal CPPauseSeconds (3 detik)
+                        local elapsed = os.clock() - runStart
+                        local travel = 0
+                        for k = i, cpCount - 1 do
+                            local p1 = SummitCheckpoints[k].position
+                            local p2 = SummitCheckpoints[k + 1].position
+                            travel = travel + Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z).Magnitude
+                        end
+                        local slack = targetSec - elapsed - (travel / speed)
+                        local pause = math.clamp(slack / (cpCount - i), 0, SummitCfg.CPPauseSeconds)
+                        SummitRun.status = string.format("🏁 Run #%d — CP %d, jeda %.1fs", n, cp.number, pause)
+                        summitSleep(pause)
                     end
                 end
 
                 if allOK and SummitRun.enabled then
-                    -- diam di CP 20 sampai total waktu (sejak sentuh part) = pilihan menit
-                    local waitMin = math.clamp(tonumber(Shared.SpeedRun_Wait) or 3.5, 3.5, 5.0)
-                    local waitSec = waitMin * 60
-                    local remain = waitSec - (os.clock() - runStart)
+                    -- diam di CP 20 sampai tepat targetSec sejak sentuh part
+                    local remain = targetSec - (os.clock() - runStart)
                     if remain > 0 then
-                        SummitRun.status = string.format("🧍 CP 20, diam %.0f detik lagi", remain)
+                        SummitRun.status = string.format("🧍 CP 20, diam %.1f detik lagi", remain)
                         summitSleep(remain)
                     else
-                        SummitRun.status = "⚠️ Run lebih lama dari " .. string.format("%.2f", waitMin) .. " menit"
+                        SummitRun.status = "⚠️ Telat, sampai CP 20 sudah lewat waktu"
                     end
                     if not SummitRun.enabled or not RUNNING then return end
 
@@ -1073,7 +1084,7 @@ function Features.startAutoSpeedRun()
     if Features._speedRunStarted then return end
     Features._speedRunStarted = true
 
-    if Shared.SpeedRun_Wait == nil then Shared.SpeedRun_Wait = 3.5 end
+    if Shared.SpeedRun_TargetSec == nil then Shared.SpeedRun_TargetSec = 230 end
 
     task.spawn(function()
         while RUNNING do
