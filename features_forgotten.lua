@@ -989,6 +989,8 @@ local function speedRunMainLoop()
             local n = SummitRun.loopCount
             SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
 
+            -- timer mulai tepat saat karakter nyentuh part
+            local runStart = os.clock()
             local ok = summitTpFast(startPos, "Start", nil, true)
             if not SummitRun.enabled or not RUNNING then return end
 
@@ -1016,10 +1018,34 @@ local function speedRunMainLoop()
                 end
 
                 if allOK and SummitRun.enabled then
+                    -- diam di CP 20 sampai total waktu (sejak sentuh part) = pilihan menit
                     local waitMin = math.clamp(tonumber(Shared.SpeedRun_Wait) or 3.5, 3.5, 5.0)
                     local waitSec = waitMin * 60
-                    SummitRun.status = string.format("⏳ CP 20 selesai, diam %.2f menit", waitSec / 60)
-                    summitSleep(waitSec)
+                    local remain = waitSec - (os.clock() - runStart)
+                    if remain > 0 then
+                        SummitRun.status = string.format("🧍 CP 20, diam %.0f detik lagi", remain)
+                        summitSleep(remain)
+                    else
+                        SummitRun.status = "⚠️ Run lebih lama dari " .. string.format("%.2f", waitMin) .. " menit"
+                    end
+                    if not SummitRun.enabled or not RUNNING then return end
+
+                    -- TP langsung ke summit (tanpa terbang)
+                    local before = summitStat("Summit") or 0
+                    local function speedSummitDone()
+                        return (summitStat("Summit") or 0) > before or summitCPNum() == SUMMIT_NUM
+                    end
+                    for attempt = 1, 5 do
+                        if not SummitRun.enabled or not RUNNING then return end
+                        SummitRun.status = string.format("⭐ Run #%d — TP ke SUMMIT (try %d)", n, attempt)
+                        summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1), true)
+                        local reached = false
+                        for _ = 1, 30 do
+                            if speedSummitDone() then reached = true break end
+                            task.wait(0.1)
+                        end
+                        if reached then break end
+                    end
                 elseif not allOK then
                     SummitRun.status = "🔄 Run #" .. n .. " gagal, ulang dari start"
                     summitSleep(2)
