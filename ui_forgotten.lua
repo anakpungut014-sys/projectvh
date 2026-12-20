@@ -7079,6 +7079,98 @@ do
             task.wait(0.5)
         end
     end)
+
+    -- ═══ AUTO SPEED RUN (di bawah Auto Summit) ═══
+    local srCard, srContent = makeCard(sumLeft, "Speed Run", 1)
+
+    makeToggle(srContent, "Enable Auto Speed Run", false, function(v)
+        Shared.SpeedRun_Enabled = v
+        if v then notify("🏁 Auto Speed Run: ON", "success")
+        else notify("🏁 Auto Speed Run: OFF", "info") end
+    end, "SpeedRun_Enabled")
+
+    local waitCard, waitContent = makeCard(sumLeft, "Set Value min", 2)
+
+    -- input manual: ketik menit, dibatasi 3.50 – 5.00 (gaya key system)
+    local waitFrame = Instance.new("Frame")
+    waitFrame.Name = "SpeedRunWaitFrame"
+    waitFrame.Size = UDim2.new(1, 0, 0, 42)
+    waitFrame.BackgroundColor3 = Color3.fromRGB(12, 4, 7)
+    waitFrame.BorderSizePixel = 0
+    waitFrame.ZIndex = 3
+    waitFrame.Parent = waitContent
+
+    local wfCorner = Instance.new("UICorner")
+    wfCorner.CornerRadius = UDim.new(0, 11)
+    wfCorner.Parent = waitFrame
+
+    local wfStroke = Instance.new("UIStroke")
+    wfStroke.Color = Color3.fromRGB(255, 140, 40)
+    wfStroke.Thickness = 1.5
+    wfStroke.Transparency = 0.6
+    wfStroke.Parent = waitFrame
+
+    -- tag header kecil di kiri (seperti tag key di key system)
+    local waitTag = Instance.new("Frame")
+    waitTag.Position = UDim2.fromOffset(8, 8)
+    waitTag.Size = UDim2.fromOffset(44, 26)
+    waitTag.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    waitTag.BorderSizePixel = 0
+    waitTag.ZIndex = 4
+    waitTag.Parent = waitFrame
+
+    local wtCorner = Instance.new("UICorner")
+    wtCorner.CornerRadius = UDim.new(0, 8)
+    wtCorner.Parent = waitTag
+
+    local wtGrad = Instance.new("UIGradient")
+    wtGrad.Color = ColorSequence.new(Color3.fromRGB(255, 170, 70), Color3.fromRGB(200, 80, 10))
+    wtGrad.Rotation = 90
+    wtGrad.Parent = waitTag
+
+    local wtLbl = Instance.new("TextLabel")
+    wtLbl.Size = UDim2.new(1, 0, 1, 0)
+    wtLbl.BackgroundTransparency = 1
+    wtLbl.Text = "MIN"
+    wtLbl.Font = Enum.Font.GothamBold
+    wtLbl.TextSize = 11
+    wtLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    wtLbl.ZIndex = 5
+    wtLbl.Parent = waitTag
+
+    local waitBox = Instance.new("TextBox")
+    waitBox.Name = "SpeedRunWaitInput"
+    waitBox.Position = UDim2.fromOffset(60, 0)
+    waitBox.Size = UDim2.new(1, -70, 1, 0)
+    waitBox.BackgroundTransparency = 1
+    waitBox.BorderSizePixel = 0
+    waitBox.ClearTextOnFocus = false
+    waitBox.Font = Enum.Font.GothamBold
+    waitBox.TextSize = 13
+    waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    waitBox.TextXAlignment = Enum.TextXAlignment.Left
+    waitBox.PlaceholderText = ""
+    waitBox.Text = string.format("%.2f", Shared.SpeedRun_Wait or 3.5)
+    waitBox.ZIndex = 5
+    waitBox.Parent = waitFrame
+
+    local tweenSvc = game:GetService("TweenService")
+    waitBox.Focused:Connect(function()
+        tweenSvc:Create(wfStroke, TweenInfo.new(0.18), { Transparency = 0.05 }):Play()
+    end)
+    waitBox.FocusLost:Connect(function()
+        tweenSvc:Create(wfStroke, TweenInfo.new(0.18), { Transparency = 0.6 }):Play()
+    end)
+
+    waitBox.FocusLost:Connect(function()
+        local n = tonumber((tostring(waitBox.Text):gsub(",", ".")))
+        if not n then n = Shared.SpeedRun_Wait or 3.5 end
+        n = math.clamp(n, 3.5, 5.0)
+        Shared.SpeedRun_Wait = n
+        waitBox.Text = string.format("%.2f", n)
+        notify("⏱ Diam di CP 20: " .. waitBox.Text .. " menit", "success")
+    end)
+
 end
 
 -- TAB AUTO FISH (Instan / Low / Medium / High)
@@ -7102,69 +7194,11 @@ do
     end)
 end
 
--- TAB SPEED RUN (Mount Forgotten)
-do
-    local srPage, srLeft, srRight = createTwoColumnPage("SpeedRun")
-    pages.SpeedRun = srPage
-
-    local srCard, srContent = makeCard(srLeft, "", 1)
-
-    makeToggle(srContent, "Enable Auto Speed Run", false, function(v)
-        Shared.SpeedRun_Enabled = v
-        if v then notify("🏁 Auto Speed Run: ON", "success")
-        else notify("🏁 Auto Speed Run: OFF", "info") end
-    end, "SpeedRun_Enabled")
-
-    local waitCard, waitContent = makeCard(srLeft, "", 2)
-
-    -- input manual: ketik menit, dibatasi 3.50 – 5.00
-    local waitBox = Instance.new("TextBox")
-    waitBox.Name = "SpeedRunWaitInput"
-    waitBox.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H)
-    waitBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    waitBox.BorderSizePixel = 0
-    waitBox.ClearTextOnFocus = false
-    waitBox.Font = Enum.Font.GothamBold
-    waitBox.TextSize = CFG.FONT_LABEL
-    waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-    waitBox.TextStrokeTransparency = 0.4
-    waitBox.PlaceholderText = ""
-    waitBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
-    waitBox.Text = string.format("%.2f", Shared.SpeedRun_Wait or 3.5)
-    waitBox.ZIndex = 3
-    waitBox.Parent = waitContent
-
-    local waitCorner = Instance.new("UICorner")
-    waitCorner.CornerRadius = UDim.new(0, 8)
-    waitCorner.Parent = waitBox
-
-    local waitGrad = Instance.new("UIGradient")
-    waitGrad.Color = ColorSequence.new(Color3.fromRGB(255, 160, 70), Color3.fromRGB(190, 70, 10))
-    waitGrad.Rotation = 90
-    waitGrad.Parent = waitBox
-
-    local waitStroke = Instance.new("UIStroke")
-    waitStroke.Color = Color3.fromRGB(255, 190, 120)
-    waitStroke.Thickness = 1.5
-    waitStroke.Transparency = 0.15
-    waitStroke.Parent = waitBox
-
-    waitBox.FocusLost:Connect(function()
-        local n = tonumber((tostring(waitBox.Text):gsub(",", ".")))
-        if not n then n = Shared.SpeedRun_Wait or 3.5 end
-        n = math.clamp(n, 3.5, 5.0)
-        Shared.SpeedRun_Wait = n
-        waitBox.Text = string.format("%.2f", n)
-        notify("⏱ Diam di CP 20: " .. waitBox.Text .. " menit", "success")
-    end)
-end
-
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
-registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 
                 -- ⭐ AUTO BUKA TAB INFO PAS PERTAMA LAUNCH
     task.defer(function()
