@@ -977,127 +977,143 @@ local function speedRunFindNode()
     return nil
 end
 
+-- sudah sentuh part di sesi ini? (sekali saja, setelah itu langsung TP ke CP 1)
+local speedRunTouched = false
+
+-- sentuh part sekali; return waktu mulai (saat Touched) atau nil kalau gagal
+local function speedRunTouchPart(node, startPos)
+    local runStart = nil
+    local touchConn
+    if node:IsA("BasePart") then
+        touchConn = node.Touched:Connect(function(hit)
+            local ch = LocalPlayer.Character
+            if runStart == nil and ch and hit:IsDescendantOf(ch) then
+                runStart = os.clock()
+            end
+        end)
+    end
+
+    local ok = summitTpFast(startPos, "Start", nil, true)
+    if ok and SummitRun.enabled and RUNNING then
+        -- cadangan kalau Touched tidak terpicu: jarak ke part
+        local tEnd = os.clock() + 8
+        while runStart == nil and os.clock() < tEnd and SummitRun.enabled and RUNNING do
+            local rr = summitRoot()
+            if rr and (rr.Position - startPos).Magnitude < 8 then
+                runStart = os.clock()
+                break
+            end
+            task.wait(0.05)
+        end
+    end
+    if touchConn then touchConn:Disconnect() end
+    -- teleport ke part sudah dicoba: anggap sentuhan selesai (jangan diulang tiap putaran)
+    if runStart == nil then runStart = os.clock() end
+    return runStart
+end
+
 local function speedRunMainLoop()
     SummitRun.status = "⏳ Speed Run siap..."
     summitSleep(SummitCfg.StartRenderDelay)
 
     while SummitRun.enabled and RUNNING do
-        -- kalau lagi di CP 1-20 / Summit, balik basecamp dulu lewat remote game
-        if not summitAtBase() then
-            SummitRun.status = "🏠 Balik basecamp dulu..."
-            summitReturnToBase()
+        local targetSec = math.clamp(tonumber(Shared.SpeedRun_TargetSec) or 230, 230, 240)
+        local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
+        SummitRun.loopCount = SummitRun.loopCount + 1
+        local n = SummitRun.loopCount
+
+        local runStart = nil
+        if not speedRunTouched then
+            -- pertama kali: balik basecamp (kalau perlu) lalu sentuh part
+            if not summitAtBase() then
+                SummitRun.status = "🏠 Balik basecamp dulu..."
+                summitReturnToBase()
+                if not SummitRun.enabled or not RUNNING then return end
+            end
+            local node = speedRunFindNode()
+            local startPos = node and speedRunFindStart()
+            if startPos then
+                SummitRun.status = "🏁 Run #" .. n .. " — sentuh part"
+                runStart = speedRunTouchPart(node, startPos)
+                if not SummitRun.enabled or not RUNNING then return end
+                if runStart then speedRunTouched = true end
+            else
+                SummitRun.status = "⚠️ Part SpeedRun tidak ketemu"
+                summitSleep(2)
+            end
+        else
+            -- sudah pernah sentuh part: langsung TP ke CP 1
+            SummitRun.status = "🏁 Run #" .. n .. " — TP ke CP 1"
+            runStart = os.clock()
+            summitTpFast(SummitCheckpoints[1].position, "CP 1 (TP langsung)", nil, true)
             if not SummitRun.enabled or not RUNNING then return end
         end
 
-        local node = speedRunFindNode()
-        local startPos = node and speedRunFindStart()
-        if not startPos then
-            SummitRun.status = "⚠️ Part SpeedRun tidak ketemu"
-            summitSleep(2)
-        else
-            SummitRun.loopCount = SummitRun.loopCount + 1
-            local n = SummitRun.loopCount
-            local targetSec = math.clamp(tonumber(Shared.SpeedRun_TargetSec) or 230, 230, 240)
-            local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
-            SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
+        if runStart then
+            summitSleep(1.0)
 
-            -- timer mulai saat karakter BENAR-BENAR nyentuh part (Touched), bukan saat teleport
-            local runStart = nil
-            local touchConn
-            if node:IsA("BasePart") then
-                touchConn = node.Touched:Connect(function(hit)
-                    local ch = LocalPlayer.Character
-                    if runStart == nil and ch and hit:IsDescendantOf(ch) then
-                        runStart = os.clock()
-                    end
-                end)
-            end
-
-            local ok = summitTpFast(startPos, "Start", nil, true)
-            if not SummitRun.enabled or not RUNNING then
-                if touchConn then touchConn:Disconnect() end
-                return
-            end
-
-            -- cadangan kalau Touched tidak terpicu: pakai jarak ke part
-            local tEnd = os.clock() + 8
-            while runStart == nil and os.clock() < tEnd and SummitRun.enabled and RUNNING do
-                local rr = summitRoot()
-                if rr and (rr.Position - startPos).Magnitude < 8 then
-                    runStart = os.clock()
+            local allOK = true
+            local cpCount = #SummitCheckpoints
+            for i = 1, cpCount do
+                if not SummitRun.enabled or not RUNNING then return end
+                local cp = SummitCheckpoints[i]
+                SummitRun.status = string.format("🏁 Run #%d — CP %d", n, cp.number)
+                if not summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, 0) then
+                    allOK = false
                     break
                 end
-                task.wait(0.05)
+                if i < cpCount then
+                    -- jeda dibagi dari sisa waktu, maksimal CPPauseSeconds (3 detik)
+                    local elapsed = os.clock() - runStart
+                    local travel = 0
+                    for k = i, cpCount - 1 do
+                        local p1 = SummitCheckpoints[k].position
+                        local p2 = SummitCheckpoints[k + 1].position
+                        travel = travel + Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z).Magnitude
+                    end
+                    local tpDur = SummitRun.speedTpDur or 1.5
+                    local slack = (targetSec - tpDur) - elapsed - (travel / speed)
+                    local pause = math.clamp(slack / (cpCount - i), 0, SummitCfg.CPPauseSeconds)
+                    SummitRun.status = string.format("🏁 Run #%d — CP %d, jeda %.1fs", n, cp.number, pause)
+                    summitSleep(pause)
+                end
             end
-            if touchConn then touchConn:Disconnect() end
-            if runStart == nil then runStart = os.clock() end
-            if not SummitRun.enabled or not RUNNING then return end
 
-            if not ok then
-                SummitRun.status = "⚠️ Start gagal, coba lagi"
-                summitSleep(2)
-            else
-                local r = summitRoot()
-                if r then r.CFrame = CFrame.new(startPos + Vector3.new(0, 3, 0)) end
-                summitSleep(1.0)
+            if allOK and SummitRun.enabled then
+                -- diam di CP 20 sampai tepat targetSec sejak mulai run
+                local tpDur = SummitRun.speedTpDur or 1.5
+                local remain = (targetSec - tpDur) - (os.clock() - runStart)
+                if remain > 0 then
+                    SummitRun.status = string.format("🧍 CP 20, diam %.1f detik lagi", remain)
+                    summitSleep(remain)
+                else
+                    SummitRun.status = "⚠️ Telat, sampai CP 20 sudah lewat waktu"
+                end
+                if not SummitRun.enabled or not RUNNING then return end
 
-                local allOK = true
-                local cpCount = #SummitCheckpoints
-                for i = 1, cpCount do
+                -- TP langsung ke summit (tanpa terbang)
+                local before = summitStat("Summit") or 0
+                local function speedSummitDone()
+                    return (summitStat("Summit") or 0) > before or summitCPNum() == SUMMIT_NUM
+                end
+                for attempt = 1, 5 do
                     if not SummitRun.enabled or not RUNNING then return end
-                    local cp = SummitCheckpoints[i]
-                    SummitRun.status = string.format("🏁 Run #%d — CP %d", n, cp.number)
-                    if not summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, 0) then
-                        allOK = false
+                    SummitRun.status = string.format("⭐ Run #%d — TP ke SUMMIT (try %d)", n, attempt)
+                    local tpStart = os.clock()
+                    summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1), true)
+                    local reached = false
+                    for _ = 1, 30 do
+                        if speedSummitDone() then reached = true break end
+                        task.wait(0.1)
+                    end
+                    if reached then
+                        SummitRun.speedTpDur = os.clock() - tpStart
                         break
                     end
-                    if i < cpCount then
-                        -- jeda dibagi dari sisa waktu, maksimal CPPauseSeconds (3 detik)
-                        local elapsed = os.clock() - runStart
-                        local travel = 0
-                        for k = i, cpCount - 1 do
-                            local p1 = SummitCheckpoints[k].position
-                            local p2 = SummitCheckpoints[k + 1].position
-                            travel = travel + Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z).Magnitude
-                        end
-                        local slack = targetSec - elapsed - (travel / speed)
-                        local pause = math.clamp(slack / (cpCount - i), 0, SummitCfg.CPPauseSeconds)
-                        SummitRun.status = string.format("🏁 Run #%d — CP %d, jeda %.1fs", n, cp.number, pause)
-                        summitSleep(pause)
-                    end
                 end
-
-                if allOK and SummitRun.enabled then
-                    -- diam di CP 20 sampai tepat targetSec sejak sentuh part
-                    local remain = targetSec - (os.clock() - runStart)
-                    if remain > 0 then
-                        SummitRun.status = string.format("🧍 CP 20, diam %.1f detik lagi", remain)
-                        summitSleep(remain)
-                    else
-                        SummitRun.status = "⚠️ Telat, sampai CP 20 sudah lewat waktu"
-                    end
-                    if not SummitRun.enabled or not RUNNING then return end
-
-                    -- TP langsung ke summit (tanpa terbang)
-                    local before = summitStat("Summit") or 0
-                    local function speedSummitDone()
-                        return (summitStat("Summit") or 0) > before or summitCPNum() == SUMMIT_NUM
-                    end
-                    for attempt = 1, 5 do
-                        if not SummitRun.enabled or not RUNNING then return end
-                        SummitRun.status = string.format("⭐ Run #%d — TP ke SUMMIT (try %d)", n, attempt)
-                        summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")", summitOffset(attempt - 1), true)
-                        local reached = false
-                        for _ = 1, 30 do
-                            if speedSummitDone() then reached = true break end
-                            task.wait(0.1)
-                        end
-                        if reached then break end
-                    end
-                elseif not allOK then
-                    SummitRun.status = "🔄 Run #" .. n .. " gagal, ulang dari start"
-                    summitSleep(2)
-                end
+            elseif not allOK then
+                SummitRun.status = "🔄 Run #" .. n .. " gagal, ulang dari CP 1"
+                summitSleep(2)
             end
         end
     end
@@ -1124,9 +1140,13 @@ function Features.startAutoSpeedRun()
     if Shared.SpeedRun_TargetSec == nil then Shared.SpeedRun_TargetSec = 230 end
 
     task.spawn(function()
+        local lastWant = false
         while RUNNING do
             task.wait(0.3)
             local wantOn = Shared.SpeedRun_Enabled == true
+            -- sentuh part hanya di-reset saat toggle dinyalakan dari mati (bukan saat thread restart)
+            if wantOn and not lastWant then speedRunTouched = false end
+            lastWant = wantOn
 
             if wantOn and not SummitRun.enabled and not SummitRun.running then
                 if Shared.AutoSummit_Enabled == true then
