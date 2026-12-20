@@ -1,17 +1,5 @@
 -- ============================================================
 -- VRILZHUB FEATURES — MOUNT FORGOTTEN v1.0
--- Anti-AFK + Auto Summit (anti-ketarik, anti-stuck, anti-jatuh, paksa lanjut)
--- Dikontrol dari UI lewat Shared:
---   Shared.AutoSummit_Enabled  (bool)   -> toggle
---   Shared.AutoSummit_Speed    ("Low"/"Medium"/"High")
---   Shared.AutoSummit_Status   (string, dibaca UI)
---   Shared.AutoSummit_CP       (number, CP sekarang, dibaca UI)
---   Shared.AntiAFK_Enabled     (bool)
---   Shared.AutoFish_Enabled    (bool)   -> toggle Auto Fish
---   Shared.AutoFish_Mode       ("Instan"/"Low"/"Medium"/"High")
---   Shared.AutoFish_Status     (string, dibaca UI)
--- Data game: leaderstats.Checkpoint (string: Basecamp / CP 1..CP 20 / Summit)
---            leaderstats.Summit (angka), attribute Cue di player
 -- ============================================================
 
 local Features = {}
@@ -114,6 +102,7 @@ local SummitCfg = {
     TPHeight = 4,
     SummitAt = 230,              -- total detik 1 putaran (log asli pemain: ~220 detik)
     MinWaitBetweenCP = 0.5,
+    CPPauseSeconds = 3.0,          -- jeda tetap antar CP (detik)
     WaitAtBase = 5.0,            -- diam 5 detik di basecamp sebelum mulai lagi
     SummitWaitBeforeReturn = 3.0, -- diam 3 detik di summit sebelum fire remote balik ke BC
     StartRenderDelay = 1.0,
@@ -871,9 +860,7 @@ local function summitMainLoop()
             local ok = summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, tries)
             if ok then
                 tries = 0
-                local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
-                local free = deadline - os.clock() - summitDistanceLeft(i) / speed
-                local pause = math.max(SummitCfg.MinWaitBetweenCP, free / (#SummitCheckpoints - i + 1))
+                local pause = SummitCfg.CPPauseSeconds
                 SummitRun.status = string.format("⏱️ CP %d done, jeda %.1fs", cp.number, pause)
                 summitSleep(pause)
                 i = i + 1
