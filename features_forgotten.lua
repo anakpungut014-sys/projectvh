@@ -1009,7 +1009,8 @@ local function speedRunMainLoop()
                 end
 
                 if allOK and SummitRun.enabled then
-                    local waitSec = (tonumber(Shared.SpeedRun_Wait) or 3.5) * 60
+                    local waitMin = math.clamp(tonumber(Shared.SpeedRun_Wait) or 3.5, 3.5, 5.0)
+                    local waitSec = waitMin * 60
                     SummitRun.status = string.format("⏳ CP 20 selesai, diam %.2f menit", waitSec / 60)
                     summitSleep(waitSec)
                 elseif not allOK then
