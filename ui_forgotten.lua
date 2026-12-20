@@ -9943,8 +9943,8 @@ local preloads = {
     restoreSavedKeySync()
 
 -- ⚡ SKIP KEY SYSTEM: ganti false -> true kalau mau lewati key system
-if false then
-    Shared.KeyType = "FREE"
+if true then
+    Shared.KeyType = "PREMIUM"
     Shared.KeyExpiresAt = 0
     startLoading()
 else
