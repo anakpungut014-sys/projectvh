@@ -7080,8 +7080,8 @@ do
         end
     end)
 
-    -- ═══ AUTO SPEED RUN (di bawah Auto Summit) ═══
-    local srCard, srContent = makeCard(sumLeft, "Speed Run", 1)
+    -- ═══ AUTO SPEED RUN (kolom kanan Summit) ═══
+    local srCard, srContent = makeCard(sumRight, "Speed Run", 1)
 
     makeToggle(srContent, "Enable Auto Speed Run", false, function(v)
         Shared.SpeedRun_Enabled = v
@@ -7089,7 +7089,7 @@ do
         else notify("🏁 Auto Speed Run: OFF", "info") end
     end, "SpeedRun_Enabled")
 
-    local waitCard, waitContent = makeCard(sumLeft, "Set Value min", 2)
+    local waitCard, waitContent = makeCard(sumRight, "Set Value min", 2)
 
     -- input manual: ketik menit, dibatasi 3.50 – 5.00 (gaya key system)
     local waitFrame = Instance.new("Frame")
