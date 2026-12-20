@@ -968,6 +968,15 @@ local function speedRunFindStart()
     return nil
 end
 
+local function speedRunFindNode()
+    local node = workspace
+    for _, name in ipairs(SPEEDRUN_PATH) do
+        node = node and node:FindFirstChild(name)
+    end
+    if node and (node:IsA("BasePart") or node:IsA("Model")) then return node end
+    return nil
+end
+
 local function speedRunMainLoop()
     SummitRun.status = "⏳ Speed Run siap..."
     summitSleep(SummitCfg.StartRenderDelay)
@@ -980,7 +989,8 @@ local function speedRunMainLoop()
             if not SummitRun.enabled or not RUNNING then return end
         end
 
-        local startPos = speedRunFindStart()
+        local node = speedRunFindNode()
+        local startPos = node and speedRunFindStart()
         if not startPos then
             SummitRun.status = "⚠️ Part SpeedRun tidak ketemu"
             summitSleep(2)
@@ -991,9 +1001,36 @@ local function speedRunMainLoop()
             local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
             SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
 
-            -- timer mulai tepat saat karakter nyentuh part
-            local runStart = os.clock()
+            -- timer mulai saat karakter BENAR-BENAR nyentuh part (Touched), bukan saat teleport
+            local runStart = nil
+            local touchConn
+            if node:IsA("BasePart") then
+                touchConn = node.Touched:Connect(function(hit)
+                    local ch = LocalPlayer.Character
+                    if runStart == nil and ch and hit:IsDescendantOf(ch) then
+                        runStart = os.clock()
+                    end
+                end)
+            end
+
             local ok = summitTpFast(startPos, "Start", nil, true)
+            if not SummitRun.enabled or not RUNNING then
+                if touchConn then touchConn:Disconnect() end
+                return
+            end
+
+            -- cadangan kalau Touched tidak terpicu: pakai jarak ke part
+            local tEnd = os.clock() + 8
+            while runStart == nil and os.clock() < tEnd and SummitRun.enabled and RUNNING do
+                local rr = summitRoot()
+                if rr and (rr.Position - startPos).Magnitude < 8 then
+                    runStart = os.clock()
+                    break
+                end
+                task.wait(0.05)
+            end
+            if touchConn then touchConn:Disconnect() end
+            if runStart == nil then runStart = os.clock() end
             if not SummitRun.enabled or not RUNNING then return end
 
             if not ok then
