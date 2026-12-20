@@ -7141,24 +7141,42 @@ do
     waitLbl.Parent = waitContent
     registerTheme(waitLbl, "Muted", "TextColor3")
 
-    -- 3.50 sampai 5.00 menit, naik 0.25
-    local WAIT_ITEMS = {}
-    for m = 350, 500, 25 do
-        WAIT_ITEMS[#WAIT_ITEMS + 1] = string.format("%.2f menit", m / 100)
-    end
-    makeDropdownGlobal(waitContent, WAIT_ITEMS, "3.50 menit", function(v)
-        local n = tonumber(tostring(v):match("[%d%.]+"))
-        if n then Shared.SpeedRun_Wait = n end
-        notify("⏱ Diam di CP 20: " .. tostring(v), "success")
+    -- input manual: ketik menit, dibatasi 3.50 – 5.00
+    local waitBox = Instance.new("TextBox")
+    waitBox.Name = "SpeedRunWaitInput"
+    waitBox.Size = UDim2.new(1, 0, 0, CFG.DROPDOWN_H)
+    waitBox.BackgroundColor3 = C.Surface3
+    waitBox.BorderSizePixel = 0
+    waitBox.ClearTextOnFocus = false
+    waitBox.Font = Enum.Font.GothamBold
+    waitBox.TextSize = CFG.FONT_LABEL
+    waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    waitBox.PlaceholderText = "3.50 - 5.00"
+    waitBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
+    waitBox.Text = string.format("%.2f", Shared.SpeedRun_Wait or 3.5)
+    waitBox.ZIndex = 3
+    waitBox.Parent = waitContent
+
+    local waitCorner = Instance.new("UICorner")
+    waitCorner.CornerRadius = UDim.new(0, 8)
+    waitCorner.Parent = waitBox
+
+    waitBox.FocusLost:Connect(function()
+        local n = tonumber((tostring(waitBox.Text):gsub(",", ".")))
+        if not n then n = Shared.SpeedRun_Wait or 3.5 end
+        n = math.clamp(n, 3.5, 5.0)
+        Shared.SpeedRun_Wait = n
+        waitBox.Text = string.format("%.2f", n)
+        notify("⏱ Diam di CP 20: " .. waitBox.Text .. " menit", "success")
     end)
 end
 
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
-registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
+registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 
                 -- ⭐ AUTO BUKA TAB INFO PAS PERTAMA LAUNCH
     task.defer(function()
@@ -9832,7 +9850,6 @@ task.spawn(function()
 local preloads = {
     "rbxassetid://129516985087314",  -- Info
     "rbxassetid://118895892824960",  -- Auto Summit
-    "rbxassetid://110524519183579",  -- Spped Run
     "rbxassetid://127234197393484",  -- Auto Fish
     "rbxassetid://83047761221446",   -- Live Chat
     "rbxassetid://97834340359225",   -- Settings
