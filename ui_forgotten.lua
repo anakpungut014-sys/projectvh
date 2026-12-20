@@ -3893,9 +3893,6 @@ local animeBgCorner = Instance.new("UICorner")
 animeBgCorner.CornerRadius = UDim.new(0, 0)
 animeBgCorner.Parent = animeBg
 
-    local shadowCorner = Instance.new("UICorner")
-    shadowCorner.CornerRadius = UDim.new(0, 0)
-    shadowCorner.Parent = shadow
 
     local bevel = Instance.new("Frame")
     bevel.Name = "WindowBevel"
@@ -5459,7 +5456,7 @@ end
         -- 💬 LIVE CHAT TAB — PREMIUM CLEAN v3
         -- Gradient halus · Glow subtle · Simetris · Elegan
         -- ============================================================
-        do
+        local function buildLiveChatPage()
             local liveChatPage = Instance.new("Frame")
             liveChatPage.Name = "LiveChat"
             liveChatPage.Size = UDim2.fromScale(1, 1)
@@ -5788,7 +5785,7 @@ end)
             chatFrame.ClipsDescendants = true
             chatFrame.Visible = false
             chatFrame.ZIndex = 8
-            chatFrame.Parent = content
+            chatFrame.Parent = liveChatPage
 
 local function chatAktif()
     return chatFrame.Visible and liveChatPage.Visible and main.Visible
@@ -7021,7 +7018,8 @@ end
 ChatClient.isVisible = function()
     return chatShown and liveChatPage.Visible and main.Visible
 end
-    end
+        end
+        buildLiveChatPage()
 
 -- TAB SUMMIT (Mount Forgotten)
 do
