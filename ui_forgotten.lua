@@ -7173,10 +7173,10 @@ end
 
 registerTab("Info", "129516985087314", "Info", true)
 registerTab("Summit", "118895892824960", "Summit", true)
+registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 registerTab("AutoFish", "127234197393484", "Auto Fish", true)
 registerTab("LiveChat", "83047761221446", "Live Chat", true)
 registerTab("Settings", "97834340359225", "Settings", true)
-registerTab("SpeedRun", "110524519183579", "Speed Run", true)
 
                 -- ⭐ AUTO BUKA TAB INFO PAS PERTAMA LAUNCH
     task.defer(function()
@@ -9850,6 +9850,7 @@ task.spawn(function()
 local preloads = {
     "rbxassetid://129516985087314",  -- Info
     "rbxassetid://118895892824960",  -- Auto Summit
+    "rbxassetid://110524519183579",  -- Speed Run
     "rbxassetid://127234197393484",  -- Auto Fish
     "rbxassetid://83047761221446",   -- Live Chat
     "rbxassetid://97834340359225",   -- Settings
