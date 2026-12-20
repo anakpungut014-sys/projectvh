@@ -973,6 +973,13 @@ local function speedRunMainLoop()
     summitSleep(SummitCfg.StartRenderDelay)
 
     while SummitRun.enabled and RUNNING do
+        -- kalau lagi di CP 1-20 / Summit, balik basecamp dulu lewat remote game
+        if not summitAtBase() then
+            SummitRun.status = "🏠 Balik basecamp dulu..."
+            summitReturnToBase()
+            if not SummitRun.enabled or not RUNNING then return end
+        end
+
         local startPos = speedRunFindStart()
         if not startPos then
             SummitRun.status = "⚠️ Part SpeedRun tidak ketemu"
