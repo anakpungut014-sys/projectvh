@@ -7150,7 +7150,23 @@ do
     waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
     waitBox.TextXAlignment = Enum.TextXAlignment.Left
     waitBox.PlaceholderText = ""
-    waitBox.Text = string.format("%.2f", Shared.SpeedRun_Wait or 3.5)
+    -- format waktu: menit.detik.centi (contoh 3.50.01), batas 3.50.00 – 4.00.00
+    local RUN_MIN, RUN_MAX = 230, 240
+    local function fmtRun(sec)
+        local total = math.floor(sec * 100 + 0.5)
+        return string.format("%d.%02d.%02d", math.floor(total / 6000), math.floor((total % 6000) / 100), total % 100)
+    end
+    local function parseRun(text)
+        local parts = {}
+        for p in tostring(text):gmatch("%d+") do parts[#parts + 1] = p end
+        if #parts == 0 then return nil end
+        local m = tonumber(parts[1]) or 0
+        local sec = tonumber(parts[2] or "0") or 0
+        local cen = tonumber(parts[3] or "0") or 0
+        return m * 60 + sec + cen / 100
+    end
+
+    waitBox.Text = fmtRun(Shared.SpeedRun_TargetSec or RUN_MIN)
     waitBox.ZIndex = 5
     waitBox.Parent = waitFrame
 
@@ -7163,12 +7179,11 @@ do
     end)
 
     waitBox.FocusLost:Connect(function()
-        local n = tonumber((tostring(waitBox.Text):gsub(",", ".")))
-        if not n then n = Shared.SpeedRun_Wait or 3.5 end
-        n = math.clamp(n, 3.5, 5.0)
-        Shared.SpeedRun_Wait = n
-        waitBox.Text = string.format("%.2f", n)
-        notify("⏱ Diam di CP 20: " .. waitBox.Text .. " menit", "success")
+        local sec = parseRun(waitBox.Text)
+        if not sec then sec = Shared.SpeedRun_TargetSec or RUN_MIN end
+        sec = math.clamp(sec, RUN_MIN, RUN_MAX)
+        Shared.SpeedRun_TargetSec = sec
+        waitBox.Text = fmtRun(sec)
     end)
 
 end
@@ -9850,7 +9865,7 @@ function UI.Init(sharedState)
     Shared.ShowTitle = true 
     Shared.AutoSummit_Enabled = false
     Shared.SpeedRun_Enabled = false
-    Shared.SpeedRun_Wait = 3.5
+    Shared.SpeedRun_TargetSec = 230
     Shared.AutoSummit_Speed = "Medium"
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Mode = "Instan"
