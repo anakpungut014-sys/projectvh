@@ -1220,7 +1220,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 0.6, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0.5, low = 2.5, medium = 1.5, high = 1.0 }
     local function setMsg(t)
         reelMsg, reelMsgAt = t, os.clock()
     end
