@@ -1390,12 +1390,10 @@ function Features.startAutoFish()
         elseif (not vis) and sess.active then
             sess.active = false
         end
-        if modeKey() == "instan" then return end
-        if not (FishRun.enabled and sess.active and FC) then return end
+        if not (FishRun.enabled and sess.active) then return end
 
-        local r = findReel()
-        if not r then return end
         local m = modeKey()
+        if m ~= "instan" and not (FC and findReel()) then return end
 
         if not sess.fired and os.clock() - sess.t0 >= DELAY[m] then
             sess.fired = true
@@ -1407,6 +1405,8 @@ function Features.startAutoFish()
     local castPos, castFrom
 
     -- titik lempar: ~12 stud di depan karakter, dicari permukaannya (termasuk air)
+    warn("[FishTime] Auto Fish v-instan termuat")
+
     local function getCastPos(root)
         if castPos and castFrom and (root.Position - castFrom).Magnitude < 4 then return castPos end
         local ahead = root.Position + root.CFrame.LookVector * 12
@@ -1423,7 +1423,7 @@ function Features.startAutoFish()
     task.spawn(function()
         while RUNNING do
             local pause = 0.3
-            if Shared.AutoFish_Enabled == true and modeKey() == "instan" then
+            if Shared.AutoFish_Enabled == true and modeKey() == "instan" and not reelGuiVisible() then
                 local char = LocalPlayer.Character
                 local root = char and char:FindFirstChild("HumanoidRootPart")
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1455,6 +1455,7 @@ function Features.startAutoFish()
                     else
                         castPos = nil
                         setMsg("❌ Cast ditolak: " .. tostring(ok and b or a))
+                        warn("[FishTime] cast ditolak:", tostring(ok), tostring(a), tostring(b))
                         pause = 2
                     end
                 end
@@ -1472,6 +1473,7 @@ function Features.startAutoFish()
             if wantOn then
                 FishRun.enabled = true
                 if modeKey() == "instan" then
+                    if not (FC and ARC) then setup() end -- dipakai untuk menutup mini game
                     if weStartedAuto and autoOn() then toggleAuto() end
                     weStartedAuto = false
                     baseStatus = "⚡ Instan (langsung server)"
