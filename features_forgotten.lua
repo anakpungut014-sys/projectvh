@@ -1341,7 +1341,6 @@ function Features.startAutoFish()
             if not (FishRun.enabled and s.active) then return end
             if m ~= "instan" then fillBar() end -- Instan: bar diisi setelah server terima
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
-            warn(string.format("[FishLog] %.2fs ok=%s hasil=%s info=%s", os.clock() - s.t0, tostring(ok), tostring(a), tostring(b)))
             if ok and a == true then
                 if m == "high" then
                     -- bersih tanpa "fast": turunin dikit buat nyari batas tercepat
@@ -1405,7 +1404,6 @@ function Features.startAutoFish()
     local castPos, castFrom
 
     -- titik lempar: ~12 stud di depan karakter, dicari permukaannya (termasuk air)
-    warn("[FishTime] Auto Fish v-tetap-0.7 termuat")
 
     local function getCastPos(root)
         if castPos and castFrom and (root.Position - castFrom).Magnitude < 4 then return castPos end
@@ -1442,7 +1440,6 @@ function Features.startAutoFish()
                     local ok, a, b = pcall(function() return rem:InvokeServer("cast", pos) end)
                     local tCast = os.clock() - t0
                     if ok and a ~= false then
-                        warn(string.format("[FishTime] cast diterima %.2fs, tunggu mini game", tCast))
                         -- reel TIDAK dikirim di sini; Heartbeat yang menarik saat mini game muncul
                         local t1 = os.clock()
                         while RUNNING and Shared.AutoFish_Enabled and not reelGuiVisible() and os.clock() - t1 < 20 do
@@ -1456,7 +1453,6 @@ function Features.startAutoFish()
                     else
                         castPos = nil
                         setMsg("❌ Cast ditolak: " .. tostring(ok and b or a))
-                        warn("[FishTime] cast ditolak:", tostring(ok), tostring(a), tostring(b))
                         pause = 2
                     end
                 end
