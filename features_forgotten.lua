@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : bar langsung penuh begitu minigame muncul + klik bawaan game
+--   Instan : 0.5s setelah minigame muncul, bar diisi penuh + remote reel dikirim
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1221,7 +1221,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0.5, low = 2.5, medium = 1.5, high = 1.0 }
     local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
     pcall(function()
         if readfile and isfile and isfile(DELAY_FILE) then
@@ -1337,7 +1337,7 @@ function Features.startAutoFish()
             return
         end
         local hadFast = false
-        for _ = 1, 5 do
+        for _ = 1, (m == "instan" and 12 or 5) do
             if not (FishRun.enabled and s.active) then return end
             fillBar()
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
@@ -1349,7 +1349,7 @@ function Features.startAutoFish()
                 end
                 FishRun.caught = FishRun.caught + 1
                 local nm = type(b) == "table" and b.name or nil
-                setMsg(string.format("✅ %s: %s (jeda %.2fs)", m, tostring(nm or "reel diterima"), DELAY[m]))
+                setMsg(string.format("✅ %s: %s (%.2fs)", m, tostring(nm or "reel diterima"), os.clock() - s.t0))
                 -- tunggu GUI minigame hilang, kalau nyangkut sinkron lewat fungsi game
                 local t1 = os.clock()
                 while os.clock() - t1 < 1.5 and s.active do
@@ -1363,10 +1363,15 @@ function Features.startAutoFish()
             end
             if ok and a == false and tostring(b) == "fast" then
                 hadFast = true
+                if m == "instan" then
+                    -- jeda Instan tetap 0.5, cukup coba lagi sebentar kemudian
+                    task.wait(0.1)
+                else
                 DELAY[m] = DELAY[m] + 0.1
                 setMsg(string.format("⏱ %s: terlalu cepat, jeda naik %.2fs", m, DELAY[m]))
                 while FishRun.enabled and s.active and os.clock() - s.t0 < DELAY[m] do
                     task.wait(0.03)
+                end
                 end
             else
                 setMsg("❌ Reel gagal: " .. tostring(ok and b or a))
@@ -1389,17 +1394,6 @@ function Features.startAutoFish()
         local r = findReel()
         if not r then return end
         local m = modeKey()
-
-        if m == "instan" then
-            if not r.done and type(r.progress) == "number" then r.progress = 1 end
-            if not sess.fired then
-                sess.fired = true
-                if type(FC._click) == "function" then pcall(FC._click, FC) end
-                FishRun.caught = FishRun.caught + 1
-                setMsg("⚡ Instan: bar penuh")
-            end
-            return
-        end
 
         if not sess.fired and os.clock() - sess.t0 >= DELAY[m] then
             sess.fired = true
