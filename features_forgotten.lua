@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : cast + reel langsung ke server, tanpa Auto/GUI bawaan
+--   Instan : cast ke server, reel 0.6s setelah mini game muncul, tanpa Auto bawaan
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1221,7 +1221,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 0, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0.6, low = 2.5, medium = 1.5, high = 1.0 }
     local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
     pcall(function()
         if readfile and isfile and isfile(DELAY_FILE) then
@@ -1362,7 +1362,7 @@ function Features.startAutoFish()
                 end
                 return
             end
-            if ok and a == false and tostring(b) == "fast" then
+            if ok and a == false and (tostring(b) == "fast" or (m == "instan" and tostring(b) == "early")) then
                 hadFast = true
                 if m == "instan" then
                     -- Instan tanpa jeda, cukup coba lagi sebentar kemudian
@@ -1442,16 +1442,17 @@ function Features.startAutoFish()
                     local ok, a, b = pcall(function() return rem:InvokeServer("cast", pos) end)
                     local tCast = os.clock() - t0
                     if ok and a ~= false then
-                        local ok2, c, d = pcall(function() return rem:InvokeServer("reel") end)
-                        warn(string.format("[FishTime] cast %.2fs | reel %.2fs | hasil=%s info=%s", tCast, os.clock() - t0 - tCast, tostring(c), tostring(d)))
-                        if ok2 and c == true then
-                            FishRun.caught = FishRun.caught + 1
-                            setMsg("✅ " .. tostring(type(d) == "table" and d.name or "ikan masuk"))
-                            pause = 0.2 -- istirahat antar lemparan
-                        else
-                            setMsg("❌ Reel ditolak: " .. tostring(ok2 and d or c))
-                            pause = 2
+                        warn(string.format("[FishTime] cast diterima %.2fs, tunggu mini game", tCast))
+                        -- reel TIDAK dikirim di sini; Heartbeat yang menarik saat mini game muncul
+                        local t1 = os.clock()
+                        while RUNNING and Shared.AutoFish_Enabled and not reelGuiVisible() and os.clock() - t1 < 20 do
+                            task.wait()
                         end
+                        local t2 = os.clock()
+                        while RUNNING and reelGuiVisible() and os.clock() - t2 < 10 do
+                            task.wait(0.05)
+                        end
+                        pause = 0.5
                     else
                         castPos = nil
                         setMsg("❌ Cast ditolak: " .. tostring(ok and b or a))
