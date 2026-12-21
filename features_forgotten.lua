@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : cast ke server, reel 0.6s setelah mini game muncul, tanpa Auto bawaan
+--   Instan : cast ke server, reel tetap 0.7s setelah mini game muncul, tanpa Auto bawaan
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1221,7 +1221,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 0.6, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0.7, low = 2.5, medium = 1.5, high = 1.0 }
     local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
     pcall(function()
         if readfile and isfile and isfile(DELAY_FILE) then
@@ -1405,7 +1405,7 @@ function Features.startAutoFish()
     local castPos, castFrom
 
     -- titik lempar: ~12 stud di depan karakter, dicari permukaannya (termasuk air)
-    warn("[FishTime] Auto Fish v-instan termuat")
+    warn("[FishTime] Auto Fish v-tetap-0.7 termuat")
 
     local function getCastPos(root)
         if castPos and castFrom and (root.Position - castFrom).Magnitude < 4 then return castPos end
