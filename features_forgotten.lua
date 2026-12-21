@@ -1341,6 +1341,7 @@ function Features.startAutoFish()
             if not (FishRun.enabled and s.active) then return end
             fillBar()
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
+            warn(string.format("[FishLog] %.2fs ok=%s hasil=%s info=%s", os.clock() - s.t0, tostring(ok), tostring(a), tostring(b)))
             if ok and a == true then
                 if m == "high" then
                     -- bersih tanpa "fast": turunin dikit buat nyari batas tercepat
