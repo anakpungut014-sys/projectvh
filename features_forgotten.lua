@@ -1400,7 +1400,7 @@ function Features.startAutoFish()
     end
 
     -- charge dikirim sebelum cast (angka dari rekaman manual)
-    local CHARGE_VALUE = 781048
+    local CHARGE_VALUE = 782000
     local chargeRemote
     local function sendCharge()
         if not (chargeRemote and chargeRemote.Parent) then
