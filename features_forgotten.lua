@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : 0.5s setelah minigame muncul, bar diisi penuh + remote reel dikirim
+--   Instan : 2s setelah minigame muncul, bar diisi penuh + remote reel dikirim
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1221,7 +1221,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 0.5, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 2.0, low = 2.5, medium = 1.5, high = 1.0 }
     local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
     pcall(function()
         if readfile and isfile and isfile(DELAY_FILE) then
@@ -1364,7 +1364,7 @@ function Features.startAutoFish()
             if ok and a == false and tostring(b) == "fast" then
                 hadFast = true
                 if m == "instan" then
-                    -- jeda Instan tetap 0.5, cukup coba lagi sebentar kemudian
+                    -- jeda Instan tetap 2 detik, cukup coba lagi sebentar kemudian
                     task.wait(0.1)
                 else
                 DELAY[m] = DELAY[m] + 0.1
