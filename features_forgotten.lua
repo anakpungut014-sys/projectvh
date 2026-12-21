@@ -1198,11 +1198,10 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : cast ke server, reel tetap 0.7s setelah mini game muncul, tanpa Auto bawaan
+--   Instan : cast ke server, reel tetap 0.6s setelah mini game muncul
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
---            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
---             diterima server dan disimpan ke file)
--- Cast / loop ulang tetap lewat tombol Auto bawaan game (dinyalakan otomatis)
+--            (Low 2.5s, Medium 1.5s, High 1.0s tetap)
+-- Cast / loop ulang semua mode langsung ke server (tanpa Auto bawaan game)
 -- ============================================================
 local FishRun = { enabled = false, caught = 0 }
 
@@ -1222,17 +1221,6 @@ function Features.startAutoFish()
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
     local DELAY = { instan = 0.6, low = 2.5, medium = 1.5, high = 1.0 }
-    local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
-    pcall(function()
-        if readfile and isfile and isfile(DELAY_FILE) then
-            local n = tonumber(readfile(DELAY_FILE))
-            if n then DELAY.high = math.clamp(n, 0.3, 5) end
-        end
-    end)
-    local function saveDelay()
-        if writefile then pcall(writefile, DELAY_FILE, string.format("%.2f", DELAY.high)) end
-    end
-
     local function setMsg(t)
         reelMsg, reelMsgAt = t, os.clock()
     end
@@ -1336,17 +1324,11 @@ function Features.startAutoFish()
             if FC and type(FC._finishReel) == "function" then pcall(FC._finishReel, FC) end
             return
         end
-        local hadFast = false
         for _ = 1, (m == "instan" and 60 or 5) do
             if not (FishRun.enabled and s.active) then return end
             if m ~= "instan" then fillBar() end -- Instan: bar diisi setelah server terima
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
             if ok and a == true then
-                if m == "high" then
-                    -- bersih tanpa "fast": turunin dikit buat nyari batas tercepat
-                    if not hadFast then DELAY.high = math.max(0.3, DELAY.high - 0.05) end
-                    saveDelay()
-                end
                 FishRun.caught = FishRun.caught + 1
                 local nm = type(b) == "table" and b.name or nil
                 setMsg(string.format("✅ %s: %s (%.2fs)", m, tostring(nm or "reel diterima"), os.clock() - s.t0))
@@ -1362,9 +1344,8 @@ function Features.startAutoFish()
                 return
             end
             if ok and a == false and (tostring(b) == "fast" or (m == "instan" and tostring(b) == "early")) then
-                hadFast = true
-                if m == "instan" then
-                    -- Instan tanpa jeda, cukup coba lagi sebentar kemudian
+                if m == "instan" or m == "high" then
+                    -- jeda Instan & High tetap, cukup coba lagi sebentar kemudian
                     task.wait(0.1)
                 else
                 DELAY[m] = DELAY[m] + 0.1
@@ -1400,7 +1381,7 @@ function Features.startAutoFish()
         end
     end))
 
-    -- ===== Instan: langsung ke server, tanpa GUI / Auto bawaan =====
+    -- ===== cast semua mode: langsung ke server, tanpa Auto bawaan =====
     local castPos, castFrom
 
     -- titik lempar: ~12 stud di depan karakter, dicari permukaannya (termasuk air)
@@ -1421,7 +1402,7 @@ function Features.startAutoFish()
     task.spawn(function()
         while RUNNING do
             local pause = 0.3
-            if Shared.AutoFish_Enabled == true and modeKey() == "instan" and not reelGuiVisible() then
+            if Shared.AutoFish_Enabled == true and not reelGuiVisible() then
                 local char = LocalPlayer.Character
                 local root = char and char:FindFirstChild("HumanoidRootPart")
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1461,42 +1442,18 @@ function Features.startAutoFish()
         end
     end)
 
-    -- ===== loop utama: rod, Auto bawaan (cast), status =====
+    -- ===== loop utama: status =====
     task.spawn(function()
-        local lastToggle, lastSetup, hold = -100, -100, 0
         while RUNNING do
             task.wait(0.3)
             local wantOn = Shared.AutoFish_Enabled == true
             if wantOn then
                 FishRun.enabled = true
-                if modeKey() == "instan" then
-                    if not (FC and ARC) then setup() end -- dipakai untuk menutup mini game
-                    if weStartedAuto and autoOn() then toggleAuto() end
-                    weStartedAuto = false
-                    baseStatus = "⚡ Instan (langsung server)"
-                elseif not (FC and ARC) then
-                    if os.clock() - lastSetup > 5 then
-                        lastSetup = os.clock()
-                        local ok, err = setup()
-                        baseStatus = ok and "✅ Modul ketemu" or ("❌ Modul fishing tidak ketemu: " .. tostring(err))
-                    end
-                elseif not findRod() then
-                    baseStatus = "🎒 Rod tidak ada di tas"
-                    if weStartedAuto and autoOn() then toggleAuto() weStartedAuto = false end
-                elseif not autoOn() then
-                    if ARC.OffReason == "nowater" then
-                        baseStatus = "🌊 Tidak kena air, dekati air"
-                        hold = os.clock() + 10
-                    end
-                    if os.clock() - lastToggle > 2 and os.clock() > hold then
-                        lastToggle = os.clock()
-                        baseStatus = "🎣 Nyalain Auto bawaan..."
-                        toggleAuto()
-                        weStartedAuto = true
-                    end
-                else
-                    baseStatus = "🎣 Jalan"
-                end
+                if not (FC and ARC) then setup() end -- dipakai untuk menutup mini game
+                -- semua mode cast langsung ke server, Auto bawaan tidak dipakai
+                if autoOn() and weStartedAuto then toggleAuto() end
+                weStartedAuto = false
+                baseStatus = "🎣 Jalan (" .. modeKey() .. ", langsung server)"
             elseif FishRun.enabled then
                 FishRun.enabled = false
                 if weStartedAuto and autoOn() then toggleAuto() end
