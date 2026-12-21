@@ -784,13 +784,12 @@ local SummitCfg = {
     WaitBetweenStep = 0.03,
     TPHeight = 5,
     WaitBetweenCP = 2.0,
-    SoloWaits = { Low = 1.0, Medium = 0.5, High = 0.1 },
+    SoloWaits = { Low = 6, Medium = 5, High = 4 },   -- jeda per CP Solo Mode (detik)
     WaitAtBackBC = 0.8,
     SummitWaitBeforeReturn = 1.0,
     StartRenderDelay = 2.0,
     CPTolerance = 25,
     MaxRetryPerCP = 5,
-    SoloCycleTime = 120,   -- ⭐ total detik per 1 summit (Solo Mode): naik CP → standby di CP 20 → summit
 }
 
 local SummitCheckpoints = {
@@ -2293,8 +2292,7 @@ end
 
 -- ============================================================
 -- 🏔 SOLO SUMMIT MODE
--- 1 putaran = SoloCycleTime (default 180 detik / 3 menit):
--- naik CP 1→20, DIAM di CP 20 sampai waktu genap, baru SUMMIT → BackBC
+-- naik CP 1→20 dengan jeda per CP, dari CP 20 langsung SUMMIT → BackBC
 -- ============================================================
 local SoloState = {
     enabled = false,
@@ -2516,12 +2514,9 @@ local function soloMainLoop()
     local startNum = summitResolveStartCP()
     if startNum < 1 or startNum > #SummitCheckpoints + 1 then startNum = 1 end
 
-    local firstRound = true   -- ⭐ putaran pertama TANPA standby 3 menit
-
     while SoloState.enabled do
         SoloState.loopCount += 1
         local n = SoloState.loopCount
-        local cycleStart = os.clock()   -- ⭐ waktu mulai putaran (dasar hitungan 3 menit)
 
         -- naik CP satu-satu; kalau gagal, ULANGI CP yang sama
         local i = startNum
@@ -2534,7 +2529,10 @@ local function soloMainLoop()
 
             if ok then
                 SoloState.status = "✅ CP " .. cp.number .. " done"
-                task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 1.0)
+                -- CP 20 tanpa jeda, langsung summit
+                if i < #SummitCheckpoints then
+                    task.wait(SummitCfg.SoloWaits[Shared.SoloSummit_SpeedMode or "Low"] or 6)
+                end
                 i += 1
             else
                 SoloState.status = "🔄 CP " .. cp.number .. " belum kesentuh, ulangi CP yang sama..."
@@ -2542,18 +2540,6 @@ local function soloMainLoop()
             end
         end
 
-        if not SoloState.enabled then return end
-
-        -- ⭐ STANDBY di CP 20 sampai total waktu putaran genap (default 180 detik)
-        -- putaran pertama dilewati, standby mulai putaran ke-2 dst
-        local cycleTarget = firstRound and 0
-            or (tonumber(Shared.SoloSummit_CycleTime) or SummitCfg.SoloCycleTime)
-        while SoloState.enabled do
-            local remain = cycleTarget - (os.clock() - cycleStart)
-            if remain <= 0 then break end
-            SoloState.status = string.format("⏳ Standby di CP 20 — summit %ds lagi", math.ceil(remain))
-            task.wait(0.5)
-        end
         if not SoloState.enabled then return end
 
         -- SUMMIT (maksimal 5 percobaan)
@@ -2587,7 +2573,6 @@ local function soloMainLoop()
         task.wait(SummitCfg.WaitAtBackBC)
 
         startNum = 1
-        firstRound = false   -- ⭐ putaran berikutnya wajib standby sampai 3 menit
         task.wait(0.5)
     end
 end
