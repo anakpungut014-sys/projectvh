@@ -12809,8 +12809,8 @@ task.spawn(function()
 
 
     -- ⚡ SKIP KEY SYSTEM — hapus blok ini kalau mau balik ke key system
-if true then
-    Shared.KeyType = "PREMIUM"
+if false then
+    Shared.KeyType = "FREE"
     Shared.KeyExpiresAt = 0
     startLoading()
     task.spawn(startPremiumTransitionLoop)
