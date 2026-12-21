@@ -26,6 +26,7 @@ local ROD_NAMES = {
     "Flery", "Crystalized", "ZombieRod", "Forsaken", "Aqua Prism",
     "Loving", "LightingPunk Rod", "Frozen Rod", "GhostRod", "Fluorescent Rod",
     "Polarized", "Lightning", "Lucky Rod", "Angelic Rod",
+    "Crystal Axe", "Azure Serpent Sword", "Rod Christmas", "Tideglass", "Candy Sword Delight",
 }
 
 -- "[UNKNOWN] Ornament Axe" -> "ornamentaxe"
