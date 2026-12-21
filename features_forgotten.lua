@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : langsung (tanpa jeda) minigame muncul, bar diisi penuh + remote reel dikirim
+--   Instan : cast + reel langsung ke server, tanpa Auto/GUI bawaan
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1438,13 +1438,16 @@ function Features.startAutoFish()
                         task.wait(0.3)
                     end
                     local pos = getCastPos(root)
+                    local t0 = os.clock()
                     local ok, a, b = pcall(function() return rem:InvokeServer("cast", pos) end)
+                    local tCast = os.clock() - t0
                     if ok and a ~= false then
                         local ok2, c, d = pcall(function() return rem:InvokeServer("reel") end)
+                        warn(string.format("[FishTime] cast %.2fs | reel %.2fs | hasil=%s info=%s", tCast, os.clock() - t0 - tCast, tostring(c), tostring(d)))
                         if ok2 and c == true then
                             FishRun.caught = FishRun.caught + 1
                             setMsg("✅ " .. tostring(type(d) == "table" and d.name or "ikan masuk"))
-                            pause = 1 -- istirahat antar lemparan
+                            pause = 0.2 -- istirahat antar lemparan
                         else
                             setMsg("❌ Reel ditolak: " .. tostring(ok2 and d or c))
                             pause = 2
