@@ -1220,7 +1220,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 0.5, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0.6, low = 2.5, medium = 1.5, high = 1.0 }
     local function setMsg(t)
         reelMsg, reelMsgAt = t, os.clock()
     end
@@ -1399,6 +1399,23 @@ function Features.startAutoFish()
         return castPos
     end
 
+    -- charge dikirim sebelum cast (angka dari rekaman manual)
+    local CHARGE_VALUE = 781048
+    local chargeRemote
+    local function sendCharge()
+        if not (chargeRemote and chargeRemote.Parent) then
+            chargeRemote = RS:FindFirstChild("FishingActionCharge", true)
+        end
+        local c = chargeRemote
+        if not c then return end
+        if c:IsA("RemoteFunction") then
+            pcall(function() c:InvokeServer(CHARGE_VALUE) end)
+        elseif c:IsA("RemoteEvent") then
+            pcall(function() c:FireServer(CHARGE_VALUE) end)
+        end
+        task.wait(1.5) -- jarak charge ke cast seperti saat manual
+    end
+
     task.spawn(function()
         while RUNNING do
             local pause = 0.3
@@ -1417,6 +1434,7 @@ function Features.startAutoFish()
                         task.wait(0.3)
                     end
                     local pos = getCastPos(root)
+                    sendCharge()
                     local t0 = os.clock()
                     local ok, a, b = pcall(function() return rem:InvokeServer("cast", pos) end)
                     local tCast = os.clock() - t0
