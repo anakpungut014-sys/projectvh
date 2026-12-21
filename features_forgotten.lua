@@ -1198,7 +1198,7 @@ end
 
 -- ============================================================
 -- AUTO FISH — mode Instan / Low / Medium / High
---   Instan : 2s setelah minigame muncul, bar diisi penuh + remote reel dikirim
+--   Instan : langsung (tanpa jeda) minigame muncul, bar diisi penuh + remote reel dikirim
 --   Low / Medium / High : bar diisi penuh, lalu remote reel dikirim setelah jeda
 --            (Low 2.5s, Medium 1.5s, High otomatis cari batas tercepat yang
 --             diterima server dan disimpan ke file)
@@ -1221,7 +1221,7 @@ function Features.startAutoFish()
     local baseStatus, reelMsg, reelMsgAt = "⏸️ Idle", nil, 0
 
     -- jeda (detik) dari minigame muncul sampai remote reel dikirim
-    local DELAY = { instan = 2.0, low = 2.5, medium = 1.5, high = 1.0 }
+    local DELAY = { instan = 0, low = 2.5, medium = 1.5, high = 1.0 }
     local DELAY_FILE = "vrilz_forgotten_fish_high.txt"
     pcall(function()
         if readfile and isfile and isfile(DELAY_FILE) then
@@ -1337,9 +1337,9 @@ function Features.startAutoFish()
             return
         end
         local hadFast = false
-        for _ = 1, (m == "instan" and 12 or 5) do
+        for _ = 1, (m == "instan" and 60 or 5) do
             if not (FishRun.enabled and s.active) then return end
-            fillBar()
+            if m ~= "instan" then fillBar() end -- Instan: bar diisi setelah server terima
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
             warn(string.format("[FishLog] %.2fs ok=%s hasil=%s info=%s", os.clock() - s.t0, tostring(ok), tostring(a), tostring(b)))
             if ok and a == true then
@@ -1365,7 +1365,7 @@ function Features.startAutoFish()
             if ok and a == false and tostring(b) == "fast" then
                 hadFast = true
                 if m == "instan" then
-                    -- jeda Instan tetap 2 detik, cukup coba lagi sebentar kemudian
+                    -- Instan tanpa jeda, cukup coba lagi sebentar kemudian
                     task.wait(0.1)
                 else
                 DELAY[m] = DELAY[m] + 0.1
@@ -1390,6 +1390,7 @@ function Features.startAutoFish()
         elseif (not vis) and sess.active then
             sess.active = false
         end
+        if modeKey() == "instan" then return end
         if not (FishRun.enabled and sess.active and FC) then return end
 
         local r = findReel()
@@ -1402,6 +1403,63 @@ function Features.startAutoFish()
         end
     end))
 
+    -- ===== Instan: langsung ke server, tanpa GUI / Auto bawaan =====
+    local castPos, castFrom
+
+    -- titik lempar: ~12 stud di depan karakter, dicari permukaannya (termasuk air)
+    local function getCastPos(root)
+        if castPos and castFrom and (root.Position - castFrom).Magnitude < 4 then return castPos end
+        local ahead = root.Position + root.CFrame.LookVector * 12
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.FilterDescendantsInstances = { LocalPlayer.Character }
+        rp.IgnoreWater = false
+        local hit = workspace:Raycast(ahead + Vector3.new(0, 6, 0), Vector3.new(0, -60, 0), rp)
+        castPos = hit and hit.Position or (ahead - Vector3.new(0, 4, 0))
+        castFrom = root.Position
+        return castPos
+    end
+
+    task.spawn(function()
+        while RUNNING do
+            local pause = 0.3
+            if Shared.AutoFish_Enabled == true and modeKey() == "instan" then
+                local char = LocalPlayer.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                local rod, rem = findRod(), getFishRemote()
+                if not rem then
+                    setMsg("⚠️ Remote FishingAction tidak ketemu")
+                elseif not (root and hum and rod) then
+                    setMsg("🎒 Rod tidak ada di tas")
+                else
+                    if rod.Parent ~= char then
+                        pcall(function() hum:EquipTool(rod) end)
+                        task.wait(0.3)
+                    end
+                    local pos = getCastPos(root)
+                    local ok, a, b = pcall(function() return rem:InvokeServer("cast", pos) end)
+                    if ok and a ~= false then
+                        local ok2, c, d = pcall(function() return rem:InvokeServer("reel") end)
+                        if ok2 and c == true then
+                            FishRun.caught = FishRun.caught + 1
+                            setMsg("✅ " .. tostring(type(d) == "table" and d.name or "ikan masuk"))
+                            pause = 1 -- istirahat antar lemparan
+                        else
+                            setMsg("❌ Reel ditolak: " .. tostring(ok2 and d or c))
+                            pause = 2
+                        end
+                    else
+                        castPos = nil
+                        setMsg("❌ Cast ditolak: " .. tostring(ok and b or a))
+                        pause = 2
+                    end
+                end
+            end
+            task.wait(pause)
+        end
+    end)
+
     -- ===== loop utama: rod, Auto bawaan (cast), status =====
     task.spawn(function()
         local lastToggle, lastSetup, hold = -100, -100, 0
@@ -1410,7 +1468,11 @@ function Features.startAutoFish()
             local wantOn = Shared.AutoFish_Enabled == true
             if wantOn then
                 FishRun.enabled = true
-                if not (FC and ARC) then
+                if modeKey() == "instan" then
+                    if weStartedAuto and autoOn() then toggleAuto() end
+                    weStartedAuto = false
+                    baseStatus = "⚡ Instan (langsung server)"
+                elseif not (FC and ARC) then
                     if os.clock() - lastSetup > 5 then
                         lastSetup = os.clock()
                         local ok, err = setup()
