@@ -259,7 +259,7 @@ local function autoCast()
         if FishSpeed.castPowerWait > 0 then
             task.wait(FishSpeed.castPowerWait)
         end
-        castEvent:FireServer(false, 100, Vector3.new(0, 0, -1))
+        castEvent:FireServer(false, 90)
     end)
     FishState.stats.cast += 1
     FishState.lastCastTime = os.clock()
