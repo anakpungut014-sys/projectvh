@@ -5036,7 +5036,7 @@ end
 
 -- TAB AUTO SUMMIT
 do
-    local sumPage, sumLeft = createTwoColumnPage("AutoSummit")
+    local sumPage, sumLeft, sumRight = createTwoColumnPage("AutoSummit")
     pages.AutoSummit = sumPage
 
     local sumCard, sumContent = makeCard(sumLeft, "🏔️ AUTO SUMMIT", 1)
@@ -5109,6 +5109,36 @@ do
                 n = math.clamp(math.floor(n), 1, 21)
                 setCPDropdown(cpItems[n])
             end
+        end
+    end)
+    -- ===== AUTO WALK (kolom kanan) =====
+    local _, walkContent = makeCard(sumRight, "🚶 AUTO WALK", 1)
+
+    local walkToggle = makeToggle(walkContent, "Auto Walk", false, function(v)
+        Shared.AutoWalk_Enabled = v
+        if v then notify("🚶 Auto Walk: ON", "success")
+        else notify("🚶 Auto Walk: OFF", "info") end
+    end, "AutoWalk_Enabled")
+
+    local walkStatus = Instance.new("TextLabel")
+    walkStatus.Size = UDim2.new(1, 0, 0, 18)
+    walkStatus.BackgroundTransparency = 1
+    walkStatus.Text = "Status: Idle"
+    walkStatus.TextColor3 = C.Accent2
+    walkStatus.Font = Enum.Font.GothamBold
+    walkStatus.TextSize = CFG.FONT_LABEL
+    walkStatus.TextXAlignment = Enum.TextXAlignment.Left
+    walkStatus.TextTruncate = Enum.TextTruncate.AtEnd
+    walkStatus.ZIndex = 3
+    walkStatus.Parent = walkContent
+    registerTheme(walkStatus, "Accent2", "TextColor3")
+
+    task.spawn(function()
+        while walkStatus.Parent do
+            task.wait(0.3)
+            walkStatus.Text = "Status: " .. tostring(Shared.AutoWalk_Status or "Idle")
+            local want = Shared.AutoWalk_Enabled == true
+            if walkToggle.get() ~= want then walkToggle.set(want) end
         end
     end)
 end
@@ -10263,6 +10293,8 @@ function UI.Init(sharedState)
     Shared.AutoSummit_Speed = "Medium"
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Status = "Idle"
+    Shared.AutoWalk_Enabled = false
+    Shared.AutoWalk_Status = "Idle"
     Shared.ShowTitle = true
 
     -- Live Chat state
