@@ -14,6 +14,7 @@ local RS = game:GetService("ReplicatedStorage")
 local BIND = "VRILZ_AutoWalk"
 local SUMMIT_N = 21
 local PAD_RADIUS = 15
+local MAX_RUN = 100 -- sejauh ini masih dilariin, lebih jauh baru teleport
 
 -- rekaman ditanam di sini, jadi gak butuh autowalk.txt
 -- format 1 frame: {t, px,py,pz, lx,lz, vx,vy,vz, jump}
@@ -109,19 +110,70 @@ local function glide(target, id)
     end
 end
 
+-- titik jalur paling dekat sama posisi sekarang, pilih yang paling depan
+local function nearestIndex(seg, pos)
+    local best = math.huge
+    for j = 1, #seg do
+        best = math.min(best, (posOf(seg[j]) - pos).Magnitude)
+    end
+    if best > MAX_RUN then return 1 end
+    for j = #seg, 1, -1 do
+        if (posOf(seg[j]) - pos).Magnitude <= best + 4 then
+            return math.max(1, math.min(j, #seg - 1))
+        end
+    end
+    return 1
+end
+
+-- rapiin rekaman sekali di awal: getaran posisi dibuang, jeda waktu diratain
+local function smoothSegment(seg)
+    local pos = {}
+    for i, f in ipairs(seg) do pos[i] = posOf(f) end
+    for i = 2, #seg - 1 do
+        local a, b, c = pos[i - 1], pos[i], pos[i + 1]
+        if (a - b).Magnitude < 30 and (c - b).Magnitude < 30 then
+            local p = (a + b * 2 + c) / 4
+            seg[i][2], seg[i][3], seg[i][4] = p.X, p.Y, p.Z
+        end
+    end
+
+    local oldTime = seg[1][1]
+    for i = 2, #seg do
+        local dt = seg[i][1] - oldTime
+        oldTime = seg[i][1]
+        local sum, count = 0, 0
+        for j = math.max(1, i - 2), math.min(#seg, i + 2) do
+            sum = sum + Vector3.new(seg[j][7], seg[j][8], seg[j][9]).Magnitude
+            count = count + 1
+        end
+        local avg = sum / count
+        local dist = (posOf(seg[i]) - posOf(seg[i - 1])).Magnitude
+        if dist < 30 and avg > 10 then
+            dt = math.clamp(dist / avg, dt * 0.5, dt * 1.5)
+        end
+        seg[i][1] = seg[i - 1][1] + dt
+    end
+end
+
 -- mainkan 1 jalur, true kalau sampai ujung
-local function playSegment(seg, id, label, skip)
+-- resume = lanjut dari titik terdekat (gak mundur ke awal jalur)
+local function playSegment(seg, id, label, skip, resume)
     local hum, hrp = getChar()
     if not hum then return false end
 
-    local startPos = posOf(seg[1])
+    local startIdx = resume and nearestIndex(seg, hrp.Position) or 1
+    local startPos = posOf(seg[startIdx])
     hrp.Anchored = false
     hum.PlatformStand = false
     local gap = (hrp.Position - startPos).Magnitude
-    if gap > 0.5 and gap <= 30 then
+    local offset = Vector3.zero
+    if gap <= 15 then
+        -- deket: gak usah berhenti/belok, selisihnya dilebur sambil jalan
+        offset = hrp.Position - startPos
+    elseif gap <= MAX_RUN then
         glide(startPos, id)
         if not on(id) then return false end
-    elseif gap > 30 then
+    elseif gap > MAX_RUN then
         pcall(function() LocalPlayer:RequestStreamAroundAsync(startPos, 5) end)
         if not on(id) then return false end
         hrp.CFrame = CFrame.new(startPos)
@@ -133,7 +185,7 @@ local function playSegment(seg, id, label, skip)
     local padFrom, padTo
     if skip then padFrom, padTo = findPad(seg) end
 
-    local t, i, done, dead = seg[1][1], 1, false, false
+    local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
     RunService:BindToRenderStep(BIND, Enum.RenderPriority.Input.Value + 1, function(dt)
         if done or dead or not on(id) then return end
@@ -160,7 +212,8 @@ local function playSegment(seg, id, label, skip)
 
         local a, b = seg[i], seg[i + 1]
         local k = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
-        local pos = curve(seg, i, k)
+        offset = offset * math.exp(-8 * dt)
+        local pos = curve(seg, i, k) + offset
         local look = Vector3.new(a[5], 0, a[6]):Lerp(Vector3.new(b[5], 0, b[6]), k)
         if look.Magnitude > 0.01 then
             -- badan muter pelan-pelan, gak nyentak
@@ -208,6 +261,7 @@ local function run(id)
         if not ok then return stopSelf("Data rekaman rusak") end
         if res.place ~= game.PlaceId then return stopSelf("Map beda, rekaman gak cocok") end
         record = res.segments
+        for _, seg in pairs(record) do smoothSegment(seg) end
 
         -- speed tengah (median) dari semua titik yang lagi lari
         local speeds = {}
@@ -223,21 +277,25 @@ local function run(id)
 
     local nextN = 1 -- dipakai kalau leaderstats gak ada
     local noSkip = nil -- CP yang gagal pakai Skip Pad
+    local resume = true -- baru nyala / abis mati: cari titik terdekat
     while on(id) do
         local cp = getCP()
         local n = cp and cp + 1 or nextN
 
         if not getChar() then
             setStatus("Nunggu respawn...")
+            resume = true
             task.wait(2)
         elseif n > SUMMIT_N then
             setStatus("🏠 Balik ke BC...")
             resetToBC()
             task.wait(5)
             nextN = 1
+            resume = true
         else
             local seg = record[tostring(n)]
-            local finished = playSegment(seg, id, cpName(n), noSkip ~= n)
+            local finished = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n)
+            resume = false
             if finished then
                 if waitCP(n, id) then
                     noSkip = nil
@@ -250,6 +308,7 @@ local function run(id)
                             resetToBC()
                             task.wait(5)
                             nextN = 1
+                            resume = true
                         end
                     end
                 elseif on(id) then
@@ -262,6 +321,7 @@ local function run(id)
                     end
                 end
             else
+                resume = true
                 task.wait(1) -- mati/respawn, coba lagi
             end
         end
