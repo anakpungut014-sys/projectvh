@@ -57,6 +57,7 @@ local function halt()
     pcall(function() RunService:UnbindFromRenderStep(BIND) end)
     local hum, hrp = getChar()
     if hum then
+        hum.AutoRotate = true
         hum:Move(Vector3.zero, false)
         hrp.AssemblyLinearVelocity = Vector3.zero
     end
@@ -125,18 +126,24 @@ local function nearestIndex(seg, pos)
     return 1
 end
 
--- rapiin rekaman sekali di awal: getaran posisi dibuang, jeda waktu diratain
-local function smoothSegment(seg)
-    local pos = {}
-    for i, f in ipairs(seg) do pos[i] = posOf(f) end
-    for i = 2, #seg - 1 do
-        local a, b, c = pos[i - 1], pos[i], pos[i + 1]
-        if (a - b).Magnitude < 30 and (c - b).Magnitude < 30 then
-            local p = (a + b * 2 + c) / 4
-            seg[i][2], seg[i][3], seg[i][4] = p.X, p.Y, p.Z
-        end
-    end
+-- rapiin rekaman sekali di awal:
+-- 1) jeda waktu diratain  2) disusun ulang tiap 1/30 detik  3) dihaluskan (Gaussian)
+local STEP = 1 / 30
+local SIGMA_XZ = 0.08 -- detik. makin besar makin mulus, tapi belokan makin dipotong
+local SIGMA_Y = 0.033 -- kecil aja biar lompatan gak jadi pendek
 
+local function gauss(list, i, field, sigma)
+    local r = math.min(math.ceil(sigma * 2.5), i - 1, #list - i) -- ujung tetap pas
+    local sum, total = 0, 0
+    for d = -r, r do
+        local w = math.exp(-(d * d) / (2 * sigma * sigma))
+        sum = sum + list[i + d][field] * w
+        total = total + w
+    end
+    return sum / total
+end
+
+local function smoothSegment(seg)
     local oldTime = seg[1][1]
     for i = 2, #seg do
         local dt = seg[i][1] - oldTime
@@ -153,6 +160,46 @@ local function smoothSegment(seg)
         end
         seg[i][1] = seg[i - 1][1] + dt
     end
+
+    local out = {}
+    local first = 1
+    while first <= #seg do
+        -- potong di titik teleport, biar pad gak ikut dihaluskan
+        local last = first
+        while last < #seg and (posOf(seg[last + 1]) - posOf(seg[last])).Magnitude <= 30 do
+            last = last + 1
+        end
+
+        local t0, t1 = seg[first][1], seg[last][1]
+        local n = last > first and math.max(1, math.floor((t1 - t0) / STEP + 0.5)) or 0
+        local h = n > 0 and (t1 - t0) / n or 0
+        local chunk, j = {}, first
+        for k = 0, n do
+            local t = t0 + h * k
+            while j < last - 1 and seg[j + 1][1] < t do j = j + 1 end
+            local a, b = seg[j], seg[math.min(j + 1, last)]
+            local m = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
+            local f = { t }
+            for c = 2, 9 do f[c] = a[c] + (b[c] - a[c]) * m end
+            f[10] = 0
+            chunk[k + 1] = f
+        end
+        for q = first, last do
+            if seg[q][10] == 1 then
+                local k = h > 0 and math.floor((seg[q][1] - t0) / h + 0.5) or 0
+                chunk[math.clamp(k, 0, n) + 1][10] = 1
+            end
+        end
+
+        for i, f in ipairs(chunk) do
+            local g = { f[1], gauss(chunk, i, 2, SIGMA_XZ / STEP), gauss(chunk, i, 3, SIGMA_Y / STEP),
+                gauss(chunk, i, 4, SIGMA_XZ / STEP) }
+            for c = 5, 10 do g[c] = f[c] end
+            table.insert(out, g)
+        end
+        first = last + 1
+    end
+    return out
 end
 
 -- mainkan 1 jalur, true kalau sampai ujung
@@ -187,6 +234,7 @@ local function playSegment(seg, id, label, skip, resume)
 
     local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
+    hum.AutoRotate = false -- badan cuma diputar sama skrip
     RunService:BindToRenderStep(BIND, Enum.RenderPriority.Input.Value + 1, function(dt)
         if done or dead or not on(id) then return end
         local h, root = getChar()
@@ -212,12 +260,12 @@ local function playSegment(seg, id, label, skip, resume)
 
         local a, b = seg[i], seg[i + 1]
         local k = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
-        offset = offset * math.exp(-8 * dt)
+        offset = offset * math.exp(-6 * dt)
         local pos = curve(seg, i, k) + offset
         local look = Vector3.new(a[5], 0, a[6]):Lerp(Vector3.new(b[5], 0, b[6]), k)
         if look.Magnitude > 0.01 then
             -- badan muter pelan-pelan, gak nyentak
-            smoothLook = smoothLook:Lerp(look.Unit, 1 - math.exp(-14 * dt))
+            smoothLook = smoothLook:Lerp(look.Unit, 1 - math.exp(-10 * dt))
         end
         look = smoothLook.Magnitude > 0.01 and smoothLook or root.CFrame.LookVector
         local vel = Vector3.new(a[7], a[8], a[9]):Lerp(Vector3.new(b[7], b[8], b[9]), k)
@@ -231,6 +279,7 @@ local function playSegment(seg, id, label, skip, resume)
 
     while not done and not dead and on(id) do task.wait() end
     pcall(function() RunService:UnbindFromRenderStep(BIND) end)
+    hum.AutoRotate = true
     if not done then halt() end
     return done and on(id)
 end
@@ -261,7 +310,10 @@ local function run(id)
         if not ok then return stopSelf("Data rekaman rusak") end
         if res.place ~= game.PlaceId then return stopSelf("Map beda, rekaman gak cocok") end
         record = res.segments
-        for _, seg in pairs(record) do smoothSegment(seg) end
+        for key, seg in pairs(record) do
+            record[key] = smoothSegment(seg)
+            task.wait() -- dicicil per jalur biar gak nge-freeze
+        end
 
         -- speed tengah (median) dari semua titik yang lagi lari
         local speeds = {}
