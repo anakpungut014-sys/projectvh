@@ -8649,15 +8649,23 @@ local function buildLoadingScreen(parent)
     local logo = new("CanvasGroup", {
         Position = UDim2.fromOffset(20, 18),
         Size = UDim2.fromOffset(46, 46),
-        BackgroundColor3 = WHITE,
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 6,
     }, content)
     corner(logo, 12)
+    -- gradasi ditaruh di latar terpisah: kalau di CanvasGroup, gambarnya ikut digelapkan
+    local logoBg = new("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+    }, logo)
+    corner(logoBg, 12)
     new("UIGradient", {
         Color = ColorSequence.new(Color3.fromRGB(130, 18, 34), Color3.fromRGB(26, 5, 10)),
         Rotation = 135,
-    }, logo)
+    }, logoBg)
     local logoRing = new("Frame", {
         Position = UDim2.fromOffset(20, 18),
         Size = UDim2.fromOffset(46, 46),
