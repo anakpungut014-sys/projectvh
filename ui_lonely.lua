@@ -1,5 +1,5 @@
 -- ============================================================
--- VRILZHUB UI — Mt Lonely v1.0 (AUTO-DETECT PC & MOBILE)
+-- VRILZHUB UI — Mt Lonely v1.1 (AUTO-DETECT PC & MOBILE)
 -- PC: 800x580 | Mobile: 88% x 78% viewport
 -- ============================================================
 
@@ -3908,7 +3908,7 @@ end)
     subtitle.Size = UDim2.new(0, 300, 0, 14)
     subtitle.Position = UDim2.fromOffset(IS_MOBILE and 48 or 58, IS_MOBILE and 26 or 28)
     subtitle.BackgroundTransparency = 1
-    subtitle.Text = "Mount Lonely · v1.0"
+    subtitle.Text = "Mount Lonely · v1.1"
     subtitle.TextColor3 = C.Muted
     subtitle.Font = Enum.Font.GothamSemibold
     subtitle.TextSize = IS_MOBILE and 9 or 10
@@ -4925,7 +4925,7 @@ do
     local updateCard, updateContent = makeCard(infoLeft, "📢 UPDATE INFORMATION", 2)
 
     local infoLines = {
-        "Version        : 1.0",
+        "Version        : 1.1",
         "Last Update    : 02 Nov 2026",
         "Status         : Online ✅",
         "Changelog      : Game, Name, Game",
@@ -5120,23 +5120,17 @@ do
         else notify("🚶 Auto Walk: OFF", "info") end
     end, "AutoWalk_Enabled")
 
-    local walkStatus = Instance.new("TextLabel")
-    walkStatus.Size = UDim2.new(1, 0, 0, 18)
-    walkStatus.BackgroundTransparency = 1
-    walkStatus.Text = "Status: Idle"
-    walkStatus.TextColor3 = C.Accent2
-    walkStatus.Font = Enum.Font.GothamBold
-    walkStatus.TextSize = CFG.FONT_LABEL
-    walkStatus.TextXAlignment = Enum.TextXAlignment.Left
-    walkStatus.TextTruncate = Enum.TextTruncate.AtEnd
-    walkStatus.ZIndex = 3
-    walkStatus.Parent = walkContent
-    registerTheme(walkStatus, "Accent2", "TextColor3")
+    -- speed auto walk (stud per detik)
+    Shared.AutoWalk_Speed = Shared.AutoWalk_Speed or 70
+    local speedItems = {"50.0", "60.0", "70.0", "80.0", "90.0", "100.0"}
+    makeDropdownGlobal(walkContent, speedItems, string.format("%.1f", Shared.AutoWalk_Speed), function(item)
+        Shared.AutoWalk_Speed = tonumber(item)
+        notify("⚡ Walk Speed: " .. item, "info")
+    end)
 
     task.spawn(function()
-        while walkStatus.Parent do
+        while walkContent.Parent do
             task.wait(0.3)
-            walkStatus.Text = "Status: " .. tostring(Shared.AutoWalk_Status or "Idle")
             local want = Shared.AutoWalk_Enabled == true
             if walkToggle.get() ~= want then walkToggle.set(want) end
         end
@@ -8489,7 +8483,7 @@ local function buildLoadingScreen(parent)
     corner(ver, 7)
     local verStroke = stroke(ver, C.Gold, 1, 0.6)
     local verLbl = label(ver, {
-        Size = UDim2.fromScale(1, 1), Text = "v1.0", TextColor3 = WHITE,
+        Size = UDim2.fromScale(1, 1), Text = "v1.1", TextColor3 = WHITE,
         Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 7,
     })
     shimmer(verLbl, C.Text, C.Gold, 0.8)
@@ -9940,7 +9934,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     label(card, {
         Position = UDim2.fromOffset(RX, 270),
         Size = UDim2.fromOffset(RW, 12),
-        Text = "VRILZHUB  •  Mount Lonely  •  v1.0",
+        Text = "VRILZHUB  •  Mount Lonely  •  v1.1",
         TextColor3 = Color3.fromRGB(120, 92, 98),
         Font = Enum.Font.GothamMedium,
         TextSize = 9,
