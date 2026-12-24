@@ -67,6 +67,39 @@ local function findPad(seg)
     return nil
 end
 
+-- kurva halus lewat 4 titik (Catmull-Rom), biar belokan gak patah
+local function curve(seg, i, k)
+    local p1, p2 = posOf(seg[i]), posOf(seg[i + 1])
+    if (p2 - p1).Magnitude > 30 then return p1 end -- teleport
+    local p0 = seg[i - 1] and posOf(seg[i - 1]) or p1
+    local p3 = seg[i + 2] and posOf(seg[i + 2]) or p2
+    if (p0 - p1).Magnitude > 30 then p0 = p1 end
+    if (p3 - p2).Magnitude > 30 then p3 = p2 end
+    local k2, k3 = k * k, k * k * k
+    return (p1 * 2 + (p2 - p0) * k + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * k2
+        + (p1 * 3 - p0 - p2 * 3 + p3) * k3) * 0.5
+end
+
+-- jarak dekat antar jalur: lari ke titik awal, bukan loncat
+local function glide(target, id)
+    local hum, hrp = getChar()
+    if not hum then return end
+    local from = hrp.Position
+    local dist = (target - from).Magnitude
+    local dur, t = dist / 55, 0
+    local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+    while t < dur and on(id) do
+        t = t + RunService.RenderStepped:Wait()
+        local h, root = getChar()
+        if h ~= hum then return end
+        local pos = from:Lerp(target, math.min(t / dur, 1))
+        local face = flat.Magnitude > 0.1 and flat.Unit or root.CFrame.LookVector
+        root.CFrame = CFrame.lookAt(pos, pos + face)
+        root.AssemblyLinearVelocity = (target - from).Unit * 55
+        h:Move(face, false)
+    end
+end
+
 -- mainkan 1 jalur, true kalau sampai ujung
 local function playSegment(seg, id, label, skip)
     local hum, hrp = getChar()
@@ -75,7 +108,11 @@ local function playSegment(seg, id, label, skip)
     local startPos = posOf(seg[1])
     hrp.Anchored = false
     hum.PlatformStand = false
-    if (hrp.Position - startPos).Magnitude > 4 then
+    local gap = (hrp.Position - startPos).Magnitude
+    if gap > 0.5 and gap <= 30 then
+        glide(startPos, id)
+        if not on(id) then return false end
+    elseif gap > 30 then
         pcall(function() LocalPlayer:RequestStreamAroundAsync(startPos, 5) end)
         if not on(id) then return false end
         hrp.CFrame = CFrame.new(startPos)
@@ -88,11 +125,13 @@ local function playSegment(seg, id, label, skip)
     if skip then padFrom, padTo = findPad(seg) end
 
     local t, i, done, dead = seg[1][1], 1, false, false
+    local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
     RunService:BindToRenderStep(BIND, Enum.RenderPriority.Input.Value + 1, function(dt)
         if done or dead or not on(id) then return end
         local h, root = getChar()
         if h ~= hum then dead = true return end
 
+        dt = math.min(dt, 0.1) -- FPS drop jangan bikin loncat
         t = t + dt
         while i < #seg and seg[i + 1][1] <= t do
             i = i + 1
@@ -106,16 +145,18 @@ local function playSegment(seg, id, label, skip)
         end
         if i >= #seg then
             done = true
-            h:Move(Vector3.zero, false)
             return
         end
 
         local a, b = seg[i], seg[i + 1]
         local k = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
-        local pa, pb = posOf(a), posOf(b)
-        local pos = (pb - pa).Magnitude > 30 and pa or pa:Lerp(pb, k)
+        local pos = curve(seg, i, k)
         local look = Vector3.new(a[5], 0, a[6]):Lerp(Vector3.new(b[5], 0, b[6]), k)
-        if look.Magnitude < 0.01 then look = root.CFrame.LookVector end
+        if look.Magnitude > 0.01 then
+            -- badan muter pelan-pelan, gak nyentak
+            smoothLook = smoothLook:Lerp(look.Unit, 1 - math.exp(-14 * dt))
+        end
+        look = smoothLook.Magnitude > 0.01 and smoothLook or root.CFrame.LookVector
         local vel = Vector3.new(a[7], a[8], a[9]):Lerp(Vector3.new(b[7], b[8], b[9]), k)
 
         root.CFrame = CFrame.lookAt(pos, pos + look)
@@ -126,7 +167,8 @@ local function playSegment(seg, id, label, skip)
     end)
 
     while not done and not dead and on(id) do task.wait() end
-    halt()
+    pcall(function() RunService:UnbindFromRenderStep(BIND) end)
+    if not done then halt() end
     return done and on(id)
 end
 
@@ -180,6 +222,7 @@ local function run(id)
                     noSkip = nil
                     nextN = n + 1
                     if n >= SUMMIT_N and on(id) then
+                        halt()
                         setStatus("⭐ Summit!")
                         task.wait(3)
                         if on(id) then
@@ -193,6 +236,7 @@ local function run(id)
                     if noSkip ~= n and findPad(seg) then
                         noSkip = n
                     else
+                        halt()
                         return stopSelf(cpName(n) .. " gak kedaftar")
                     end
                 end
