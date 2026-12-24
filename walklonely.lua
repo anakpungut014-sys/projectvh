@@ -53,7 +53,12 @@ end
 
 local function posOf(f) return Vector3.new(f[2], f[3], f[4]) end
 
+-- speed yang lagi dipakai: naik/turun bertahap ke pilihan UI biar gak nyentak
+local curRate = 1
+local ACCEL = 3 -- makin besar makin cepat nyampe ke speed pilihan
+
 local function halt()
+    curRate = 1
     pcall(function() RunService:UnbindFromRenderStep(BIND) end)
     local hum, hrp = getChar()
     if hum then
@@ -114,6 +119,7 @@ local function glide(target, id)
         root.AssemblyLinearVelocity = (target - from).Unit * speed
         h:Move(face, false)
     end
+    curRate = getRate() -- lari ke titik awal udah di speed penuh, jangan pelan lagi
 end
 
 -- titik jalur paling dekat sama posisi sekarang, pilih yang paling depan
@@ -259,7 +265,8 @@ local function playSegment(seg, id, label, skip, resume)
         if h ~= hum then dead = true return end
 
         dt = math.min(dt, 0.1) -- FPS drop jangan bikin loncat
-        local rate = getRate()
+        curRate = curRate + (getRate() - curRate) * (1 - math.exp(-ACCEL * dt))
+        local rate = curRate
         t = t + dt * rate
         while i < #seg and seg[i + 1][1] <= t do
             i = i + 1
@@ -283,7 +290,8 @@ local function playSegment(seg, id, label, skip, resume)
         local look = Vector3.new(a[5], 0, a[6]):Lerp(Vector3.new(b[5], 0, b[6]), k)
         if look.Magnitude > 0.01 then
             -- badan muter pelan-pelan, gak nyentak
-            smoothLook = smoothLook:Lerp(look.Unit, 1 - math.exp(-10 * dt))
+            -- makin kencang, badan muternya ikut makin cepat
+            smoothLook = smoothLook:Lerp(look.Unit, 1 - math.exp(-10 * math.max(1, rate) * dt))
         end
         look = smoothLook.Magnitude > 0.01 and smoothLook or root.CFrame.LookVector
         local vel = Vector3.new(a[7], a[8], a[9]):Lerp(Vector3.new(b[7], b[8], b[9]), k)
