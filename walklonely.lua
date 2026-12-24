@@ -99,12 +99,17 @@ local function glide(target, id)
     local speed = baseSpeed * getRate()
     local dur, t = dist / speed, 0
     local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+    local look = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
     while t < dur and on(id) do
-        t = t + RunService.RenderStepped:Wait()
+        local dt = RunService.RenderStepped:Wait()
+        t = t + dt
         local h, root = getChar()
         if h ~= hum then return end
         local pos = from:Lerp(target, math.min(t / dur, 1))
-        local face = flat.Magnitude > 0.1 and flat.Unit or root.CFrame.LookVector
+        if flat.Magnitude > 0.1 then
+            look = look:Lerp(flat.Unit, 1 - math.exp(-10 * math.min(dt, 0.1)))
+        end
+        local face = look.Magnitude > 0.01 and look.Unit or root.CFrame.LookVector
         root.CFrame = CFrame.lookAt(pos, pos + face)
         root.AssemblyLinearVelocity = (target - from).Unit * speed
         h:Move(face, false)
@@ -181,6 +186,18 @@ local function smoothSegment(seg)
             local m = math.clamp((t - a[1]) / math.max(b[1] - a[1], 0.001), 0, 1)
             local f = { t }
             for c = 2, 9 do f[c] = a[c] + (b[c] - a[c]) * m end
+            -- X dan Z pakai kurva Hermite biar belokan gak patah (Y tetap, biar lompatan sama)
+            local p, q = seg[math.max(j - 1, first)], seg[math.min(j + 2, last)]
+            local span = b[1] - a[1]
+            if span > 0.001 then
+                local m2, m3 = m * m, m * m * m
+                for _, c in ipairs({ 2, 4 }) do
+                    local va = (b[c] - p[c]) / math.max(b[1] - p[1], 0.001) * span
+                    local vb = (q[c] - a[c]) / math.max(q[1] - a[1], 0.001) * span
+                    f[c] = (2 * m3 - 3 * m2 + 1) * a[c] + (m3 - 2 * m2 + m) * va
+                        + (-2 * m3 + 3 * m2) * b[c] + (m3 - m2) * vb
+                end
+            end
             f[10] = 0
             chunk[k + 1] = f
         end
@@ -195,6 +212,7 @@ local function smoothSegment(seg)
             local g = { f[1], gauss(chunk, i, 2, SIGMA_XZ / STEP), gauss(chunk, i, 3, SIGMA_Y / STEP),
                 gauss(chunk, i, 4, SIGMA_XZ / STEP) }
             for c = 5, 10 do g[c] = f[c] end
+            for _, c in ipairs({ 5, 6, 7, 9 }) do g[c] = gauss(chunk, i, c, SIGMA_XZ / STEP) end
             table.insert(out, g)
         end
         first = last + 1
