@@ -80,7 +80,49 @@ local UI_CONFIG = {
 -- ====== KEY SYSTEM URL (dipindah ke atas biar ChatClient bisa akses) ======
 local KEY_SYSTEM_URL = "https://key-system.vrilzwops.workers.dev"
 -- ⭐ Logo loading screen (sama dengan UI Soreya)
-local VH_AVATAR = "https://raw.githubusercontent.com/vrilz-bot-exploit/vrilzhub/main/WhatsApp%20Image%202026-10-16%20at%2018.56.22.jpeg"
+-- logo = ikon server Discord (diambil langsung dari Discord, ikut berubah kalau ikon server diganti)
+local VH_AVATAR = ""
+pcall(function()
+    local raw = game:HttpGet("https://discord.com/api/v10/invites/GaND358H3y")
+    local data = game:GetService("HttpService"):JSONDecode(raw)
+    local g = data and data.guild
+    if g and g.id and type(g.icon) == "string" then
+        VH_AVATAR = "https://cdn.discordapp.com/icons/" .. g.id .. "/" .. g.icon .. ".png?size=256"
+    end
+end)
+
+function VH_LogoAsset()
+    if VH_AVATAR == "" or not (writefile and isfile and getcustomasset) then return nil end
+    local ok, result = pcall(function()
+        local fname = "vh_logo_" .. (VH_AVATAR:match("/([%w_]+)%.png") or "x") .. ".png"
+        if not isfile(fname) then
+            local data = game:HttpGet(VH_AVATAR)
+            if type(data) ~= "string" or #data < 100 then return nil end
+            writefile(fname, data)
+        end
+        return getcustomasset(fname)
+    end)
+    if ok then return result end
+end
+
+-- pasang logo memenuhi parent; teks "VH" lama disembunyikan kalau gambar berhasil dimuat
+function VH_ApplyLogo(parent, zindex, radius, hide)
+    task.spawn(function()
+        local asset = VH_LogoAsset()
+        if not asset or not parent.Parent then return end
+        local img = Instance.new("ImageLabel")
+        img.Name = "VHLogoImage"
+        img.Size = UDim2.fromScale(1, 1)
+        img.BackgroundTransparency = 1
+        img.Image = asset
+        img.ZIndex = zindex
+        img.Parent = parent
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, radius)
+        c.Parent = img
+        for _, o in ipairs(hide) do o.Visible = false end
+    end)
+end
 
 local CFG = IS_MOBILE and UI_CONFIG.MOBILE or UI_CONFIG.PC
 
@@ -3858,6 +3900,7 @@ vhFace.TextStrokeTransparency = 0
 vhFace.ZIndex = 14
 vhFace.Parent = logoHolder
 registerTheme(vhFace, "Accent", "TextStrokeColor3")  -- ⭐ TAMBAH INI
+VH_ApplyLogo(logoHolder, 14, 8, { vhShadow, vhDepth, vhFace })
 
 -- ⚡ EFEK PETIR MERAH ⚡
 local lightningHolder = Instance.new("Frame")
@@ -4276,6 +4319,8 @@ end)
     vhFace.ZIndex = 403
     vhFace.Parent = openBtn
     registerTheme(vhFace, "Accent", "TextStrokeColor3")
+
+    VH_ApplyLogo(openBtn, 403, 16, { vhShadow, vhDepth, vhFace })
 
         local lightningLoopThread = nil -- ⚡ Variabel buat nyimpen thread loop
 
@@ -4978,12 +5023,12 @@ do
 
     -- ⭐ Discord card (kanan bawah)
     local discordCard, discordContent = makeCard(infoRight, "💬 JOIN DISCORD", 2)
-    local DISCORD_LINK = "https://discord.gg/psWhrYWbq"
+    local DISCORD_LINK = "https://discord.gg/GaND358H3y"
 
     local discordLinkLbl = Instance.new("TextLabel")
     discordLinkLbl.Size = UDim2.new(1, 0, 0, 18)
     discordLinkLbl.BackgroundTransparency = 1
-    discordLinkLbl.Text = "discord.gg/psWhrYWbq"
+    discordLinkLbl.Text = "discord.gg/GaND358H3y"
     discordLinkLbl.TextColor3 = C.Accent
     discordLinkLbl.Font = Enum.Font.GothamBold
     discordLinkLbl.TextSize = CFG.FONT_LABEL
@@ -8648,7 +8693,7 @@ local function buildLoadingScreen(parent)
     task.spawn(function()
         if type(VH_AVATAR) ~= "string" or VH_AVATAR == "" then return end
         if not (writefile and isfile and getcustomasset) then return end
-        local fname = "vh_loading_logo.jpg"
+        local fname = "vh_loading_logo_" .. (VH_AVATAR:match("/([%w_]+)%.png") or "x") .. ".png"
         local okE, exists = pcall(isfile, fname)
         if not (okE and exists) then
             local okG, c = pcall(function() return game:HttpGet(VH_AVATAR) end)
@@ -9229,7 +9274,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
     -- LINK (SAMA PERSIS)
     local LINKS = {
         GetKey  = KEY_SYSTEM_URL,
-        Discord = "https://discord.gg/psWhrYWbq",
+        Discord = "https://discord.gg/GaND358H3y",
     }
 
     local T = {
@@ -10142,7 +10187,7 @@ function ArqelUI.ShowKeyWindow(onSuccess)
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -12, 0, 0),
             Size = UDim2.new(0.5, -16, 1, 0),
-            Text = "discord.gg/psWhrYWbq",
+            Text = "discord.gg/GaND358H3y",
             TextColor3 = T.Discord,
             Font = Enum.Font.GothamMedium,
             TextSize = 9,
@@ -10846,6 +10891,7 @@ task.spawn(function()
         writefile("vrilz_logo_v1.png", decode64(LOGO_B64))
         logoId = asset("vrilz_logo_v1.png")
     end)
+    logoId = VH_LogoAsset() or logoId
 
     local function show(a)
         close(false)
