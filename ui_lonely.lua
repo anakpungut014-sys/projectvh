@@ -5318,11 +5318,18 @@ do
     -- speed auto walk (stud per detik)
     Shared.AutoWalk_Speed = Shared.AutoWalk_Speed or 70
     local speedItems = {"50.0", "60.0", "70.0", "80.0", "90.0", "100.0", "110.0", "120.0"}
-    makeDropdownGlobal(walkContent, speedItems, string.format("%.1f", Shared.AutoWalk_Speed), function(item)
+    local walkSpeedDrop = makeDropdownGlobal(walkContent, speedItems, string.format("%.1f", Shared.AutoWalk_Speed), function(item)
         Shared.AutoWalk_Speed = tonumber(item)
         notify("⚡ Walk Speed: " .. item, "info")
     end)
 
+    -- Auto Summit nyala = dropdown Auto Walk ikut disembunyiin
+    task.spawn(function()
+        while walkSpeedDrop.Parent do
+            task.wait(0.2)
+            walkSpeedDrop.Visible = Shared.AutoSummit_Enabled ~= true
+        end
+    end)
 end
 
 -- TAB AUTO FISH
