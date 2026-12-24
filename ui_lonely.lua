@@ -5368,7 +5368,6 @@ do
     loCorner.Parent = lockOverlay
 
     -- ═══════════ BANNER KUNCI (kompak, 1 baris) ═══════════
-    local GOLD = Color3.fromRGB(255, 205, 120)
     local CRIMSON = Color3.fromRGB(235, 40, 55)
 
     local lockPanel = Instance.new("Frame")
@@ -5395,7 +5394,7 @@ do
     lpGrad.Parent = lockPanel
 
     local lpStroke = Instance.new("UIStroke")
-    lpStroke.Color = GOLD
+    lpStroke.Color = CRIMSON
     lpStroke.Thickness = 1.2
     lpStroke.Transparency = 0.35
     lpStroke.Parent = lockPanel
@@ -5427,7 +5426,7 @@ do
     ihGrad.Color = ColorSequence.new(Color3.fromRGB(255, 80, 95), Color3.fromRGB(120, 10, 24))
     ihGrad.Parent = iconHolder
     local ihStroke = Instance.new("UIStroke")
-    ihStroke.Color = GOLD
+    ihStroke.Color = CRIMSON
     ihStroke.Thickness = 1.2
     ihStroke.Transparency = 0.25
     ihStroke.Parent = iconHolder
@@ -5458,7 +5457,7 @@ do
     lbCorner.Parent = lockBody
     local lbGrad = Instance.new("UIGradient")
     lbGrad.Rotation = 90
-    lbGrad.Color = ColorSequence.new(Color3.fromRGB(255, 232, 170), Color3.fromRGB(230, 160, 60))
+    lbGrad.Color = ColorSequence.new(Color3.fromRGB(255, 244, 245), Color3.fromRGB(255, 180, 188))
     lbGrad.Parent = lockBody
 
     -- teks
@@ -5466,16 +5465,16 @@ do
     lockTitle.Position = UDim2.fromOffset(42, 5)
     lockTitle.Size = UDim2.new(1, -50, 0, 16)
     lockTitle.BackgroundTransparency = 1
-    lockTitle.Text = "EQUIP YOUR BEST ROD"
+    lockTitle.Text = "Equip your best rod"
     lockTitle.TextColor3 = Color3.fromRGB(255, 244, 245)
-    lockTitle.Font = Enum.Font.GothamBlack
+    lockTitle.Font = Enum.Font.GothamMedium
     lockTitle.TextSize = CFG.FONT_MUTED
     lockTitle.TextXAlignment = Enum.TextXAlignment.Left
     lockTitle.TextTruncate = Enum.TextTruncate.AtEnd
     lockTitle.ZIndex = 6
     lockTitle.Parent = lockPanel
     local ltGrad = Instance.new("UIGradient")
-    ltGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+    ltGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 150, 160))
     ltGrad.Rotation = 0
     ltGrad.Parent = lockTitle
 
@@ -5485,7 +5484,7 @@ do
     lockSub.BackgroundTransparency = 1
     lockSub.Text = "Hold your rod to unlock Auto Fish"
     lockSub.TextColor3 = Color3.fromRGB(190, 160, 166)
-    lockSub.Font = Enum.Font.GothamSemibold
+    lockSub.Font = Enum.Font.Gotham
     lockSub.TextSize = 9
     lockSub.TextXAlignment = Enum.TextXAlignment.Left
     lockSub.TextTruncate = Enum.TextTruncate.AtEnd
@@ -5493,27 +5492,51 @@ do
     lockSub.Parent = lockPanel
 
     -- strip "unlocked" (muncul kalau rod sudah dipegang)
-    local unlockStrip = Instance.new("TextLabel")
-    unlockStrip.Size = UDim2.new(1, 0, 0, 28)
-    unlockStrip.BackgroundColor3 = Color3.fromRGB(10, 40, 26)
-    unlockStrip.BackgroundTransparency = 0.15
+    local unlockStrip = Instance.new("Frame")
+    unlockStrip.Size = UDim2.new(1, 0, 0, 30)
+    unlockStrip.BackgroundColor3 = Color3.new(1, 1, 1)
     unlockStrip.BorderSizePixel = 0
-    unlockStrip.Text = "✓  ROD DETECTED"
-    unlockStrip.TextColor3 = Color3.fromRGB(110, 240, 170)
-    unlockStrip.Font = Enum.Font.GothamBlack
-    unlockStrip.TextSize = CFG.FONT_MUTED
     unlockStrip.LayoutOrder = 3
     unlockStrip.Visible = false
     unlockStrip.ZIndex = 3
     unlockStrip.Parent = fishContent
     local usCorner = Instance.new("UICorner")
-    usCorner.CornerRadius = UDim.new(0, 8)
+    usCorner.CornerRadius = UDim.new(0, 10)
     usCorner.Parent = unlockStrip
+    local usGrad = Instance.new("UIGradient")
+    usGrad.Rotation = 125
+    usGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 8, 16)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(26, 7, 13)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 3, 6)),
+    })
+    usGrad.Parent = unlockStrip
     local usStroke = Instance.new("UIStroke")
-    usStroke.Color = Color3.fromRGB(70, 225, 135)
+    usStroke.Color = Color3.fromRGB(255, 70, 85)
     usStroke.Thickness = 1
-    usStroke.Transparency = 0.45
+    usStroke.Transparency = 0.5
     usStroke.Parent = unlockStrip
+    local usDot = Instance.new("Frame")
+    usDot.Size = UDim2.fromOffset(6, 6)
+    usDot.Position = UDim2.new(0, 12, 0.5, -3)
+    usDot.BackgroundColor3 = Color3.fromRGB(255, 70, 85)
+    usDot.BorderSizePixel = 0
+    usDot.ZIndex = 4
+    usDot.Parent = unlockStrip
+    local udCorner = Instance.new("UICorner")
+    udCorner.CornerRadius = UDim.new(1, 0)
+    udCorner.Parent = usDot
+    local usText = Instance.new("TextLabel")
+    usText.Position = UDim2.fromOffset(26, 0)
+    usText.Size = UDim2.new(1, -34, 1, 0)
+    usText.BackgroundTransparency = 1
+    usText.Text = "Rod detected"
+    usText.TextColor3 = Color3.fromRGB(255, 228, 232)
+    usText.Font = Enum.Font.Gotham
+    usText.TextSize = CFG.FONT_MUTED
+    usText.TextXAlignment = Enum.TextXAlignment.Left
+    usText.ZIndex = 4
+    usText.Parent = unlockStrip
 
     -- status
     local fishStatus = Instance.new("TextLabel")
@@ -5521,7 +5544,7 @@ do
     fishStatus.BackgroundTransparency = 1
     fishStatus.Text = "Status: Locked (no rod)"
     fishStatus.TextColor3 = C.Accent2
-    fishStatus.Font = Enum.Font.GothamBold
+    fishStatus.Font = Enum.Font.Gotham
     fishStatus.TextSize = CFG.FONT_LABEL
     fishStatus.TextXAlignment = Enum.TextXAlignment.Left
     fishStatus.TextTruncate = Enum.TextTruncate.AtEnd
