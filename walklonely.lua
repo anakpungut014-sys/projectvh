@@ -235,6 +235,7 @@ local function playSegment(seg, id, label, skip, resume)
     local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
     hum.AutoRotate = false -- badan cuma diputar sama skrip
+    local jumpVel = nil
     RunService:BindToRenderStep(BIND, Enum.RenderPriority.Input.Value + 1, function(dt)
         if done or dead or not on(id) then return end
         local h, root = getChar()
@@ -245,7 +246,13 @@ local function playSegment(seg, id, label, skip, resume)
         t = t + dt * rate
         while i < #seg and seg[i + 1][1] <= t do
             i = i + 1
-            if seg[i][10] == 1 then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+            if seg[i][10] == 1 then
+                h:ChangeState(Enum.HumanoidStateType.Jumping)
+                -- kecepatan lompat diambil dari rekaman
+                local up = 0
+                for j = i, math.min(i + 3, #seg) do up = math.max(up, seg[j][8]) end
+                jumpVel = up
+            end
         end
         if padTo and i >= padFrom and i < padTo then
             i, t = padTo, seg[padTo][1]
@@ -270,8 +277,19 @@ local function playSegment(seg, id, label, skip, resume)
         look = smoothLook.Magnitude > 0.01 and smoothLook or root.CFrame.LookVector
         local vel = Vector3.new(a[7], a[8], a[9]):Lerp(Vector3.new(b[7], b[8], b[9]), k)
 
-        root.CFrame = CFrame.lookAt(pos, pos + look)
-        root.AssemblyLinearVelocity = vel * rate
+        -- naik-turun diurus fisika game, skrip cuma ngatur kiri-kanan + lompat
+        local err = pos - root.Position
+        local side = Vector3.new(err.X, 0, err.Z)
+        if side.Magnitude > 15 or err.Y > 12 then
+            -- jatuh atau melenceng jauh: balikin ke jalur
+            root.CFrame = CFrame.new(pos + Vector3.new(0, 1, 0))
+            root.AssemblyLinearVelocity = vel * rate
+        else
+            local vy = jumpVel or root.AssemblyLinearVelocity.Y
+            root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+            root.AssemblyLinearVelocity = Vector3.new(vel.X * rate + side.X * 8, vy, vel.Z * rate + side.Z * 8)
+        end
+        jumpVel = nil
         local flat = Vector3.new(vel.X, 0, vel.Z)
         h:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
         setStatus(string.format("▶️ Ke %s | %d%%", label, math.floor(i / #seg * 100)))
