@@ -5036,16 +5036,211 @@ end
 
 -- TAB AUTO SUMMIT
 do
+    -- toggle yang bisa dikunci (tampilan gembok sama kayak Auto Fish)
+    local function makeLockedToggle(content, text, callback, sharedKey, otherKey, title, subtitle)
+        local holder = Instance.new("Frame")
+        holder.Size = UDim2.new(1, 0, 0, CFG.TOGGLE_H)
+        holder.BackgroundTransparency = 1
+        holder.ZIndex = 3
+        holder.Parent = content
+
+        local toggle = makeToggle(holder, text, false, callback, sharedKey)
+
+        local lockOverlay = Instance.new("TextButton")
+        lockOverlay.Size = UDim2.new(1, 0, 1, 0)
+        lockOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        lockOverlay.BackgroundTransparency = 0.55
+        lockOverlay.BorderSizePixel = 0
+        lockOverlay.Text = ""
+        lockOverlay.AutoButtonColor = false
+        lockOverlay.ZIndex = 30
+        lockOverlay.Visible = false
+        lockOverlay.Parent = holder
+        local loCorner = Instance.new("UICorner")
+        loCorner.CornerRadius = UDim.new(0, 8)
+        loCorner.Parent = lockOverlay
+
+        -- ═══════════ BANNER KUNCI (kompak, 1 baris) ═══════════
+        local GOLD = Color3.fromRGB(255, 205, 120)
+        local CRIMSON = Color3.fromRGB(235, 40, 55)
+
+        local lockPanel = Instance.new("Frame")
+        lockPanel.Name = "ModeLockPanel"
+        lockPanel.Size = UDim2.new(1, 0, 0, 40)
+        lockPanel.BackgroundColor3 = Color3.new(1, 1, 1)
+        lockPanel.BorderSizePixel = 0
+        lockPanel.ClipsDescendants = true
+        lockPanel.ZIndex = 3
+        lockPanel.Parent = content
+
+        local lpCorner = Instance.new("UICorner")
+        lpCorner.CornerRadius = UDim.new(0, 10)
+        lpCorner.Parent = lockPanel
+
+        local lpGrad = Instance.new("UIGradient")
+        lpGrad.Rotation = 125
+        lpGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 12, 24)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(26, 7, 13)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 3, 6)),
+        })
+        lpGrad.Parent = lockPanel
+
+        local lpStroke = Instance.new("UIStroke")
+        lpStroke.Color = GOLD
+        lpStroke.Thickness = 1.2
+        lpStroke.Transparency = 0.35
+        lpStroke.Parent = lockPanel
+
+        -- kilau lewat
+        local lpShine = Instance.new("Frame")
+        lpShine.Size = UDim2.new(0, 24, 2, 0)
+        lpShine.Position = UDim2.new(-0.3, 0, -0.5, 0)
+        lpShine.Rotation = 22
+        lpShine.BackgroundColor3 = Color3.new(1, 1, 1)
+        lpShine.BackgroundTransparency = 0.92
+        lpShine.BorderSizePixel = 0
+        lpShine.ZIndex = 4
+        lpShine.Parent = lockPanel
+
+        -- ikon gembok kecil (digambar dari frame)
+        local iconHolder = Instance.new("Frame")
+        iconHolder.Size = UDim2.fromOffset(26, 26)
+        iconHolder.Position = UDim2.fromOffset(8, 7)
+        iconHolder.BackgroundColor3 = Color3.new(1, 1, 1)
+        iconHolder.BorderSizePixel = 0
+        iconHolder.ZIndex = 6
+        iconHolder.Parent = lockPanel
+        local ihCorner = Instance.new("UICorner")
+        ihCorner.CornerRadius = UDim.new(1, 0)
+        ihCorner.Parent = iconHolder
+        local ihGrad = Instance.new("UIGradient")
+        ihGrad.Rotation = 135
+        ihGrad.Color = ColorSequence.new(Color3.fromRGB(255, 80, 95), Color3.fromRGB(120, 10, 24))
+        ihGrad.Parent = iconHolder
+        local ihStroke = Instance.new("UIStroke")
+        ihStroke.Color = GOLD
+        ihStroke.Thickness = 1.2
+        ihStroke.Transparency = 0.25
+        ihStroke.Parent = iconHolder
+
+        local shackle = Instance.new("Frame")
+        shackle.Size = UDim2.fromOffset(10, 10)
+        shackle.Position = UDim2.fromOffset(8, 4)
+        shackle.BackgroundTransparency = 1
+        shackle.ZIndex = 7
+        shackle.Parent = iconHolder
+        local shCorner = Instance.new("UICorner")
+        shCorner.CornerRadius = UDim.new(0, 5)
+        shCorner.Parent = shackle
+        local shStroke = Instance.new("UIStroke")
+        shStroke.Color = Color3.fromRGB(255, 244, 245)
+        shStroke.Thickness = 2
+        shStroke.Parent = shackle
+
+        local lockBody = Instance.new("Frame")
+        lockBody.Size = UDim2.fromOffset(14, 9)
+        lockBody.Position = UDim2.fromOffset(6, 12)
+        lockBody.BackgroundColor3 = Color3.new(1, 1, 1)
+        lockBody.BorderSizePixel = 0
+        lockBody.ZIndex = 8
+        lockBody.Parent = iconHolder
+        local lbCorner = Instance.new("UICorner")
+        lbCorner.CornerRadius = UDim.new(0, 3)
+        lbCorner.Parent = lockBody
+        local lbGrad = Instance.new("UIGradient")
+        lbGrad.Rotation = 90
+        lbGrad.Color = ColorSequence.new(Color3.fromRGB(255, 232, 170), Color3.fromRGB(230, 160, 60))
+        lbGrad.Parent = lockBody
+
+        -- teks
+        local lockTitle = Instance.new("TextLabel")
+        lockTitle.Position = UDim2.fromOffset(42, 5)
+        lockTitle.Size = UDim2.new(1, -50, 0, 16)
+        lockTitle.BackgroundTransparency = 1
+        lockTitle.Text = title
+        lockTitle.TextColor3 = Color3.fromRGB(255, 244, 245)
+        lockTitle.Font = Enum.Font.GothamBlack
+        lockTitle.TextSize = CFG.FONT_MUTED
+        lockTitle.TextXAlignment = Enum.TextXAlignment.Left
+        lockTitle.TextTruncate = Enum.TextTruncate.AtEnd
+        lockTitle.ZIndex = 6
+        lockTitle.Parent = lockPanel
+        local ltGrad = Instance.new("UIGradient")
+        ltGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+        ltGrad.Rotation = 0
+        ltGrad.Parent = lockTitle
+
+        local lockSub = Instance.new("TextLabel")
+        lockSub.Position = UDim2.fromOffset(42, 21)
+        lockSub.Size = UDim2.new(1, -50, 0, 13)
+        lockSub.BackgroundTransparency = 1
+        lockSub.Text = subtitle
+        lockSub.TextColor3 = Color3.fromRGB(190, 160, 166)
+        lockSub.Font = Enum.Font.GothamSemibold
+        lockSub.TextSize = 9
+        lockSub.TextXAlignment = Enum.TextXAlignment.Left
+        lockSub.TextTruncate = Enum.TextTruncate.AtEnd
+        lockSub.ZIndex = 6
+        lockSub.Parent = lockPanel
+
+        -- animasi: border berdenyut + kilau lewat
+        task.spawn(function()
+            while lockPanel.Parent do
+                if lockPanel.Visible then
+                    TweenService:Create(lpStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {Transparency = 0.7}):Play()
+                    task.wait(1.1)
+                    TweenService:Create(lpStroke, TweenInfo.new(1.1, Enum.EasingStyle.Sine), {Transparency = 0.3}):Play()
+                    task.wait(1.1)
+                else
+                    task.wait(0.5)
+                end
+            end
+        end)
+        task.spawn(function()
+            while lockPanel.Parent do
+                task.wait(3)
+                if lockPanel.Visible then
+                    lpShine.Position = UDim2.new(-0.3, 0, -0.5, 0)
+                    TweenService:Create(lpShine, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {
+                        Position = UDim2.new(1.2, 0, -0.5, 0),
+                    }):Play()
+                end
+            end
+        end)
+
+        lockPanel.Visible = false
+
+        local lastWarn = 0
+        lockOverlay.MouseButton1Click:Connect(function()
+            if os.clock() - lastWarn > 1.5 then
+                lastWarn = os.clock()
+                notify("🔒 " .. subtitle, "warning")
+            end
+        end)
+
+        task.spawn(function()
+            while holder.Parent do
+                task.wait(0.2)
+                local locked = Shared[otherKey] == true
+                lockOverlay.Visible = locked
+                lockPanel.Visible = locked
+                local want = Shared[sharedKey] == true
+                if toggle.get() ~= want then toggle.set(want) end
+            end
+        end)
+    end
+
     local sumPage, sumLeft, sumRight = createTwoColumnPage("AutoSummit")
     pages.AutoSummit = sumPage
 
     local sumCard, sumContent = makeCard(sumLeft, "🏔️ AUTO SUMMIT", 1)
 
-    makeToggle(sumContent, "Auto Summit", false, function(v)
+    makeLockedToggle(sumContent, "Auto Summit", function(v)
         Shared.AutoSummit_Enabled = v
         if v then notify("🏔️ Auto Summit: ON", "success")
         else notify("🏔️ Auto Summit: OFF", "info") end
-    end, "AutoSummit_Enabled")
+    end, "AutoSummit_Enabled", "AutoWalk_Enabled", "AUTO SUMMIT TERKUNCI", "Matikan Auto Walk dulu")
 
     makeDropdownGlobal(sumContent, {"Low", "Medium", "High"}, Shared.AutoSummit_Speed or "Medium", function(item)
         Shared.AutoSummit_Speed = item
@@ -5063,19 +5258,6 @@ do
         notify("📍 Mulai dari CP " .. n, "info")
     end)
 
-    local sumStatus = Instance.new("TextLabel")
-    sumStatus.Size = UDim2.new(1, 0, 0, 18)
-    sumStatus.BackgroundTransparency = 1
-    sumStatus.Text = "Status: Idle"
-    sumStatus.TextColor3 = C.Accent2
-    sumStatus.Font = Enum.Font.GothamBold
-    sumStatus.TextSize = CFG.FONT_LABEL
-    sumStatus.TextXAlignment = Enum.TextXAlignment.Left
-    sumStatus.TextTruncate = Enum.TextTruncate.AtEnd
-    sumStatus.ZIndex = 3
-    sumStatus.Parent = sumContent
-    registerTheme(sumStatus, "Accent2", "TextColor3")
-
     local sumStats = Instance.new("TextLabel")
     sumStats.Size = UDim2.new(1, 0, 0, 14)
     sumStats.BackgroundTransparency = 1
@@ -5089,10 +5271,8 @@ do
     registerTheme(sumStats, "Muted", "TextColor3")
 
     task.spawn(function()
-        while sumStatus.Parent do
+        while sumStats.Parent do
             task.wait(0.3)
-            sumStatus.Text = "Status: " .. tostring(Shared.AutoSummit_Status or "Idle")
-
             local ls = Shared.AutoSummit_LeaderCP
             local cur = Shared.AutoSummit_CurrentCP or 0
             sumStats.Text = string.format("CP: %d/21 | Summit: %d | Leaderstats: %s",
@@ -5114,11 +5294,11 @@ do
     -- ===== AUTO WALK (kolom kanan) =====
     local _, walkContent = makeCard(sumRight, "🚶 AUTO WALK", 1)
 
-    local walkToggle = makeToggle(walkContent, "Auto Walk", false, function(v)
+    makeLockedToggle(walkContent, "Auto Walk", function(v)
         Shared.AutoWalk_Enabled = v
         if v then notify("🚶 Auto Walk: ON", "success")
         else notify("🚶 Auto Walk: OFF", "info") end
-    end, "AutoWalk_Enabled")
+    end, "AutoWalk_Enabled", "AutoSummit_Enabled", "AUTO WALK TERKUNCI", "Matikan Auto Summit dulu")
 
     -- speed auto walk (stud per detik)
     Shared.AutoWalk_Speed = Shared.AutoWalk_Speed or 70
@@ -5128,13 +5308,6 @@ do
         notify("⚡ Walk Speed: " .. item, "info")
     end)
 
-    task.spawn(function()
-        while walkContent.Parent do
-            task.wait(0.3)
-            local want = Shared.AutoWalk_Enabled == true
-            if walkToggle.get() ~= want then walkToggle.set(want) end
-        end
-    end)
 end
 
 -- TAB AUTO FISH
