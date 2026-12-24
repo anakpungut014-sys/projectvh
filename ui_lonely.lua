@@ -5211,6 +5211,10 @@ do
 
         lockPanel.Visible = false
 
+        -- gemboknya yang nangkep klik
+        lockOverlay.BackgroundTransparency = 1
+        lockOverlay.Parent = lockPanel
+
         local lastWarn = 0
         lockOverlay.MouseButton1Click:Connect(function()
             if os.clock() - lastWarn > 1.5 then
@@ -5223,6 +5227,7 @@ do
             while holder.Parent do
                 task.wait(0.2)
                 local locked = Shared[otherKey] == true
+                holder.Visible = not locked
                 lockOverlay.Visible = locked
                 lockPanel.Visible = locked
                 local want = Shared[sharedKey] == true
@@ -5242,7 +5247,7 @@ do
         else notify("🏔️ Auto Summit: OFF", "info") end
     end, "AutoSummit_Enabled", "AutoWalk_Enabled", "AUTO SUMMIT TERKUNCI", "Matikan Auto Walk dulu")
 
-    makeDropdownGlobal(sumContent, {"Low", "Medium", "High"}, Shared.AutoSummit_Speed or "Medium", function(item)
+    local summitSpeedDrop = makeDropdownGlobal(sumContent, {"Low", "Medium", "High"}, Shared.AutoSummit_Speed or "Medium", function(item)
         Shared.AutoSummit_Speed = item
         notify("⚡ Summit Speed: " .. item, "info")
     end)
@@ -5252,10 +5257,20 @@ do
         cpItems[n] = (n == 21) and "CP 21 • Summit" or ("CP " .. n)
     end
 
-    local _, setCPDropdown = makeDropdownGlobal(sumContent, cpItems, cpItems[1], function(item)
+    local summitCPDrop, setCPDropdown = makeDropdownGlobal(sumContent, cpItems, cpItems[1], function(item)
         local n = tonumber(item:match("%d+"))
         Shared.AutoSummit_ManualCP = n
         notify("📍 Mulai dari CP " .. n, "info")
+    end)
+
+    -- Auto Walk nyala = dropdown Auto Summit ikut disembunyiin
+    task.spawn(function()
+        while summitSpeedDrop.Parent do
+            task.wait(0.2)
+            local show = Shared.AutoWalk_Enabled ~= true
+            summitSpeedDrop.Visible = show
+            summitCPDrop.Visible = show
+        end
     end)
 
     local sumStats = Instance.new("TextLabel")
@@ -5537,7 +5552,12 @@ do
     local locked = true
     local lastWarn = 0
 
+    -- gemboknya yang nangkep klik
+    lockOverlay.BackgroundTransparency = 1
+    lockOverlay.Parent = lockPanel
+
     local function applyLock(isLocked, silent)
+        fishToggleHolder.Visible = not isLocked
         lockOverlay.Visible = isLocked
         lockPanel.Visible = isLocked
         unlockStrip.Visible = not isLocked
