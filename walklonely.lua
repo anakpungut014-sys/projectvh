@@ -154,6 +154,41 @@ local function gauss(list, i, field, sigma)
     return sum / total
 end
 
+local SIGMA_SPEED = 0.3 -- detik. makin besar, laju makin rata
+
+-- ratain laju: jalurnya tetap sama, cuma waktu antar titik yang diatur ulang
+local function evenSpeed(part)
+    if #part < 3 then return end
+    local speed, gap = {}, {}
+    for i = 2, #part do
+        local a, b = part[i - 1], part[i]
+        gap[i - 1] = b[1] - a[1]
+        local dx, dz = b[2] - a[2], b[4] - a[4]
+        speed[i - 1] = { math.sqrt(dx * dx + dz * dz) / math.max(gap[i - 1], 0.001) }
+    end
+    local sigma = SIGMA_SPEED / STEP
+    local reach = math.ceil(sigma * 2.5)
+    local t = part[1][1]
+    for i = 1, #speed do
+        local sum, total = 0, 0
+        for j = math.max(1, i - reach), math.min(#speed, i + reach) do
+            local w = math.exp(-((j - i) ^ 2) / (2 * sigma * sigma))
+            sum = sum + speed[j][1] * w
+            total = total + w
+        end
+        local dt = gap[i]
+        -- yang hampir diam (lompat di tempat / berhenti) waktunya dibiarin
+        if speed[i][1] > 10 then
+            dt = math.clamp(dt * speed[i][1] / (sum / total), dt * 0.6, dt * 1.7)
+        end
+        local f = part[i + 1]
+        local scale = gap[i] / math.max(dt, 0.001)
+        for c = 7, 9 do f[c] = f[c] * scale end -- velocity ikut disesuaikan
+        t = t + dt
+        f[1] = t
+    end
+end
+
 local function smoothSegment(seg)
     local oldTime = seg[1][1]
     for i = 2, #seg do
@@ -174,6 +209,7 @@ local function smoothSegment(seg)
 
     local out = {}
     local first = 1
+    local shift = 0 -- geseran waktu akibat laju diratain
     while first <= #seg do
         -- potong di titik teleport, biar pad gak ikut dihaluskan
         local last = first
@@ -214,13 +250,19 @@ local function smoothSegment(seg)
             end
         end
 
+        local part = {}
         for i, f in ipairs(chunk) do
             local g = { f[1], gauss(chunk, i, 2, SIGMA_XZ / STEP), gauss(chunk, i, 3, SIGMA_Y / STEP),
                 gauss(chunk, i, 4, SIGMA_XZ / STEP) }
             for c = 5, 10 do g[c] = f[c] end
             for _, c in ipairs({ 5, 6, 7, 9 }) do g[c] = gauss(chunk, i, c, SIGMA_XZ / STEP) end
-            table.insert(out, g)
+            part[i] = g
         end
+        local endBefore = part[#part][1]
+        for _, g in ipairs(part) do g[1] = g[1] + shift end
+        evenSpeed(part)
+        shift = part[#part][1] - endBefore
+        for _, g in ipairs(part) do table.insert(out, g) end
         first = last + 1
     end
     return out
