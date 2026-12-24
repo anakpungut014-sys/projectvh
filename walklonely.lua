@@ -235,7 +235,8 @@ local function playSegment(seg, id, label, skip, resume)
     local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
     hum.AutoRotate = false -- badan cuma diputar sama skrip
-    local jumpVel = nil
+    local wantJump, wantTime = nil, 0
+    hum.AutoJumpEnabled = false -- cegah lompat otomatis dari game
     RunService:BindToRenderStep(BIND, Enum.RenderPriority.Input.Value + 1, function(dt)
         if done or dead or not on(id) then return end
         local h, root = getChar()
@@ -247,11 +248,10 @@ local function playSegment(seg, id, label, skip, resume)
         while i < #seg and seg[i + 1][1] <= t do
             i = i + 1
             if seg[i][10] == 1 then
-                h:ChangeState(Enum.HumanoidStateType.Jumping)
-                -- kecepatan lompat diambil dari rekaman
+                -- catat dulu, lompatnya nanti pas kaki udah napak
                 local up = 0
                 for j = i, math.min(i + 3, #seg) do up = math.max(up, seg[j][8]) end
-                jumpVel = up
+                wantJump, wantTime = up, 0.25
             end
         end
         if padTo and i >= padFrom and i < padTo then
@@ -277,6 +277,17 @@ local function playSegment(seg, id, label, skip, resume)
         look = smoothLook.Magnitude > 0.01 and smoothLook or root.CFrame.LookVector
         local vel = Vector3.new(a[7], a[8], a[9]):Lerp(Vector3.new(b[7], b[8], b[9]), k)
 
+        local jumpVel = nil
+        if wantJump then
+            wantTime = wantTime - dt
+            if h.FloorMaterial ~= Enum.Material.Air then
+                h:ChangeState(Enum.HumanoidStateType.Jumping)
+                jumpVel, wantJump = wantJump, nil
+            elseif wantTime <= 0 then
+                wantJump = nil -- telat kejauhan, lewati
+            end
+        end
+
         -- naik-turun diurus fisika game, skrip cuma ngatur kiri-kanan + lompat
         local err = pos - root.Position
         local side = Vector3.new(err.X, 0, err.Z)
@@ -289,7 +300,6 @@ local function playSegment(seg, id, label, skip, resume)
             root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
             root.AssemblyLinearVelocity = Vector3.new(vel.X * rate + side.X * 8, vy, vel.Z * rate + side.Z * 8)
         end
-        jumpVel = nil
         local flat = Vector3.new(vel.X, 0, vel.Z)
         h:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
         setStatus(string.format("▶️ Ke %s | %d%%", label, math.floor(i / #seg * 100)))
