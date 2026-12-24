@@ -1,6 +1,6 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.2
--- Anti-AFK + Auto Fish + Auto Summit (dikontrol dari UI lewat Shared)
+-- VRILZHUB FEATURES — NAME GAME v1.3
+-- Anti-AFK + Auto Fish + Auto Summit + Auto Walk (dikontrol dari UI lewat Shared)
 -- ============================================================
 
 local Features = {}
@@ -602,6 +602,34 @@ function Features.startAutoSummit()
 end
 
 -- ============================================================
+-- AUTO WALK (isinya di file walklonely.lua)
+-- Kontrol: Shared.AutoWalk_Enabled | Status: Shared.AutoWalk_Status
+-- ============================================================
+local WALK_URL = "https://raw.githubusercontent.com/anakpungut014-sys/projectvh/main/walklonely.lua"
+
+function Features.startAutoWalk()
+    if Features._autoWalkStarted then return end
+    Features._autoWalkStarted = true
+
+    -- matikan script auto walk terpisah kalau masih jalan
+    if ENV.VRILZ_WalkStop then pcall(ENV.VRILZ_WalkStop) end
+
+    Shared.AutoWalk_Status = "Memuat..."
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local src = game:HttpGet(WALK_URL .. "?t=" .. os.time())
+            local start = assert(loadstring(src))()
+            start(Shared, track, function() return RUNNING end)
+        end)
+        if not ok then
+            Features._autoWalkStarted = false
+            Shared.AutoWalk_Status = "Gagal memuat walklonely.lua"
+            warn("[VRILZ] auto walk:", err)
+        end
+    end)
+end
+
+-- ============================================================
 -- FEATURES.INIT
 -- ============================================================
 function Features.Init(sharedState)
@@ -612,8 +640,9 @@ function Features.Init(sharedState)
 
     if Shared.AutoFish_Enabled == nil then Shared.AutoFish_Enabled = false end
     if Shared.AutoSummit_Enabled == nil then Shared.AutoSummit_Enabled = false end
+    if Shared.AutoWalk_Enabled == nil then Shared.AutoWalk_Enabled = false end
 
-    for _, start in ipairs({Features.startAntiAFK, Features.startAutoFish, Features.startAutoSummit}) do
+    for _, start in ipairs({Features.startAntiAFK, Features.startAutoFish, Features.startAutoSummit, Features.startAutoWalk}) do
         local ok, err = pcall(start)
         if not ok then warn("[VRILZ] gagal start:", err) end
     end
