@@ -398,6 +398,8 @@ local function playSegment(seg, id, label, skip, resume, chain)
         if from then pads[1] = { from, to } end
     end
     local part, missed = 1, false
+    -- karakter pas jalur ini mulai, buat deteksi ganti karakter
+    local startRoute, startHeight = pickRoute(hum, hrp), charHeight(hum, hrp)
 
     local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -406,6 +408,11 @@ local function playSegment(seg, id, label, skip, resume, chain)
         if done or dead or not on(id) then return end
         local h, root = getChar()
         if h ~= hum then dead = true return end
+        -- ganti R6 <-> humanoid / ukuran berubah tanpa ganti Humanoid: susun ulang jalur
+        if pickRoute(h, root) ~= startRoute or math.abs(charHeight(h, root) - startHeight) > 0.3 then
+            dead = true
+            return
+        end
 
         dt = math.min(dt, 0.1) -- FPS drop jangan bikin loncat
         curRate = curRate + (getRate() - curRate) * (1 - math.exp(-ACCEL * dt))
@@ -429,6 +436,7 @@ local function playSegment(seg, id, label, skip, resume, chain)
                 part = part + 1
                 local k = chain.marks[part].n
                 label = cpName(k)
+                if chain.onCP then chain.onCP(k) end
                 local cp = getCP()
                 if cp and cp < k - 2 then missed, dead = true, true return end
             end
@@ -529,7 +537,7 @@ local function run(id)
             setStatus("Nunggu respawn...")
             resume = true
             ahead = nil
-            task.wait(2)
+            task.wait(0.3)
         elseif n > SUMMIT_N then
             setStatus("🏠 Balik ke BC...")
             resetToBC()
@@ -548,6 +556,8 @@ local function run(id)
             local seg, chain = record[tostring(n)], nil
             if not route.smooth then -- jalur baru: terus sampai summit
                 seg, chain = buildChain(record, n, route.speed)
+                -- kalau leaderstats gak ada, posisi CP tetap diingat pas ganti karakter
+                chain.onCP = function(k) nextN = k end
             end
             seg = fitHeight(route, seg, hum, hrp, record[tostring(n)])
             local finished, missed = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n, chain)
@@ -593,7 +603,7 @@ local function run(id)
             else
                 resume = true
                 ahead = nil
-                task.wait(1) -- mati/respawn, coba lagi
+                task.wait(0.3) -- mati/ganti karakter, lanjut lagi tanpa matiin fitur
             end
         end
     end
