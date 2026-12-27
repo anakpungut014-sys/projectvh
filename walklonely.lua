@@ -398,13 +398,15 @@ local function run(id)
     local nextN = 1 -- dipakai kalau leaderstats gak ada
     local noSkip = nil -- CP yang gagal pakai Skip Pad
     local resume = true -- baru nyala / abis mati: cari titik terdekat
+    local ahead = nil -- CP tujuan berikutnya, boleh duluan dari server
     while on(id) do
         local cp = getCP()
-        local n = cp and cp + 1 or nextN
+        local n = ahead or (cp and cp + 1) or nextN
 
         if not getChar() then
             setStatus("Nunggu respawn...")
             resume = true
+            ahead = nil
             task.wait(2)
         elseif n > SUMMIT_N then
             setStatus("🏠 Balik ke BC...")
@@ -417,9 +419,13 @@ local function run(id)
             local finished = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n)
             resume = false
             if finished then
-                if waitCP(n, id) then
+                -- di tengah jalan: langsung lanjut, gak nunggu server.
+                -- yang dicek cuma CP sebelumnya (udah punya waktu 1 jalur buat kedaftar)
+                local need = n >= SUMMIT_N and n or n - 1
+                if waitCP(need, id) then
                     noSkip = nil
                     nextN = n + 1
+                    ahead = n < SUMMIT_N and n + 1 or nil
                     if n >= SUMMIT_N and on(id) then
                         halt()
                         setStatus("⭐ Summit!")
@@ -432,16 +438,20 @@ local function run(id)
                         end
                     end
                 elseif on(id) then
-                    -- gagal pakai skip pad: ulang sekali lewat pad
-                    if noSkip ~= n and findPad(seg) then
-                        noSkip = n
+                    -- ada CP gak kedaftar: ulang dari situ, sekali lewat pad
+                    halt()
+                    ahead = nil
+                    local miss = (getCP() or need - 1) + 1
+                    local missSeg = record[tostring(miss)]
+                    if noSkip ~= miss and missSeg and findPad(missSeg) then
+                        noSkip = miss
                     else
-                        halt()
-                        return stopSelf(cpName(n) .. " gak kedaftar")
+                        return stopSelf(cpName(miss) .. " gak kedaftar")
                     end
                 end
             else
                 resume = true
+                ahead = nil
                 task.wait(1) -- mati/respawn, coba lagi
             end
         end
