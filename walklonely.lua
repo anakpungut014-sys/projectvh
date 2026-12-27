@@ -104,8 +104,8 @@ local function recordHeight(route, seg)
 end
 
 -- salinan jalur yang tingginya disesuaikan, data aslinya gak diubah
-local function fitHeight(route, seg, hum, hrp)
-    local dy = charHeight(hum, hrp) - recordHeight(route, seg)
+local function fitHeight(route, seg, hum, hrp, sample)
+    local dy = charHeight(hum, hrp) - recordHeight(route, sample or seg)
     if math.abs(dy) < 0.15 then return seg end
     local out = {}
     for i, f in ipairs(seg) do
@@ -331,13 +331,37 @@ local function smoothSegment(seg)
     return out
 end
 
+-- gabung CP n sampai summit jadi 1 jalur tanpa jeda (salinan, data asli utuh)
+local function buildChain(record, n, speed)
+    local out, marks = {}, {}
+    local clock = 0
+    for k = n, SUMMIT_N do
+        local seg = record[tostring(k)]
+        local prev = out[#out]
+        if prev then
+            -- waktu sambungan dihitung dari jaraknya, biar lajunya tetap
+            clock = prev[1] + math.max((posOf(seg[1]) - posOf(prev)).Magnitude / speed, 1 / 60)
+        end
+        table.insert(marks, { i = #out + 1, n = k, len = #seg })
+        for _, f in ipairs(seg) do
+            local g = table.clone(f)
+            g[1] = clock + f[1] - seg[1][1]
+            table.insert(out, g)
+        end
+    end
+    return out, { marks = marks }
+end
+
 -- mainkan 1 jalur, true kalau sampai ujung
 -- resume = lanjut dari titik terdekat (gak mundur ke awal jalur)
-local function playSegment(seg, id, label, skip, resume)
+-- chain = jalur gabungan (CP dicek sambil jalan, gak berhenti)
+local function playSegment(seg, id, label, skip, resume, chain)
     local hum, hrp = getChar()
     if not hum then return false end
 
-    local startIdx = resume and nearestIndex(seg, hrp.Position) or 1
+    -- jalur gabungan: titik terdekat cuma dicari di CP pertama, biar gak loncat CP
+    local searchIn = chain and table.move(seg, 1, chain.marks[1].len, 1, {}) or seg
+    local startIdx = resume and nearestIndex(searchIn, hrp.Position) or 1
     local startPos = posOf(seg[startIdx])
     hrp.Anchored = false
     hum.PlatformStand = false
@@ -358,8 +382,22 @@ local function playSegment(seg, id, label, skip, resume)
         if not on(id) then return false end
     end
 
-    local padFrom, padTo
-    if skip then padFrom, padTo = findPad(seg) end
+    local pads = {}
+    if chain then
+        for m, mark in ipairs(chain.marks) do
+            if skip or m > 1 then
+                local part = table.move(seg, mark.i, mark.i + mark.len - 1, 1, {})
+                local from, to = findPad(part)
+                if from then
+                    table.insert(pads, { mark.i + from - 1, mark.i + to - 1 })
+                end
+            end
+        end
+    elseif skip then
+        local from, to = findPad(seg)
+        if from then pads[1] = { from, to } end
+    end
+    local part, missed = 1, false
 
     local t, i, done, dead = seg[startIdx][1], startIdx, false, false
     local smoothLook = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -377,11 +415,23 @@ local function playSegment(seg, id, label, skip, resume)
             i = i + 1
             if seg[i][10] == 1 then h:ChangeState(Enum.HumanoidStateType.Jumping) end
         end
-        if padTo and i >= padFrom and i < padTo then
-            i, t = padTo, seg[padTo][1]
-            local dest = posOf(seg[padTo])
-            task.spawn(pcall, function() LocalPlayer:RequestStreamAroundAsync(dest, 5) end)
-            root.CFrame = CFrame.new(dest)
+        for _, pad in ipairs(pads) do
+            if i >= pad[1] and i < pad[2] then
+                i, t = pad[2], seg[pad[2]][1]
+                local dest = posOf(seg[i])
+                task.spawn(pcall, function() LocalPlayer:RequestStreamAroundAsync(dest, 5) end)
+                root.CFrame = CFrame.new(dest)
+                break
+            end
+        end
+        if chain then
+            while chain.marks[part + 1] and i >= chain.marks[part + 1].i do
+                part = part + 1
+                local k = chain.marks[part].n
+                label = cpName(k)
+                local cp = getCP()
+                if cp and cp < k - 2 then missed, dead = true, true return end
+            end
         end
         if i >= #seg then
             done = true
@@ -405,14 +455,16 @@ local function playSegment(seg, id, label, skip, resume)
         root.AssemblyLinearVelocity = vel * rate
         local flat = Vector3.new(vel.X, 0, vel.Z)
         h:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
-        setStatus(string.format("▶️ Ke %s | %d%%", label, math.floor(i / #seg * 100)))
+        local first, len = 1, #seg
+        if chain then first, len = chain.marks[part].i, chain.marks[part].len end
+        setStatus(string.format("▶️ Ke %s | %d%%", label, math.floor((i - first + 1) / len * 100)))
     end)
 
     while not done and not dead and on(id) do task.wait() end
     pcall(function() RunService:UnbindFromRenderStep(BIND) end)
     hum.AutoRotate = true
     if not done then halt() end
-    return done and on(id)
+    return done and on(id), missed
 end
 
 local function resetToBC()
@@ -493,10 +545,21 @@ local function run(id)
             if not hum then continue end
             local record = route.record
             baseSpeed = route.speed
-            local seg = fitHeight(route, record[tostring(n)], hum, hrp)
-            local finished = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n)
+            local seg, chain = record[tostring(n)], nil
+            if not route.smooth then -- jalur baru: terus sampai summit
+                seg, chain = buildChain(record, n, route.speed)
+            end
+            seg = fitHeight(route, seg, hum, hrp, record[tostring(n)])
+            local finished, missed = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n, chain)
             resume = false
-            if finished then
+            if chain and finished then n = SUMMIT_N end
+            if missed then
+                -- ada CP gak kedaftar di tengah jalan: balik ke CP itu
+                ahead = nil
+                local miss = getCP() + 1
+                if noSkip == miss then return stopSelf(cpName(miss) .. " gak kedaftar") end
+                noSkip = miss
+            elseif finished then
                 -- di tengah jalan: langsung lanjut, gak nunggu server.
                 -- yang dicek cuma CP sebelumnya (udah punya waktu 1 jalur buat kedaftar)
                 local need = n >= SUMMIT_N and n or n - 1
