@@ -7091,7 +7091,7 @@ do
 
     local waitCard, waitContent = makeCard(sumRight, "Set Value min", 2)
 
-    -- input manual: ketik menit, dibatasi 3.50 – 5.00 (gaya key system)
+    -- input manual: ketik menit, dibatasi 3.35 – 4.00 (gaya key system)
     local waitFrame = Instance.new("Frame")
     waitFrame.Name = "SpeedRunWaitFrame"
     waitFrame.Size = UDim2.new(1, 0, 0, 42)
@@ -7150,8 +7150,8 @@ do
     waitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
     waitBox.TextXAlignment = Enum.TextXAlignment.Left
     waitBox.PlaceholderText = ""
-    -- format waktu: menit.detik.centi (contoh 3.50.01), batas 3.50.00 – 4.00.00
-    local RUN_MIN, RUN_MAX = 230, 240
+    -- format waktu: menit.detik.centi (contoh 3.50.01), batas 3.35.00 – 4.00.00
+    local RUN_MIN, RUN_MAX = 215, 240
     local function fmtRun(sec)
         local total = math.floor(sec * 100 + 0.5)
         return string.format("%d.%02d.%02d", math.floor(total / 6000), math.floor((total % 6000) / 100), total % 100)
@@ -9865,7 +9865,7 @@ function UI.Init(sharedState)
     Shared.ShowTitle = true 
     Shared.AutoSummit_Enabled = false
     Shared.SpeedRun_Enabled = false
-    Shared.SpeedRun_TargetSec = 230
+    Shared.SpeedRun_TargetSec = 215
     Shared.AutoSummit_Speed = "Medium"
     Shared.AutoFish_Enabled = false
     Shared.AutoFish_Mode = "Instan"
