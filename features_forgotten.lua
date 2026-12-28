@@ -945,7 +945,7 @@ local function speedRunMainLoop()
         else
             SummitRun.loopCount = SummitRun.loopCount + 1
             local n = SummitRun.loopCount
-            local targetSec = math.clamp(tonumber(Shared.SpeedRun_TargetSec) or 230, 230, 240)
+            local targetSec = math.clamp(tonumber(Shared.SpeedRun_TargetSec) or 215, 215, 240)
             local speed = SummitCfg.FlySpeeds[Shared.AutoSummit_Speed or "Medium"] or SummitCfg.FlySpeeds.Medium
             SummitRun.status = "🏁 Run #" .. n .. " — ke part start"
 
@@ -1056,7 +1056,7 @@ function Features.startAutoSpeedRun()
     if Features._speedRunStarted then return end
     Features._speedRunStarted = true
 
-    if Shared.SpeedRun_TargetSec == nil then Shared.SpeedRun_TargetSec = 230 end
+    if Shared.SpeedRun_TargetSec == nil then Shared.SpeedRun_TargetSec = 215 end
 
     task.spawn(function()
         while RUNNING do
