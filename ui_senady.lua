@@ -5277,7 +5277,7 @@ do
         walkToggle.frame.LayoutOrder = 1
 
         -- SPEED AUTO WALK
-        local walkSpeedDD = makeDropdownGlobal(walkContent, { "65.0", "75.0", "85.0", "95.0", "105.0" }, "65.0", function(v)
+        local walkSpeedDD = makeDropdownGlobal(walkContent, { "65.0", "75.0", "85.0", "95.0", "105.0", "115.0", "125.0" }, "65.0", function(v)
             if Shared then Shared.AutoWalk_Speed = tonumber(v) end
         end)
         walkSpeedDD.LayoutOrder = 2
