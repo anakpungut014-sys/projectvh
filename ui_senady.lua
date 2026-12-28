@@ -5274,6 +5274,14 @@ do
             if Shared then Shared.AutoWalk_Enabled = v end
             notify(v and "🚶 Auto Walk: ON" or "🚶 Auto Walk: OFF", v and "success" or "info")
         end, "AutoWalk_Enabled")
+        walkToggle.frame.LayoutOrder = 1
+
+        -- SPEED AUTO WALK
+        local walkSpeedDD = makeDropdownGlobal(walkContent, { "65.0", "75.0", "85.0", "95.0", "105.0" }, "65.0", function(v)
+            if Shared then Shared.AutoWalk_Speed = tonumber(v) end
+        end)
+        walkSpeedDD.LayoutOrder = 2
+        if Shared then Shared.AutoWalk_Speed = 65 end
 
         -- samakan tampilan toggle kalau fiturnya dimatikan dari Features
         task.spawn(function()
