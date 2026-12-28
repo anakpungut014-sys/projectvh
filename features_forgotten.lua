@@ -862,7 +862,7 @@ local function summitThread()
 end
 
 -- ============================================================
--- 🏁 AUTO SPEED RUN — start di part SpeedRun -> CP 1-20 -> diam di CP 20
+-- 🏁 AUTO SPEED RUN — (kalau di CP 1-20: fire Basecamp) -> part SpeedRun -> CP 1-20 -> summit -> fire -> loop
 --   total SpeedRun_TargetSec sejak sentuh part -> TP summit -> ulang dari part start
 -- ============================================================
 local SPEEDRUN_PATH = { "SummitKitSistem", "SpeedRun", "SpeedRun" }
@@ -887,6 +887,36 @@ local function speedRunFindNode()
     return nil
 end
 
+-- khusus Speed Run: posisi di CP 1-20 -> fire Basecamp dulu, baru mulai dari part
+local function speedRunResetToBase()
+    local r0 = summitRoot()
+    if r0 then r0.Anchored = false end -- supaya teleport dari server bisa masuk
+
+    local attempt = 0
+    while SummitRun.enabled and RUNNING do
+        attempt = attempt + 1
+        SummitRun.status = "🏠 CP 1-20, fire Basecamp (try " .. attempt .. ")"
+        task.spawn(function()
+            local ok, err = pcall(function()
+                game:GetService("ReplicatedStorage")._AceliseRemotes.Services.Global.RF.CheckpointReturn:InvokeServer("Basecamp")
+            end)
+            if not ok then warn("[SpeedRun] fire Basecamp gagal:", err) end
+        end)
+
+        local t = os.clock() + 4
+        while os.clock() < t do
+            if not SummitRun.enabled or not RUNNING then return false end
+            local cp = summitCPNum()
+            local r = summitRoot()
+            if cp == 0 or (r and (r.Position - SummitBasePos).Magnitude <= SUMMIT_AREA) then
+                return true
+            end
+            task.wait(0.25)
+        end
+    end
+    return false
+end
+
 local function speedRunMainLoop()
     SummitRun.status = "⏳ Speed Run siap..."
     summitSleep(SummitCfg.StartRenderDelay)
@@ -898,22 +928,13 @@ local function speedRunMainLoop()
             if not SummitRun.enabled or not RUNNING then return end
         end
 
-        -- masih di CP 1-20: JANGAN fire, selesaikan dulu sampai summit
+        -- masih di CP 1-20: fire Basecamp dulu, lalu lanjut sentuh part start
         local cpNow = summitCPNum()
         if cpNow and cpNow >= 1 and cpNow <= #SummitCheckpoints then
-            local lanjutOK = true
-            for i = math.min(cpNow + 1, #SummitCheckpoints), #SummitCheckpoints do
-                if not SummitRun.enabled or not RUNNING then return end
-                local cp = SummitCheckpoints[i]
-                SummitRun.status = "🏔️ Selesaikan dulu — CP " .. cp.number
-                if not summitTpToCP(cp, "CP " .. cp.number, SummitCfg.MaxRetryPerCP, 0) then
-                    lanjutOK = false
-                    break
-                end
-                summitSleep(SummitCfg.CPPauseSeconds)
-            end
-            if lanjutOK then summitFinishRound(false) else summitSleep(2) end
-            continue
+            if not speedRunResetToBase() then return end
+            summitCPReset()
+            summitSleep(SummitCfg.WaitAtBase)
+            if not SummitRun.enabled or not RUNNING then return end
         end
 
         local node = speedRunFindNode()
