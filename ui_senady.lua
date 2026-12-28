@@ -955,7 +955,7 @@ local function makeToggle(parent, text, default, callback, sharedKey)
         end)
     end
 
-    return { frame = frame, btn = btn, set = function(v) updateVisual(v, true) end }
+    return { frame = frame, btn = btn, set = function(v) updateVisual(v, true) end, value = function() return state end }
 end
 
 -- ====== DROPDOWN GLOBAL ======
@@ -5191,7 +5191,7 @@ end
 
 -- TAB AUTO SUMMIT
 do
-    local summitPage, summitLeft = createTwoColumnPage("Summit")
+    local summitPage, summitLeft, summitRight = createTwoColumnPage("Summit")
     pages.Summit = summitPage
 
     -- ====== AUTO SUMMIT (UI saja) ======
@@ -5265,6 +5265,24 @@ do
                     cpApi.Set(cpName(cp), false)
                 end
                 task.wait(0.15)
+            end
+        end)
+
+        -- ====== AUTO WALK (kolom kanan) ======
+        local _, walkContent = makeCard(summitRight, "🚶 AUTO WALK", 0)
+        local walkToggle = makeToggle(walkContent, "Auto Walk", false, function(v)
+            if Shared then Shared.AutoWalk_Enabled = v end
+            notify(v and "🚶 Auto Walk: ON" or "🚶 Auto Walk: OFF", v and "success" or "info")
+        end, "AutoWalk_Enabled")
+
+        -- samakan tampilan toggle kalau fiturnya dimatikan dari Features
+        task.spawn(function()
+            while walkContent.Parent do
+                task.wait(0.3)
+                for key, t in pairs({ AutoSummit_Enabled = toggle, AutoWalk_Enabled = walkToggle }) do
+                    local v = Shared and Shared[key] == true
+                    if t.value() ~= v then t.set(v) end
+                end
             end
         end)
     end)()
