@@ -64,6 +64,7 @@ function Features.startAntiAFK()
     local busy = false
     local function featureBusy()
         return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
+            or Shared.AutoWalk_Enabled == true
     end
 
     local function doAction()
@@ -1349,6 +1350,31 @@ function Features.startAutoSummit()
 end
 
 -- ============================================================
+-- 🚶 AUTO WALK — isinya di walksenadi.lua
+-- Kontrol : Shared.AutoWalk_Enabled
+-- ============================================================
+local WALK_URL = "https://raw.githubusercontent.com/anakpungut014-sys/projectvh/main/walksenadi.lua"
+
+function Features.startAutoWalk()
+    if Features._autoWalkStarted then return end
+    Features._autoWalkStarted = true
+
+    -- diunduh di thread sendiri biar fitur lain gak nunggu
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local chunk = assert(loadstring(game:HttpGet(WALK_URL)))
+            if not RUNNING then return end
+            chunk()(Shared, track, function() return RUNNING end)
+        end)
+        if not ok then
+            Features._autoWalkStarted = false
+            warn("[VRILZ] gagal memuat walksenadi.lua:", err)
+            if Shared.Notify then Shared.Notify("Auto Walk gagal dimuat", "error") end
+        end
+    end)
+end
+
+-- ============================================================
 -- FEATURES.STOP / FEATURES.INIT
 -- ============================================================
 function Features.Stop()
@@ -1356,6 +1382,7 @@ function Features.Stop()
     if Shared then
         Shared.AutoFish_Enabled = false
         Shared.AutoSummit_Enabled = false
+        Shared.AutoWalk_Enabled = false
     end
     if Features._summitStop then pcall(Features._summitStop) end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
@@ -1383,6 +1410,7 @@ function Features.Init(sharedState)
     start("AntiAFK", Features.startAntiAFK)
     start("AutoFish", Features.startAutoFish)
     start("AutoSummit", Features.startAutoSummit)
+    start("AutoWalk", Features.startAutoWalk)
 end
 
 _G.VRILZ_Features = Features
