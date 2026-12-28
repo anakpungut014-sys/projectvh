@@ -23,7 +23,7 @@ local DATA_R6 = [==[{"place":96058414266541,"summit":31,"segments":{"31":[[0.026
 
 -- nanti jalur R15 (karakter tinggi) tinggal ditambah di sini
 local routes = {
-    r6 = { data = DATA_R6, smooth = false, fallback = 3 },
+    r6 = { data = DATA_R6, smooth = true, fallback = 3 },
 }
 
 local baseSpeed = 55 -- speed asli rekaman, dihitung pas data dibaca
@@ -400,6 +400,7 @@ local function playSegment(seg, id, label, skip, resume, chain)
         if done or dead or not on(id) then return end
         local h, root = getChar()
         if h ~= hum then dead = true return end
+        if root.Anchored then root.Anchored = false end -- jangan sampai nyangkut
         -- ganti R6 <-> humanoid / ukuran berubah tanpa ganti Humanoid: susun ulang jalur
         if pickRoute(h, root) ~= startRoute or math.abs(charHeight(h, root) - startHeight) > 0.3 then
             dead = true
@@ -429,6 +430,7 @@ local function playSegment(seg, id, label, skip, resume, chain)
                 local k = chain.marks[part].n
                 label = cpName(k)
                 if chain.onCP then chain.onCP(k) end
+                -- CP sebelumnya punya waktu 1 jalur buat kedaftar, kalau belum: ulangi
                 local cp = getCP()
                 if cp and cp < k - 2 then missed, dead = true, true return end
             end
@@ -478,6 +480,8 @@ local function waitCP(n, id)
     local waited = 0
     while on(id) and getCP() and getCP() < n and waited < 3 do
         waited = waited + task.wait(0.1)
+        local hum = getChar()
+        if hum and waited % 1 < 0.1 then hum.Jump = true end -- pancing sentuhan CP
     end
     return not getCP() or getCP() >= n
 end
@@ -538,24 +542,25 @@ local function finishSummit(id)
     return on(id)
 end
 
+-- jalan terus sampai summit. CP yang gak kedaftar diulang sampai masuk,
+-- Auto Walk gak pernah dimatiin gara-gara CP
 local function run(id)
     local nextN = 1 -- dipakai kalau leaderstats gak ada
-    local noSkip = nil -- CP yang gagal pakai Skip Pad
     local resume = true -- baru nyala / abis mati: cari titik terdekat
-    local ahead = nil -- CP tujuan berikutnya, boleh duluan dari server
+    local retry = nil -- CP yang lagi diulang
     while on(id) do
         local cp = getCP()
-        local n = ahead or (cp and cp + 1) or nextN
+        -- udah kedaftar, atau server mundurin CP: gak usah diulang lagi
+        if retry and cp and (cp >= retry or cp < retry - 1) then retry = nil end
+        local n = retry or (cp and cp + 1) or nextN
 
         if not getChar() then
             setStatus("Nunggu respawn...")
             resume = true
-            ahead = nil
             task.wait(0.3)
         elseif n > SUMMIT_N then
             finishSummit(id)
             nextN = 1
-            ahead = nil
             resume = true
         else
             local hum, hrp = getChar()
@@ -567,51 +572,43 @@ local function run(id)
             local record = route.record
             baseSpeed = route.speed
             local seg, chain = record[tostring(n)], nil
-            if not route.smooth then -- jalur baru: terus sampai summit
+            if not retry then -- normal: nyambung terus sampai summit
                 seg, chain = buildChain(record, n, route.speed)
                 -- kalau leaderstats gak ada, posisi CP tetap diingat pas ganti karakter
                 chain.onCP = function(k) nextN = k end
             end
             seg = fitHeight(route, seg, hum, hrp, record[tostring(n)])
-            local finished, missed = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n, chain)
+            -- ngulang CP: selalu dari awal jalurnya, bukan dari titik terdekat
+            local finished, missed = playSegment(seg, id, cpName(n), true, resume and not retry, chain)
             resume = false
-            if chain and finished then n = SUMMIT_N end
             if missed then
-                -- ada CP gak kedaftar di tengah jalan: balik ke CP itu
-                ahead = nil
-                local miss = getCP() + 1
-                if noSkip == miss then return stopSelf(cpName(miss) .. " gak kedaftar") end
-                noSkip = miss
-            elseif finished then
-                -- di tengah jalan: langsung lanjut, gak nunggu server.
-                -- yang dicek cuma CP sebelumnya (udah punya waktu 1 jalur buat kedaftar)
-                local need = n >= SUMMIT_N and n or n - 1
-                if waitCP(need, id) then
-                    noSkip = nil
+                retry = getCP() + 1
+                setStatus("🔁 Ulangi " .. cpName(retry))
+            elseif finished and retry then
+                halt()
+                setStatus("⏳ Nunggu " .. cpName(n) .. " kedaftar...")
+                if waitCP(n, id) then
+                    retry = nil
                     nextN = n + 1
-                    ahead = n < SUMMIT_N and n + 1 or nil
                     if n >= SUMMIT_N and on(id) then
-                        if finishSummit(id) then
-                            nextN = 1
-                            resume = true
-                        end
+                        finishSummit(id)
+                        nextN = 1
+                        resume = true
                     end
+                end -- belum masuk juga: putaran berikutnya diulang lagi
+            elseif finished then
+                halt()
+                -- getCP() == 0: server udah reset sendiri abis summit
+                if waitCP(SUMMIT_N, id) or getCP() == 0 then
+                    finishSummit(id)
+                    nextN = 1
+                    resume = true
                 elseif on(id) then
-                    -- ada CP gak kedaftar: ulang dari situ, sekali lewat pad
-                    halt()
-                    ahead = nil
-                    local miss = (getCP() or need - 1) + 1
-                    local missSeg = record[tostring(miss)]
-                    if noSkip ~= miss and missSeg and findPad(missSeg) then
-                        noSkip = miss
-                    else
-                        return stopSelf(cpName(miss) .. " gak kedaftar")
-                    end
+                    retry = getCP() + 1
                 end
             else
-                resume = true
-                ahead = nil
-                task.wait(0.3) -- mati/ganti karakter, lanjut lagi tanpa matiin fitur
+                resume = true -- mati/ganti karakter, lanjut lagi tanpa matiin fitur
+                task.wait(0.3)
             end
         end
     end
