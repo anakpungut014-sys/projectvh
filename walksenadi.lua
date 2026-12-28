@@ -24,7 +24,7 @@ local DATA_R6 = [==[{"place":96058414266541,"summit":31,"segments":{"31":[[0.026
 
 -- nanti jalur R15 (karakter tinggi) tinggal ditambah di sini
 local routes = {
-    r6 = { data = DATA_R6, smooth = true, fallback = 3 },
+    r6 = { data = DATA_R6, smooth = false, fallback = 3 },
 }
 
 local baseSpeed = 55 -- speed asli rekaman, dihitung pas data dibaca
