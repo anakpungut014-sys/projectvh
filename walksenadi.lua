@@ -14,6 +14,7 @@ local RS = game:GetService("ReplicatedStorage")
 local BIND = "VRILZ_AutoWalk"
 local SUMMIT_N = 31
 local PAD_RADIUS = 15
+local SUMMIT_RADIUS = 25 -- fire server cuma boleh sedekat ini dari ujung rekaman
 local MAX_RUN = 100 -- sejauh ini masih dilariin, lebih jauh baru teleport
 
 -- format 1 frame: {t, px,py,pz, lx,lz, vx,vy,vz, jump}
@@ -44,7 +45,7 @@ local function cpName(n) return n >= SUMMIT_N and "SUMMIT" or ("CP " .. n) end
 
 local function getCP()
     local ls = LocalPlayer:FindFirstChild("leaderstats")
-    local cp = ls and ls:FindFirstChild("Checkpoint")
+    local cp = ls and (ls:FindFirstChild("CP") or ls:FindFirstChild("Checkpoint"))
     return cp and tonumber(cp.Value) or nil
 end
 
@@ -544,6 +545,29 @@ end
 
 -- jalan terus sampai summit. CP yang gak kedaftar diulang sampai masuk,
 -- Auto Walk gak pernah dimatiin gara-gara CP
+local function inSummit(record, pos)
+    local last = record[tostring(SUMMIT_N)]
+    return (pos - posOf(last[#last])).Magnitude <= SUMMIT_RADIUS
+end
+
+-- cari rute dari posisi karakter: utamain CP berikutnya, kalau jauh ambil yang paling dekat
+local function findRoute(record, pos, want)
+    local dist, best = {}, math.huge
+    for k = 1, SUMMIT_N do
+        local d = math.huge
+        for _, f in ipairs(record[tostring(k)]) do
+            d = math.min(d, (posOf(f) - pos).Magnitude)
+        end
+        dist[k] = d
+        best = math.min(best, d)
+    end
+    if dist[want] and dist[want] <= 30 then return want end
+    if best > MAX_RUN then return math.min(want, SUMMIT_N) end -- jauh dari semua rute
+    for k = SUMMIT_N, 1, -1 do
+        if dist[k] <= best + 4 then return k end
+    end
+end
+
 local function run(id)
     local nextN = 1 -- dipakai kalau leaderstats gak ada
     local resume = true -- baru nyala / abis mati: cari titik terdekat
@@ -558,10 +582,6 @@ local function run(id)
             setStatus("Nunggu respawn...")
             resume = true
             task.wait(0.3)
-        elseif n > SUMMIT_N then
-            finishSummit(id)
-            nextN = 1
-            resume = true
         else
             local hum, hrp = getChar()
             local route, err = loadRoute(pickRoute(hum, hrp))
@@ -571,6 +591,18 @@ local function run(id)
             if not hum then continue end
             local record = route.record
             baseSpeed = route.speed
+
+            if inSummit(record, hrp.Position) then
+                -- cuma di sini server di-fire
+                retry = nil
+                finishSummit(id)
+                nextN = 1
+                resume = true
+                continue
+            end
+            if not retry and (resume or n > SUMMIT_N) then
+                n = findRoute(record, hrp.Position, n)
+            end
             local seg, chain = record[tostring(n)], nil
             if not retry then -- normal: nyambung terus sampai summit
                 seg, chain = buildChain(record, n, route.speed)
@@ -590,21 +622,16 @@ local function run(id)
                 if waitCP(n, id) then
                     retry = nil
                     nextN = n + 1
-                    if n >= SUMMIT_N and on(id) then
-                        finishSummit(id)
-                        nextN = 1
-                        resume = true
-                    end
                 end -- belum masuk juga: putaran berikutnya diulang lagi
             elseif finished then
                 halt()
-                -- getCP() == 0: server udah reset sendiri abis summit
-                if waitCP(SUMMIT_N, id) or getCP() == 0 then
+                -- ujung rute: kalau CP 30 udah masuk, putaran berikutnya fire (udah di summit)
+                if not waitCP(SUMMIT_N - 1, id) and getCP() ~= 0 and on(id) then
+                    retry = getCP() + 1
+                elseif on(id) then
                     finishSummit(id)
                     nextN = 1
                     resume = true
-                elseif on(id) then
-                    retry = getCP() + 1
                 end
             else
                 resume = true -- mati/ganti karakter, lanjut lagi tanpa matiin fitur
