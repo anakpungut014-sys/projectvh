@@ -1251,16 +1251,18 @@ function Features.startAutoFish()
         end
     end
 
-    -- kirim remote reel sekali (retry hanya kalau server balas "fast")
+    -- kirim remote reel, ulangi sampai server terima atau mini game hilang
     local function fireReelRemote(s, m)
-        local rem = getFishRemote()
-        if not rem then
-            setMsg("⚠️ Remote FishingAction tidak ketemu, pakai _finishReel")
-            if FC and type(FC._finishReel) == "function" then pcall(FC._finishReel, FC) end
-            return
+        local function alive()
+            return FishRun.enabled and s.active and sess == s
         end
-        for _ = 1, (m == "instan" and 60 or 5) do
-            if not (FishRun.enabled and s.active) then return end
+        local tStart, lastReason = os.clock(), nil
+        while alive() and os.clock() - tStart < 8 do
+            local rem = getFishRemote()
+            if not rem then
+                setMsg("⚠️ Remote FishingAction tidak ketemu")
+                break
+            end
             if m ~= "instan" then fillBar() end -- Instan: bar diisi setelah server terima
             local ok, a, b = pcall(function() return rem:InvokeServer("reel") end)
             if ok and a == true then
@@ -1269,37 +1271,43 @@ function Features.startAutoFish()
                 setMsg(string.format("✅ %s: %s (%.2fs)", m, tostring(nm or "reel diterima"), os.clock() - s.t0))
                 -- tunggu GUI minigame hilang, kalau nyangkut sinkron lewat fungsi game
                 local t1 = os.clock()
-                while os.clock() - t1 < 1.5 and s.active do
+                while os.clock() - t1 < 1.5 and alive() do
                     fillBar()
                     task.wait(0.1)
                 end
-                if s.active and FC and type(FC._finishReel) == "function" then
+                if alive() and FC and type(FC._finishReel) == "function" then
                     pcall(FC._finishReel, FC)
                 end
+                s.doneAt = os.clock()
                 return
             end
-            if ok and a == false and (tostring(b) == "fast" or (m == "instan" and tostring(b) == "early")) then
-                if m == "instan" or m == "high" then
-                    -- jeda Instan & High tetap, cukup coba lagi sebentar kemudian
-                    task.wait(0.1)
-                else
-                DELAY[m] = DELAY[m] + 0.1
-                setMsg(string.format("⏱ %s: terlalu cepat, jeda naik %.2fs", m, DELAY[m]))
-                while FishRun.enabled and s.active and os.clock() - s.t0 < DELAY[m] do
-                    task.wait(0.03)
-                end
-                end
+            -- ditolak / error: apa pun alasannya, coba lagi (jangan menyerah)
+            local reason = tostring(ok and b or a)
+            if reason ~= lastReason then
+                lastReason = reason
+                warn("[VRILZ] reel ditolak:", reason)
+                setMsg("⏱ Reel ditolak (" .. reason .. "), coba lagi")
+            end
+            if reason == "fast" and (m == "low" or m == "medium") then
+                DELAY[m] = math.min(DELAY[m] + 0.1, 3)
+                task.wait(0.1)
+            elseif reason == "fast" or reason == "early" then
+                task.wait(0.1)
             else
-                setMsg("❌ Reel gagal: " .. tostring(ok and b or a))
-                return
+                task.wait(0.35)
             end
         end
+        -- gagal: buka kunci supaya Heartbeat bisa mencoba lagi
+        s.fired = false
+        s.nextTry = os.clock() + 1
     end
 
     -- ===== selesaikan minigame tiap frame =====
     track(RunService.Heartbeat:Connect(function()
         local vis = reelGuiVisible()
-        if vis and not sess.active then
+        -- sudah diterima tapi GUI masih nyala = anggap mini game baru
+        local stale = sess.active and sess.doneAt and os.clock() - sess.doneAt > 1.5
+        if vis and (not sess.active or stale) then
             sess = { active = true, t0 = os.clock(), fired = false }
             cacheReel = nil
         elseif (not vis) and sess.active then
@@ -1307,10 +1315,9 @@ function Features.startAutoFish()
         end
         if not (FishRun.enabled and sess.active) then return end
 
+        -- remote reel tidak butuh FC/getgc, jadi semua mode tetap mengirim
         local m = modeKey()
-        if m ~= "instan" and not (FC and findReel()) then return end
-
-        if not sess.fired and os.clock() - sess.t0 >= DELAY[m] then
+        if not sess.fired and os.clock() - sess.t0 >= DELAY[m] and os.clock() >= (sess.nextTry or 0) then
             sess.fired = true
             task.spawn(fireReelRemote, sess, m)
         end
