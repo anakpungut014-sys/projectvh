@@ -26,35 +26,98 @@ ENV.VRILZ_Stop = function()
 end
 
 -- ============================================================
--- ANTI-AFK v6
+-- ANTI-AFK v7
+-- Kontrol: Shared.AntiAFK_Enabled | Status: Shared.AntiAFK_Status
 -- ============================================================
 function Features.startAntiAFK()
     if Features._antiAFKStarted then return end
     Features._antiAFKStarted = true
 
-    local VirtualUser = game:GetService("VirtualUser")
     if Shared.AntiAFK_Enabled == nil then Shared.AntiAFK_Enabled = true end
-    local last = 0
+
+    local function service(name)
+        local ok, s = pcall(game.GetService, game, name)
+        if not ok then return nil end
+        if cloneref then s = cloneref(s) end
+        return s
+    end
+
+    local VirtualUser = service("VirtualUser")
+    local VIM = service("VirtualInputManager")
+    local startedAt = os.clock()
+    local last = -100
+    local count = 0
+    local disabled = {}
+
+    local function active() return RUNNING and Shared.AntiAFK_Enabled ~= false end
 
     local function pulse()
-        if not RUNNING or Shared.AntiAFK_Enabled == false then return end
+        if not active() then return end
         if os.clock() - last < 10 then return end -- anti dobel
         last = os.clock()
-        pcall(function()
-            local cam = Workspace.CurrentCamera
+
+        -- cara 1: VirtualUser (klik kanan palsu)
+        local ok1, err1 = pcall(function()
             VirtualUser:CaptureController()
-            VirtualUser:Button2Down(Vector2.zero, cam.CFrame)
+            VirtualUser:ClickButton2(Vector2.new(0, 0))
+        end)
+
+        -- cara 2: cadangan, tekan tombol yang tidak dipakai game
+        local ok2, err2 = pcall(function()
+            VIM:SendKeyEvent(true, Enum.KeyCode.F15, false, game)
             task.wait(0.1)
-            VirtualUser:Button2Up(Vector2.zero, cam.CFrame)
+            VIM:SendKeyEvent(false, Enum.KeyCode.F15, false, game)
+        end)
+
+        if ok1 or ok2 then
+            count = count + 1
+            local menit = math.floor((os.clock() - startedAt) / 60)
+            Shared.AntiAFK_Status = "Aktif " .. menit .. " menit | sinyal: " .. count
+        else
+            Shared.AntiAFK_Status = "❌ Executor tidak support"
+            warn("[VRILZ] anti afk:", err1, err2)
+        end
+    end
+
+    local own = LocalPlayer.Idled:Connect(pulse)
+    track(own)
+
+    -- matikan handler AFK lain di event Idled (kalau executor support)
+    local function blockIdled()
+        if not getconnections then return end
+        pcall(function()
+            for _, c in ipairs(getconnections(LocalPlayer.Idled)) do
+                local f = c.Function
+                if f ~= nil and f ~= pulse and c.Enabled ~= false then
+                    c:Disable()
+                    table.insert(disabled, c)
+                end
+            end
         end)
     end
 
-    track(LocalPlayer.Idled:Connect(pulse))
+    local function restoreIdled()
+        for _, c in ipairs(disabled) do pcall(function() c:Enable() end) end
+        disabled = {}
+    end
+
     task.spawn(function()
+        local nextPulse = 0
         while RUNNING do
-            task.wait(60)
-            pulse()
+            if active() then
+                blockIdled()
+                if os.clock() >= nextPulse then
+                    nextPulse = os.clock() + 60
+                    pulse()
+                end
+            else
+                nextPulse = 0
+                restoreIdled()
+                Shared.AntiAFK_Status = "Mati"
+            end
+            task.wait(5)
         end
+        restoreIdled()
     end)
 end
 
