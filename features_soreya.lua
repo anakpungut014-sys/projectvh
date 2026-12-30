@@ -569,7 +569,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Darkmode = 0.2, -- lama tap dulu sebelum remote ikut nembak
+        Darkmode = 0.20, -- lama fase tap
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -608,7 +608,7 @@ end
 
 local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
 
--- DARKMODE: tap dulu 0.2s -> tembak remote (0.15s), tap TERUS sampai bar minigame hilang
+-- DARKMODE: tap 0.20s -> STOP -> jeda 0.15s -> remote SEKALI -> bar hilang baru cast lagi
 local function doReelDarkmode()
     local rod = getEquippedRod()
     if not rod then return end
@@ -617,7 +617,7 @@ local function doReelDarkmode()
     FishState.reeling   = true
     FishState.reelAbort = false
 
-    local start, taps, lastFire = os.clock(), 0, 0
+    local start, taps, sudahTembak = os.clock(), 0, false
     local barSejak -- kapan bar minigame pertama kali kelihatan
     FishState.status = "Darkmode: tap..."
     while FishState.enabled and getEquippedRod() == rod do
@@ -628,18 +628,20 @@ local function doReelDarkmode()
             break -- bar sudah hilang, atau tidak pernah muncul
         end
 
-        -- 1) tap dulu
-        for _ = 1, FishSpeed.tapsPerFrame do
-            tapOnce()
-            taps += 1
-        end
-
-        -- 2) habis itu tembak remote (diulang tiap 0.1s selama bar masih ada)
-        if ada and mg and not FishState.reelAbort
+        local giliranRemote = ada and mg
             and os.clock() - barSejak >= FastReel.delays.Darkmode
-            and os.clock() - lastFire >= 0.1 then
-            lastFire = os.clock()
-            FishState.status = "Darkmode: tap + tembak..."
+
+        if not giliranRemote then
+            -- 1) fase tap
+            for _ = 1, FishSpeed.tapsPerFrame do
+                tapOnce()
+                taps += 1
+            end
+        elseif not sudahTembak and not FishState.reelAbort
+            and os.clock() - barSejak >= FastReel.delays.Darkmode + 0.15 then
+            -- 2) fase remote: sekali tembak, tidak ada tap lagi
+            sudahTembak = true
+            FishState.status = "Darkmode: tembak remote..."
             pcall(function() mg:FireServer(true) end)
         end
 
