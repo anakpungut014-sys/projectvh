@@ -485,6 +485,25 @@ local SUMMIT_TOP = Vector3.new(7416.7, 1920.6, -9014.1)
 local SUMMIT_AREA = 100 -- remote hanya di-fire kalau karakter ada di area Summit
 local WAIT_AT_BASE = 5  -- diam di BC sebelum mulai lagi
 
+-- titik tambahan setelah rekaman habis, biar maju dikit lagi di Summit
+-- kalau mau lebih maju, kecilin angka Z (contoh -9014.1 jadi -9018)
+local SUMMIT_MAJU = Vector3.new(7416.7, 1907.6, -9014.1)
+
+-- jalan kaki dari ujung rekaman ke SUMMIT_MAJU
+local function majuDiSummit(id)
+    halt()
+    setStatus("🚶 Maju di Summit...")
+    local stop = os.clock() + 4
+    while on(id) and os.clock() < stop do
+        local hum, hrp = getChar()
+        if not hum then return end
+        local target = Vector3.new(SUMMIT_MAJU.X, hrp.Position.Y, SUMMIT_MAJU.Z)
+        if (target - hrp.Position).Magnitude <= 2 then break end
+        hum:MoveTo(target)
+        task.wait(0.1)
+    end
+end
+
 local function atTop()
     local _, hrp = getChar()
     return hrp ~= nil and (hrp.Position - SUMMIT_TOP).Magnitude <= SUMMIT_AREA
@@ -600,6 +619,7 @@ local function run(id)
             local finished, missed = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n, chain)
             resume = false
             if chain and finished then n = SUMMIT_N end
+            if finished and n >= SUMMIT_N then majuDiSummit(id) end
             if missed then
                 -- ada CP gak kedaftar di tengah jalan: balik ke CP itu
                 ahead = nil
