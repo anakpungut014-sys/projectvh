@@ -601,6 +601,8 @@ local function getFastDelay()
     return math.max(d, FastReel.minDelay)
 end
 
+local ReelAttempt = { id = 0, success = false } -- verifikasi GotFish sebelum dianggap selesai
+
 local function doReelSpam()
     if FishState.reeling then return end
 
@@ -689,7 +691,6 @@ end
 -- 🪝 HOOK EVENT ROD
 -- ============================================================
 local fishHookedRods = {}
-local ReelAttempt = { id = 0, success = false } -- verifikasi GotFish sebelum dianggap selesai
 local function hookRod(rod)
     if not rod or fishHookedRods[rod] then return end
     local remotes = getRodRemotes(rod)
