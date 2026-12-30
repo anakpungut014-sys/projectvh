@@ -492,19 +492,49 @@ local WAIT_AT_BASE = 5  -- diam di BC sebelum mulai lagi
 -- kalau mau lebih maju, kecilin angka Z (contoh -9020 jadi -9024)
 local SUMMIT_MAJU = Vector3.new(7416.7, 1907.6, -9020.0)
 
--- jalan kaki dari ujung rekaman ke SUMMIT_MAJU
-local function majuDiSummit(id)
+local SUMMIT_MUNDUR = Vector3.new(7414.8, 1907.6, -8990.0) -- titik mundur (ada di jalur rekaman)
+
+local function summitCount()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local v = ls and ls:FindFirstChild("Summit")
+    return v and tonumber(v.Value) or 0
+end
+
+-- maju mundur di Summit sampai server nyatat, true kalau udah tercatat
+local function sentuhSummit(id)
     halt()
-    setStatus("🚶 Maju di Summit...")
-    local stop = os.clock() + 4
-    while on(id) and os.clock() < stop do
-        local hum, hrp = getChar()
-        if not hum then return end
-        local target = Vector3.new(SUMMIT_MAJU.X, hrp.Position.Y, SUMMIT_MAJU.Z)
-        if (target - hrp.Position).Magnitude <= 2 then break end
-        hum:MoveTo(target)
-        task.wait(0.1)
+    local before = summitCount()
+    local function tercatat()
+        local cp = getCP()
+        return cp == nil or cp >= SUMMIT_N or summitCount() > before
     end
+
+    local coba, maju = 0, true
+    local start = os.clock()
+    while on(id) do
+        local hum, hrp = getChar()
+        if not hum or (hrp.Position - SUMMIT_TOP).Magnitude > SUMMIT_AREA then return false end -- mati / jatuh
+        if maju then coba = coba + 1 end
+        local point = maju and SUMMIT_MAJU or SUMMIT_MUNDUR
+        local stop = os.clock() + 4
+        while on(id) and os.clock() < stop do
+            hum, hrp = getChar()
+            if not hum then return false end
+            setStatus(string.format("🚶 Sentuh Summit #%d (%d detik)", coba, math.floor(os.clock() - start)))
+            local target = Vector3.new(point.X, hrp.Position.Y, point.Z)
+            if (target - hrp.Position).Magnitude <= 2 then break end
+            hum:MoveTo(target)
+            task.wait(0.1)
+        end
+        if maju then
+            -- diam sebentar di titik Summit, kasih waktu server
+            local tunggu = os.clock() + 1.5
+            while on(id) and not tercatat() and os.clock() < tunggu do task.wait(0.1) end
+            if tercatat() then return on(id) end
+        end
+        maju = not maju
+    end
+    return false
 end
 
 local function atTop()
@@ -645,14 +675,13 @@ local function run(id)
             resume = false
             if chain and finished then n = SUMMIT_N end
             if finished and n >= SUMMIT_N then
-                -- udah di Summit: gak ada teleport ulang, langsung urus BackBC
-                majuDiSummit(id)
-                noSkip, fails, failCP = nil, 0, nil
-                if on(id) and getChar() then
+                -- udah di Summit: maju mundur sampai tercatat, baru fire remote
+                noSkip, fails, failCP, ahead = nil, 0, nil, nil
+                if sentuhSummit(id) then
                     halt()
                     setStatus("⭐ Summit!")
                     pause(3, id)
-                    returnToBC(id) -- fire remote terus sampai keluar dari Summit
+                    returnToBC(id)
                     nextN, ahead = 1, 1
                 end
                 resume = true
