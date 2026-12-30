@@ -489,8 +489,8 @@ local SUMMIT_AREA = 100 -- remote hanya di-fire kalau karakter ada di area Summi
 local WAIT_AT_BASE = 5  -- diam di BC sebelum mulai lagi
 
 -- titik tambahan setelah rekaman habis, biar maju dikit lagi di Summit
--- kalau mau lebih maju, kecilin angka Z (contoh -9014.1 jadi -9018)
-local SUMMIT_MAJU = Vector3.new(7416.7, 1907.6, -9014.1)
+-- kalau mau lebih maju, kecilin angka Z (contoh -9020 jadi -9024)
+local SUMMIT_MAJU = Vector3.new(7416.7, 1907.6, -9020.0)
 
 -- jalan kaki dari ujung rekaman ke SUMMIT_MAJU
 local function majuDiSummit(id)
@@ -512,13 +512,6 @@ local function atTop()
     return hrp ~= nil and (hrp.Position - SUMMIT_TOP).Magnitude <= SUMMIT_AREA
 end
 
-local SUMMIT_BASE = Vector3.new(6.2, 356.0, 59.3)
-
-local function atBase()
-    local _, hrp = getChar()
-    return hrp ~= nil and (hrp.Position - SUMMIT_BASE).Magnitude <= SUMMIT_AREA
-end
-
 local function pause(sec, id)
     local stop = os.clock() + sec
     while on(id) and os.clock() < stop do task.wait(0.1) end
@@ -532,7 +525,6 @@ local function returnToBC(id)
     local from = hrp and hrp.Position
     local wasSummit = (getCP() or 0) >= SUMMIT_N
     local function returned()
-        if atBase() then return true end
         if wasSummit and (getCP() or SUMMIT_N) < SUMMIT_N then return true end
         local _, r = getChar()
         return r ~= nil and from ~= nil and (r.Position - from).Magnitude > 100
@@ -625,13 +617,11 @@ local function run(id)
             resume = true
             ahead = nil
             task.wait(0.3)
-        elseif not atBase() and (n > SUMMIT_N or (atTop() and n >= SUMMIT_N)) then
-            -- leaderstats "Summit" (misal baru masuk map): fire remote, bukan TP
+        elseif n > SUMMIT_N then
+            -- leaderstats "Summit": fire remote. Selain itu (Basecamp = CP 1) jalan biasa
             returnToBC(id)
             nextN, ahead = 1, 1
             resume = true
-        elseif n > SUMMIT_N then
-            ahead = 1 -- udah di BC tapi leaderstats masih "Summit": mulai dari CP 1
         else
             local hum, hrp = getChar()
             local route, err = loadRoute(pickRoute(hum, hrp))
