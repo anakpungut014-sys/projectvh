@@ -856,6 +856,20 @@ local function makeCard(parent, title, layoutOrder)
     return card, content
 end
 
+-- ====== SINKRON TOGGLE (switch ikut berubah kalau fitur mati sendiri) ======
+do
+    local widgets = {}
+    local function register(fn) table.insert(widgets, fn) end
+    _G.VRILZ_RegisterWidget = register
+    task.spawn(function()
+        -- berhenti sendiri kalau script di-execute ulang
+        while _G.VRILZ_RegisterWidget == register do
+            for _, fn in ipairs(widgets) do pcall(fn) end
+            task.wait(0.3)
+        end
+    end)
+end
+
 -- ====== TOGGLE ======
 local function makeToggle(parent, text, default, callback, sharedKey)
     local frame = Instance.new("Frame")
@@ -7080,6 +7094,25 @@ do
         end
     end)
 
+    -- ═══ AUTO WALK (kolom kiri, di bawah Auto Summit) ═══
+    do
+        local walkCard, walkContent = makeCard(sumLeft, "🚶 AUTO WALK", 2)
+
+        makeToggle(walkContent, "Enable Auto Walk", false, function(v)
+            Shared.AutoWalk_Enabled = v
+            if v then notify("🚶 Auto Walk: ON", "success")
+            else notify("🚶 Auto Walk: OFF", "info") end
+        end, "AutoWalk_Enabled")
+
+        -- speed Auto Walk, bisa diganti sambil jalan
+        local WALK_SPEEDS = {"65.0", "75.0", "85.0", "95.0", "105.0"}
+        Shared.AutoWalk_Speed = Shared.AutoWalk_Speed or 65
+        makeDropdownGlobal(walkContent, WALK_SPEEDS, string.format("%.1f", Shared.AutoWalk_Speed), function(v)
+            Shared.AutoWalk_Speed = tonumber(v)
+            notify("🚶 Speed Auto Walk: " .. v, "info")
+        end)
+    end
+
     -- ═══ AUTO SPEED RUN (kolom kanan Summit) ═══
     local srCard, srContent = makeCard(sumRight, "Speed Run", 1)
 
@@ -9864,6 +9897,7 @@ function UI.Init(sharedState)
     Shared.HD4K_Enabled = false
     Shared.ShowTitle = true 
     Shared.AutoSummit_Enabled = false
+    Shared.AutoWalk_Enabled = false
     Shared.SpeedRun_Enabled = false
     Shared.SpeedRun_TargetSec = 215
     Shared.AutoSummit_Speed = "Medium"
