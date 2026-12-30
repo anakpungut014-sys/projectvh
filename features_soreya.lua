@@ -569,7 +569,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Darkmode = 0.45, -- jeda sebelum bar diisi penuh
+        Darkmode = 0.425, -- jeda sebelum bar diisi penuh
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -608,7 +608,7 @@ end
 
 local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
 
--- DARKMODE: tunggu 0.45s -> isi bar penuh lewat state game -> 1 tap biar diproses
+-- DARKMODE: tunggu 0.425s -> isi bar penuh lewat state game -> 1 tap biar diproses
 local function getMiniState()
     local ok, state = pcall(function()
         local getups = (debug and debug.getupvalues) or getupvalues
