@@ -1,5 +1,6 @@
 -- ============================================================
--- VRILZHUB FEATURES — Mt Soreya v1.4
+-- VRILZHUB FEATURES — NAME GAME v1.0
+-- Halloween: Ambil SEMUA candy priority tertinggi → balik base → ulangi
 -- ============================================================
 
 local Features = {}
@@ -563,8 +564,8 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Godmode = 0.39,
-        Extreme = 0.42,
+        Godmode = 0.40,
+        Extreme = 0.425,
         Insane  = 0.45,
         Turbo   = 0.50,
         Fast    = 0.55,
