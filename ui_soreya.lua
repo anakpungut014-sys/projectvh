@@ -6088,8 +6088,9 @@ do
                 ["🔥 Insane"]   = { cd = 0.1,   taps = 20, loop = 0.01,  label = "Insane"   },
                 ["💀 Extreme"]  = { cd = 0.07,  taps = 30, loop = 0.005, label = "Extreme"  },
                 ["☠️ Godmode"]  = { cd = 0.05,  taps = 50, loop = 0.001, label = "Godmode"  },
+                ["🌑 Darkmode"] = { cd = 0.05,  taps = 50, loop = 0.001, label = "Darkmode" },
             }
-            local PRESET_NAMES = { "🐢 Slow", "🚶 Normal", "🏃 Fast", "⚡ Turbo", "🔥 Insane", "💀 Extreme", "☠️ Godmode" }
+            local PRESET_NAMES = { "🐢 Slow", "🚶 Normal", "🏃 Fast", "⚡ Turbo", "🔥 Insane", "💀 Extreme", "☠️ Godmode", "🌑 Darkmode" }
 
                         -- Cari preset yang cocok dengan Shared sekarang (cd + taps + loop)
             local curPreset = "⚡ Turbo"
