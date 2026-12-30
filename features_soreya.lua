@@ -564,6 +564,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
+        Darkmode = 0.35,
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -577,6 +578,11 @@ _G.VRILZ_FastReel = FastReel
 
 local function shouldFastReel()
     return FastReel.enabled and (isGhostModeOn() or isTurboOn())
+end
+
+local function isDarkMode()
+    local name = tostring((Shared and Shared.AutoFish_PresetName) or ""):lower()
+    return name:find("darkmode", 1, true) ~= nil
 end
 
 local function getFastDelay()
@@ -638,7 +644,19 @@ local function doReelSpam()
         local myId = ReelAttempt.id
         ReelAttempt.success = false
 
-        pcall(function() mg:FireServer(true) end)
+        if isDarkMode() then
+            -- Darkmode: bukan 1x tembak, tapi burst spam biar bar langsung full instan
+            local burstEnd = os.clock() + 0.15
+            while os.clock() < burstEnd
+                and FishState.enabled and not FishState.reelAbort
+                and getStatusValue(rod, "MiniGameActive") do
+                for _ = 1, FishSpeed.tapsPerFrame do tapOnce() end
+                pcall(function() mg:FireServer(true) end)
+                RunService.Heartbeat:Wait()
+            end
+        else
+            pcall(function() mg:FireServer(true) end)
+        end
 
         -- tunggu sebentar buat event GotFish (verifikasi beneran kena, bukan nebak)
         local t1 = os.clock()
