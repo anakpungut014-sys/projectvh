@@ -7105,7 +7105,7 @@ do
         end, "AutoWalk_Enabled")
 
         -- speed Auto Walk, bisa diganti sambil jalan
-        local WALK_SPEEDS = {"65.0", "75.0", "85.0", "95.0", "105.0"}
+        local WALK_SPEEDS = {"65.0", "75.0", "85.0", "95.0"}
         Shared.AutoWalk_Speed = Shared.AutoWalk_Speed or 65
         makeDropdownGlobal(walkContent, WALK_SPEEDS, string.format("%.1f", Shared.AutoWalk_Speed), function(v)
             Shared.AutoWalk_Speed = tonumber(v)
