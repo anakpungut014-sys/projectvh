@@ -569,7 +569,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Darkmode = 0.35, -- remote only: 1x per minigame, naik 0.01 tiap minigame sampai 0.40
+        Darkmode = 0.50, -- jeda sebelum bar diisi penuh
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -606,14 +606,53 @@ local function getFastDelay()
     return math.max(d, FastReel.minDelay)
 end
 
-local darkStep = 0 -- 0..5 => 0.35..0.40, maju tiap minigame
 local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
+
+-- DARKMODE: tunggu 0.5s -> isi bar penuh lewat state game -> 1 tap biar diproses
+local function getMiniState()
+    local ok, state = pcall(function()
+        local getups = (debug and debug.getupvalues) or getupvalues
+        return getups(FishMiniGame.SedangSibuk)[1]
+    end)
+    if ok and type(state) == "table" then return state end
+end
+
+local function doReelDarkmode(state)
+    FishState.reeling   = true
+    FishState.reelAbort = false
+    local start, aktifSejak = os.clock(), nil
+    FishState.status = "Darkmode: tunggu bar..."
+    while FishState.enabled and not FishState.reelAbort and os.clock() - start < 4 do
+        if state.isActive and not state.isEnding then
+            aktifSejak = aktifSejak or os.clock()
+            if os.clock() - aktifSejak >= FastReel.delays.Darkmode then
+                state.clickCount      = state.totalClicksNeeded
+                state.clickCountFloat = state.totalClicksNeeded
+                state.progress        = 1
+                FishState.status = "Darkmode: bar penuh"
+                pcall(FishMiniGame.MobileTap)
+                task.wait(0.1)
+            end
+        elseif aktifSejak then
+            break -- minigame sudah selesai
+        end
+        RunService.Heartbeat:Wait()
+    end
+    FishState.reeling = false
+    FishState.status = string.format("✅ Darkmode %.2fs", os.clock() - start)
+    recastNow()
+end
 
 local function doReelSpam()
     if FishState.reeling then return end
 
     if not shouldFastReel() then
         return doReelSpamTap()
+    end
+    if isDarkMode() then
+        local state = getMiniState()
+        if state then return doReelDarkmode(state) end
+        return doReelSpamTap() -- executor tidak support getupvalues
     end
 
     local rod = getEquippedRod()
@@ -627,11 +666,9 @@ local function doReelSpam()
     FishState.reelAbort = false
     ReelAttempt.success = false -- reset sekali saja, biar GotFish yang telat tetap kehitung
     local start      = os.clock()
-    local dark       = isDarkMode() -- remote only, tanpa tap
-    local baseDelay  = dark and (FastReel.delays.Darkmode + darkStep * 0.01) or getFastDelay()
-    if dark then darkStep = (darkStep + 1) % 6 end -- habis 0.40 balik 0.35
+    local baseDelay  = getFastDelay()
     local extraStep  = 0.05 -- nambah dikit tiap percobaan kalau belum kena
-    local maxAttempts = dark and 1 or 4   -- batas percobaan sebelum nyerah ke tap manual
+    local maxAttempts = 4   -- batas percobaan sebelum nyerah ke tap manual
 
     local function stopped()
         return not FishState.enabled or FishState.reelAbort or ReelAttempt.success
@@ -670,7 +707,7 @@ local function doReelSpam()
     FishState.reeling = false
     if ReelAttempt.success then
         FishState.status = "✅ Fast reel berhasil"
-    elseif not dark and FishState.enabled and not FishState.reelAbort
+    elseif FishState.enabled and not FishState.reelAbort
         and getStatusValue(rod, "MiniGameActive") -- jangan spam tap kalau minigame sudah tutup
         and os.clock() - start < FishSpeed.reelMaxTime then
         return doReelSpamTap()
