@@ -159,6 +159,7 @@ end
 
 -- ⭐ Recompute berdasarkan Turbo + premium + GHOST
 local function refreshSpeed()
+    FishSpeed.reelMaxTime = 8 -- Ghost Mode di bawah menimpa jadi 5
     if isGhostModeOn() then
         FishSpeed.castCooldown  = 0
         FishSpeed.castPowerWait = 0
@@ -260,7 +261,9 @@ local function autoEquipRod()
     return getEquippedRod() ~= nil
 end
 
+local casting = false -- cegah main loop & recastNow cast barengan
 local function autoCast()
+    if casting then return false end
     local rod = getEquippedRod()
     if not rod then return false end
     if getStatusValue(rod, "FishingActive") or getStatusValue(rod, "MiniGameActive") then return false end
@@ -268,6 +271,7 @@ local function autoCast()
     local castEvent = remotes and remotes:FindFirstChild("CastEvent")
     if not castEvent then FishState.status = "❌ CastEvent tidak ada"; return false end
     FishState.status = "Casting..."
+    casting = true
     pcall(function()
         castEvent:FireServer(true)
         if FishSpeed.castPowerWait > 0 then
@@ -275,6 +279,7 @@ local function autoCast()
         end
         castEvent:FireServer(false, 90)
     end)
+    casting = false
     FishState.stats.cast += 1
     FishState.lastCastTime = os.clock()
     return true
@@ -310,7 +315,7 @@ end
 -- 🙈 HIDE — FISHING MINIGAME ONLY (CRASH-PROOF)
 -- ============================================================
 local HideMini = {
-    enabled   = true,
+    enabled   = false, -- dinyalakan saat Auto Fish ON
     keywords  = { "minigame", "reel", "fishbar", "catch", "fishing" },
     blacklist = { "vrilz", "backpack" },
 }
@@ -601,7 +606,7 @@ local function getFastDelay()
     return math.max(d, FastReel.minDelay)
 end
 
-local ReelAttempt = { id = 0, success = false } -- verifikasi GotFish sebelum dianggap selesai
+local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
 
 local function doReelSpam()
     if FishState.reeling then return end
@@ -619,13 +624,18 @@ local function doReelSpam()
 
     FishState.reeling   = true
     FishState.reelAbort = false
+    ReelAttempt.success = false -- reset sekali saja, biar GotFish yang telat tetap kehitung
     local start      = os.clock()
     local baseDelay  = getFastDelay()
     local extraStep  = 0.05 -- nambah dikit tiap percobaan kalau belum kena
     local maxAttempts = 4   -- batas percobaan sebelum nyerah ke tap manual
 
+    local function stopped()
+        return not FishState.enabled or FishState.reelAbort or ReelAttempt.success
+    end
+
     for attempt = 1, maxAttempts do
-        if not FishState.enabled or FishState.reelAbort then break end
+        if stopped() then break end
 
         -- kalau minigame sudah ditutup server, nembak lagi percuma
         if attempt > 1 and not getStatusValue(rod, "MiniGameActive") then
@@ -636,21 +646,15 @@ local function doReelSpam()
         FishState.status = string.format("⚡ Fast reel (%.2fs, percobaan %d/%d)", delay, attempt, maxAttempts)
 
         local tStart = os.clock()
-        while os.clock() - tStart < delay do
-            if not FishState.enabled or FishState.reelAbort then break end
+        while os.clock() - tStart < delay and not stopped() do
             RunService.Heartbeat:Wait()
         end
-        if not FishState.enabled or FishState.reelAbort then break end
-
-        ReelAttempt.id += 1
-        local myId = ReelAttempt.id
-        ReelAttempt.success = false
+        if stopped() then break end
 
         if isDarkMode() then
             -- Darkmode: bukan 1x tembak, tapi burst spam biar bar langsung full instan
             local burstEnd = os.clock() + 0.15
-            while os.clock() < burstEnd
-                and FishState.enabled and not FishState.reelAbort
+            while os.clock() < burstEnd and not stopped()
                 and getStatusValue(rod, "MiniGameActive") do
                 for _ = 1, FishSpeed.tapsPerFrame do tapOnce() end
                 pcall(function() mg:FireServer(true) end)
@@ -660,28 +664,23 @@ local function doReelSpam()
             pcall(function() mg:FireServer(true) end)
         end
 
-        -- tunggu sebentar buat event GotFish (verifikasi beneran kena, bukan nebak)
+        -- tunggu GotFish; event "Stop" bisa datang duluan, jadi jangan putus karena reelAbort
         local t1 = os.clock()
-        while os.clock() - t1 < 0.5
-            and FishState.enabled and not FishState.reelAbort do
-            if ReelAttempt.id == myId and ReelAttempt.success then break end
+        while os.clock() - t1 < 0.5 and FishState.enabled and not ReelAttempt.success do
             RunService.Heartbeat:Wait()
         end
 
-        if ReelAttempt.id == myId and ReelAttempt.success then
-            FishState.status = string.format("✅ Fast reel berhasil (percobaan %d)", attempt)
-            FishState.reeling = false
-            recastNow()
-            return
-        end
-
-        if attempt < maxAttempts then
+        if not stopped() and attempt < maxAttempts then
             FishState.status = string.format("⚠️ Belum kena, ulangi (%d/%d)...", attempt, maxAttempts)
         end
     end
 
     FishState.reeling = false
-    if FishState.enabled and not FishState.reelAbort and os.clock() - start < FishSpeed.reelMaxTime then
+    if ReelAttempt.success then
+        FishState.status = "✅ Fast reel berhasil"
+    elseif FishState.enabled and not FishState.reelAbort
+        and getStatusValue(rod, "MiniGameActive") -- jangan spam tap kalau minigame sudah tutup
+        and os.clock() - start < FishSpeed.reelMaxTime then
         return doReelSpamTap()
     end
     recastNow()
