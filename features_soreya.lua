@@ -569,7 +569,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Darkmode = 0.1, -- lama tap dulu sebelum remote ikut nembak
+        Darkmode = 0.2, -- lama tap dulu sebelum remote ikut nembak
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -608,7 +608,7 @@ end
 
 local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
 
--- DARKMODE: tap dulu 0.1s -> tembak remote (sisa 0.25s), tap TERUS sampai bar minigame hilang
+-- DARKMODE: tap dulu 0.2s -> tembak remote (0.15s), tap TERUS sampai bar minigame hilang
 local function doReelDarkmode()
     local rod = getEquippedRod()
     if not rod then return end
