@@ -1,6 +1,5 @@
 -- ============================================================
--- VRILZHUB FEATURES — NAME GAME v1.0
--- Halloween: Ambil SEMUA candy priority tertinggi → balik base → ulangi
+-- VRILZHUB FEATURES — Mt Soreya v1.4
 -- ============================================================
 
 local Features = {}
@@ -43,10 +42,23 @@ function Features.startAntiAFK()
     end
 
     local function pulseVirtualUser()
-        pcall(function()
+        local ok = pcall(function()
+            local cam = workspace.CurrentCamera
+            local cf = cam and cam.CFrame or CFrame.new()
             VirtualUser:CaptureController()
-            VirtualUser:ClickButton2(Vector2.new(0, 0))
+            VirtualUser:Button2Down(Vector2.new(0, 0), cf)
+            task.wait(0.1)
+            VirtualUser:Button2Up(Vector2.new(0, 0), cf)
         end)
+        -- cadangan kalau VirtualUser gagal di executor ini
+        if not ok then
+            pcall(function()
+                local vim = game:GetService("VirtualInputManager")
+                vim:SendKeyEvent(true, Enum.KeyCode.RightControl, false, game)
+                task.wait(0.1)
+                vim:SendKeyEvent(false, Enum.KeyCode.RightControl, false, game)
+            end)
+        end
     end
 
     local movingBusy = false
@@ -171,12 +183,13 @@ _G.VRILZ_ApplyFishSpeed = function(v)
 end
 
 -- ⭐ dipanggil dari dropdown preset
-_G.VRILZ_ApplyFishPreset = function(cd, taps, loopDelay)
+_G.VRILZ_ApplyFishPreset = function(cd, taps, loopDelay, presetName)
     if not isPremiumUser() then return end
     if Shared then
         Shared.AutoFish_Speed = clampSpeed(cd)
         Shared.AutoFish_Taps  = tonumber(taps) or 12
         Shared.AutoFish_Loop  = tonumber(loopDelay) or 0.02
+        if presetName then Shared.AutoFish_PresetName = presetName end
     end
 end
 
@@ -571,7 +584,12 @@ local function getFastDelay()
         d = FastReel.delays.Godmode
     else
         local name = Shared and Shared.AutoFish_PresetName
-        d = (name and FastReel.delays[name]) or FastReel.default
+        -- cocokkan nama preset tanpa peduli huruf besar/kecil atau emoji
+        local lower = tostring(name or ""):lower()
+        for key, value in pairs(FastReel.delays) do
+            if lower:find(key:lower(), 1, true) then d = value break end
+        end
+        d = d or FastReel.default
     end
     return math.max(d, FastReel.minDelay)
 end
