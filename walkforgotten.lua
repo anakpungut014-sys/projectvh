@@ -480,20 +480,41 @@ local function playSegment(seg, id, label, skip, resume, chain)
     return done and on(id), missed
 end
 
-local function resetToBC()
-    local cpe = RS:FindFirstChild("CPEvents")
-    local r = (cpe and cpe:FindFirstChild("ResetToBC")) or RS:FindFirstChild("ResetCPEvent")
-    if not r then -- cari remote reset punya map ini dari namanya
-        for _, d in ipairs(RS:GetDescendants()) do
-            local name = d.Name:lower():gsub("[%s_%-]", "")
-            if d:IsA("RemoteEvent") and (name:find("resettobc") or name:find("resetcp")
-                or name:find("backbc") or name:find("backtobc")) then
-                r = d
-                break
-            end
-        end
+-- ═══ BALIK BASECAMP (sama seperti Auto Summit) ═══
+local SUMMIT_TOP = Vector3.new(7416.7, 1920.6, -9014.1)
+local SUMMIT_AREA = 100 -- remote hanya di-fire kalau karakter ada di area Summit
+local WAIT_AT_BASE = 5  -- diam di BC sebelum mulai lagi
+
+local function atTop()
+    local _, hrp = getChar()
+    return hrp ~= nil and (hrp.Position - SUMMIT_TOP).Magnitude <= SUMMIT_AREA
+end
+
+local function pause(sec, id)
+    local stop = os.clock() + sec
+    while on(id) and os.clock() < stop do task.wait(0.1) end
+end
+
+-- fire remote tiap 4 detik sampai keluar dari summit, lalu diam di BC
+local function returnToBC(id)
+    local _, hrp = getChar()
+    if hrp then hrp.Anchored = false end -- supaya teleport dari server bisa masuk
+
+    local attempt = 0
+    while on(id) and atTop() do
+        attempt = attempt + 1
+        setStatus("🏠 Fire remote Basecamp (try " .. attempt .. ")")
+        task.spawn(function()
+            local ok, err = pcall(function()
+                RS._AceliseRemotes.Services.Global.RF.CheckpointReturn:InvokeServer("Basecamp")
+            end)
+            if not ok then warn("[AutoWalk] fire Basecamp gagal:", err) end
+        end)
+        local stop = os.clock() + 4
+        while on(id) and atTop() and os.clock() < stop do task.wait(0.25) end
     end
-    if r then pcall(function() r:FireServer() end) end
+    setStatus("🧍 Diam di BC " .. WAIT_AT_BASE .. " detik...")
+    pause(WAIT_AT_BASE, id)
 end
 
 local function waitCP(n, id)
@@ -553,14 +574,13 @@ local function run(id)
             resume = true
             ahead = nil
             task.wait(0.3)
-        elseif n > SUMMIT_N then
-            setStatus("🏠 Balik ke BC...")
-            resetToBC()
-            task.wait(5)
-            if not on(id) then return end
-            if (getCP() or 0) >= SUMMIT_N then return stopSelf("Udah summit, BackBC gak jalan. Balik manual") end
-            nextN = 1
+        elseif atTop() and n > SUMMIT_N then
+            -- dinyalakan saat sudah di summit: langsung balik BC
+            returnToBC(id)
+            nextN, ahead = 1, 1
             resume = true
+        elseif n > SUMMIT_N then
+            ahead = 1 -- leaderstats masih "Summit" padahal udah di bawah: mulai dari CP 1
         else
             local hum, hrp = getChar()
             local route, err = loadRoute(pickRoute(hum, hrp))
@@ -599,11 +619,8 @@ local function run(id)
                         setStatus("⭐ Summit!")
                         task.wait(3)
                         if on(id) then
-                            resetToBC()
-                            task.wait(5)
-                            if not on(id) then return end
-                            if (getCP() or 0) >= SUMMIT_N then return stopSelf("Udah summit, BackBC gak jalan. Balik manual") end
-                            nextN = 1
+                            returnToBC(id)
+                            nextN, ahead = 1, 1
                             resume = true
                         end
                     end
