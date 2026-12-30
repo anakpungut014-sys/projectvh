@@ -1519,7 +1519,7 @@ local function attachStarfield(parentFrame, starCount, color)
     return starLayer
 end
 
-local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
+local function makeDropdownGlobal(anchorFrame, items, default, onSelect, icons)
     local isOpen = false
     local selectedValue = default or items[1] or "Choose..."
 
@@ -1555,6 +1555,22 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
     selectedLbl.ZIndex = 4
     selectedLbl.Parent = container
     registerTheme(selectedLbl, "Text", "TextColor3")
+
+    -- ikon di samping pilihan aktif (cuma kalau dropdown dikasih ikon)
+    local selectedIcon
+    if icons and icons[selectedValue] then
+        selectedIcon = Instance.new("ImageLabel")
+        selectedIcon.Size = UDim2.fromOffset(18, 18)
+        selectedIcon.Position = UDim2.new(0, 12, 0.5, -9)
+        selectedIcon.BackgroundTransparency = 1
+        selectedIcon.Image = icons[selectedValue]
+        selectedIcon.ImageColor3 = C.Accent2
+        selectedIcon.ZIndex = 4
+        selectedIcon.Parent = container
+        registerTheme(selectedIcon, "Accent2", "ImageColor3")
+        selectedLbl.Position = UDim2.fromOffset(38, 0)
+        selectedLbl.Size = UDim2.new(1, -70, 1, 0)
+    end
 
     -- Real chevron: draw the two strokes instead of using a glyph.
     -- This guarantees the icon can never render as a square/tofu character.
@@ -1791,6 +1807,24 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         nameLbl.Parent = opt
         registerTheme(nameLbl, "Text", "TextColor3")
 
+        if icons and icons[item] then
+            local optIcon = Instance.new("ImageLabel")
+            optIcon.Size = UDim2.fromOffset(16, 16)
+            optIcon.Position = UDim2.new(0, 8, 0.5, -8)
+            optIcon.BackgroundTransparency = 1
+            optIcon.Image = icons[item]
+            optIcon.ZIndex = 2003
+            optIcon.Parent = opt
+            if item == selectedValue then
+                optIcon.ImageColor3 = Color3.new(1, 1, 1)
+            else
+                optIcon.ImageColor3 = C.Accent2
+                registerTheme(optIcon, "Accent2", "ImageColor3")
+            end
+            nameLbl.Position = UDim2.fromOffset(32, 0)
+            nameLbl.Size = UDim2.new(1, -36, 1, 0)
+        end
+
         -- ⭐ EFEK GRADIENT DI NAMA
         local nameGradient = Instance.new("UIGradient")
         nameGradient.Rotation = 0
@@ -1842,6 +1876,7 @@ local function makeDropdownGlobal(anchorFrame, items, default, onSelect)
         opt.MouseButton1Click:Connect(function()
             selectedValue = item
             selectedLbl.Text = item
+            if selectedIcon and icons[item] then selectedIcon.Image = icons[item] end
             closeList()
             if onSelect then onSelect(item) end
         end)
@@ -6080,20 +6115,65 @@ do
             presetHolder.ZIndex = 3
             presetHolder.Parent = turboContainer
 
+            -- ⭐ Ikon preset (Lucide) ditanam di script: tidak perlu download / upload apa pun
+            local PRESET_ICONS = {}
+            do
+                local DATA = {
+                Slow     = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABmJLR0QA/wD/AP+gvaeTAAAEXElEQVR4nO2ZS6hVVRiAv//6qlSIaiCVWYlBg572nIiFDSoxIiyIDJJwEpRQIERFQeUkw7BJBWENggZ6swyMoiSj6GVIhaaYJL20LG9qUer9Gux7bbfvWvfuezzeo7i/0Tlr///6H3uvtf61FjQ0NDQ0NDQ0NDQ0NByHRLs7VKcCM4DpwHnAmcApwNg+kV3ADmArsAH4EPg0Ig6225cRQ52mPqFutjV+U19SZ6ltfylHDPUq9U21t8XAU2xU71JHdzq+LOpk9dU2B17lK/XaTsc6gL6303MEAy/Tqz6vju903KgT1C9aDORPi3G+u0X93eqMIxFXrQlHnQhsAk6vIb4XWAO8C3wCbImIP0p9jQOmAJdQrBazgbNq9HsQmBkRH9TxuW2oE9WParylr9X56knD7D/Ua9Ruh55T9qnTj1SsKedGq2/V/EzXqJNbtDNGfVTdX8POTvXcdseac2xJzeD76VEXOIy1XL1U3TBMO186zC8tR9ZR9QZg9WAyg7AeeJqi4ssxBrgDuA0Y1YKN1cAzgzzfCWyMiP2DdZIMTp0AbKQoY1PsA0ZiaeoFDvBfGT1c9gIrgcURsSkl0JVRfJB88EuBqcCKFp2qyxZgJnAjRRJaYQJwJ7BBXVhLQ51ksW6nWGepRFXnqjuGOX6H4oDF3HNiyc6iNvX9SJ0ELM4o/2Wx06vKn2a9ZbIOe9SrEza61F/a0H+vOqvcd1fF0Fjg7kxulkTE1kT778CpQ2a2HuOBf6qNEdEL3NOG/gN4qtpwCPUm4LWEYg9wdkTsrj5Q5wEvJ3QElgO5WXgOMCnR/kZEzEkpqG8DsxKPNgNrS//H9Mnl6pLLI+KzlIHlmU8nudyoo8yfAazKGO/XnTfIZ5qs9iwqxhS7rGyf1fHqxxn5+3NO/ZBRuKxdQVSS901G//WMTqjbMzpXJORvy8gu65fpKglPIb3Z+Qn4PBUA8FAmvtURMUCnTN8R2OOZx7NTCYwIKQqgFAMmzzqUJ8ELMzLr+gxXuZ3izK+KwGM17b9Csd5XCSC3ZL2fab/of04UxdwDGdlt/T/K42bAEtfHOepzCQdvzchvBxZoKmdJvgemJdrnqCuAXyvtJ2f6ub7k51jgOuCMjOza/h+HVgF1KXBfDYePddZHxKHhVR4CV3bAmZGml8qwKCdg4sj60hEejoj3yg3lBPw8ws6MJH8D90bEk9UH5QSkytxjnR7gReCCiFiWEqhz+bCI4oCjTDfFVrPMXuDm4XpYYiHF1rdd9n8ENkfEoFvpOglYHxHvlBvUVH2/vyo3HNS5nbCfOxA5bmgS0GkHOk15DujNyKxUqxNJqhw93Pv9nP3uxJhvm/1yAr7LyNQtkLYNLTIoOfvV2b6t9stDYBXFTq5Vug9D92iwD+oLmQOEodhmcYF6TNtHHaeubMH4+YdtvEP2B9wMWdzr3QLMBy4GTkjo9QLfUnx2z0bEnlYdONrsNzQ0NDQ0NDQ0NDQ0HBf8C9hFshcMQXjwAAAAAElFTkSuQmCC",
+                Normal   = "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",
+                Fast     = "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",
+                Turbo    = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABmJLR0QA/wD/AP+gvaeTAAAD60lEQVR4nO2bT4hVVRzHv2cycGKIJoiIBqeoLGhVEUJlErSpRehAMgQucisTuNe0tS6VNraNAm1T4CIhwcVAUkRGMVCGyCgUJqSopc2nxT0PbnF/95577znvvnudz27eO7/f+X3OufPOuf+kde5uXNcF5AGmJL0qaaukOUl/SvpW0hfOuWtd1pYc4CXgHMVcBd4DJmrCogEsAH8Z8nk+GtwgePm/A+RHLHVdczQayAP8Acx0XXtrGsqP2BmrjqlYieoALEj6RNK9RpNfJe2Q9Lnx/XMp6hoLATN/HpjPtS3iSKx6xnoEBM78a865C/7vN412l2LXlpw6M+/bbyRb/4vY2qVLbQLkLwCPF8QUsQrc05VLbZrI+7jjRvtDXXg0ooX8/cANI6YfK0BTeR+724j5adwejWgj7+NPGXH7xunRiAjyjwB3jNinxulSm7byPsdeI3Z5XB6NiCHv85w14if3LDCi/JNG/G3g4XG41CaWvM910MhxMrVHI2LK+3wrRp5dqRw2NA2k/olNVb4XJW0u+GpN0nXg9YoUq5JWnHNrIf21ImDm/3NiE5jzg5J8oVwG9gPTqdyTyPu8RyMMwIhzwFxv5H3uPREHAOB7Yh4JKeV9/lngt8iDEGfrDGxPKZ/r5+XIg7BKdrfJpPImA9n++ztJ9xlNav3aB/Q3K+kdSc9KCr3wMSNpp4pXtWeccyttCvo09czHoKTObW2SzgC3eiA/D1wy6nyhTeItRtKLEyZ/3qjzBhUrQdVlcesW1JlY//Nt8JPwlSRru33COXezLEfVVviy8fnbgCSF3rNfk/SjpI+dc1cCY0oJkL8m6f22nUyRbS9j8TvwSquiVHnYQ7Zkv9W2n1Fn+yMOwGgQHkwsvxBF3nc4TbatjMmeXsjnOp6LPAhHeyOfK2Aa2Ie93tbhYM2+k8nXft6G7Bmdzcqe4iqLn5F0QsVL7Rbn3NeB/VX92t+WtOic+ywk39gAdhmz9TOBDzoBm4BfSmb+DrCY2qURwMk2h3/f5R8iu5RdxNMB8f2VlyRgySj8bEBsv+UlCVg2it9bETcI+SeAtYLi/wEeLYnrv7xUunX+siRmGPKSBPxgSLxrtB+U/POGxE3ggYL2w5GXJOCwIXK8oO3g5KfILpUVsfC/tsOSlyRgmyFzFdiYazdPl2d1qQAOGELHcm2GKS9JwIeG1Hb//UTKN34+oIDrxue7gQ2SDkl6zGgzmae0dQAWS2a3jP4e9nnI7iJZT3cPW34E2attd6e8lF0uA44FyN8CdnRdbxL8ICwBVwz5b8geiJoIkr2ESPZq2xvKXnCalXRR0mlJy845UvW7zjr1+BcLT9xZyW0hhwAAAABJRU5ErkJggg==",
+                Insane   = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABmJLR0QA/wD/AP+gvaeTAAAE/0lEQVR4nO2bXYxdUxTH/3umPjqVtsOUoqUMHlqlQyIt0ZaaaQQNEp40UYIgaUQkJI1MPNHEgxfVTBAPPoImjTEhoaK+XiaqPJhWPzJTlJKpSsOUzsfPw7lXx8xd+5x9z8dt4/6SSe7s2Wuv/1r7nHv2XmePVKdOnTp1igWYAnQCA6WfTqCx1roKAWgGtjCZzlpryx3gLOCbCsED7K+1vlwBWoBvjeDLLChaV0MRToCpknokzY/peksBcooHeClm5stsr7XWzAFuTRh8mUW11pwZwFTg+8AEdNVad2YAaz2BfmS0HwFm11p7JgA7jCA/BE4BfjL+/lyttacGmG8EdxS4uNRnndHn73KfExbgfiO4TeP6zAQOGf0+AFzeOvNcB1xktL9X/uCc+13Ss0a/dkn3ZS2qMICNxsx2TOjXBOwz+v4JLMxTZ55XwFGjvWn8L865IUlrPX03Ay1ZChtPngn42Wi/fGKDc+4dSW8a/VslvQtMy0pYIQA3GZf1V0b/ZqLagMVW4LSi46gaYAbR46wSSwybq4C/PEnoBc4sOpaqAXqMQLo9NncBY54k9ANxu8rjA2CVEcQYcIXH7nFPAgAOAouLjKUqgAbs5fCmGNvOmCQcPlGSsNoIYAQ4P8b2Ufy3w28c77cD0AjsNgJ4MoH9ncCQJwl7gdOLiKVqgAcN8b0J7a8uzbZFNwXsG8YLaiSgrg9Mp/LjbQRosuwmjNEWk4R7soswXsz6CgK8dX3gU0P4pQF+ryEqmFRikCJuBWAxMFpBQH+M3SuG8OWB/tdYlwCwPlVwCQV8YTgfAsy9BfC6Ybe0Cg1vGWMdBmaki9Dv+DpP9gGuN+xOBQ4YNq1V6Di7FGwlHkofqe34tZgE9AGzJtg0YNcGfqXKb2/gaWPMT7KJdrLDkz1ZH89+oqXsSuBu4HNP3w0p9Myh8nfRMDA9y9jLDpckCD6Ef4ujKTRZyV2RdIyQgsikQkZKnnHO7U45hnW5J14ehyRgXkDfOLolPZXBODuM9nOTDhCSAOvx8qKkPwLG6ZJ0h3NuNMDGYtBoT/wdEJIA69v6bUkLJb0qadhj3ytppXPuAeecVTANhbQDTAnoa83yTOfcgKTVwCOSOiQtkDRL0pCkXZI+ds7tTCPUoNloT3xFhiTggNE+r/zBOXdQ0hsBY6blQqPdqkhPIuQW2Gu0twWMkTWW7z2ZewIuMJ65v+DZA+QF0VG7QUPTnLyc/mA4XJ6LQ7+WDkPLQMg4oTP3vtH+cOA4WWBtenpy8wisMLI+ClyWm+PJOtqwi6XX5um4AdhlON5KAXW5kgarJtGXuwbsgw8Aj+XqXN5TJQBr8vZf3hZbV8EwcHOOvm+j8hYYohcwIeuaVEJu9MzCEWBVDj5vx35xOgbckLXPOEEve5IwAjxBBusDont+nWfmATZmEVOosGnYJ7/LfAZUXUcAFuGvKAFsIzqLXDzAediLozKjwGagnQT/FEH00qWjZOObdYheyiTe+1ci9SMDuETSFklzE3QfVFTF2SZpn47t51sUbaqulLRM0hkJxhqQ1O6cy37dHwowF9geM1tZ8iVwTq3j/g9Ex926cg58DHiBWt3zSSC6f7/LIfidFP2oqxbgJOBe7NMhIfQRvQ8sZpGTJYADlgEb8B+Bm0g/8DywlJzX9sUdKlD0NkdRFadV0mwdq+kdUlRy2yPpa+fcj0XqqvN/5h9pKh5/8dIMqwAAAABJRU5ErkJggg==",
+                Extreme  = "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",
+                Godmode  = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABmJLR0QA/wD/AP+gvaeTAAAE5ElEQVR4nO2aSWxVVRjH/4dKnRIpgxYSTAyCJQqOATaa1KKyBhMXomJiNJKI7liggrGLqgkLTEjYqahx2EgMLnBIVNrEjQsHiNViTRjEUEsUC5TS/lzc+/Tl9Xznnvtm0vdL3ua9b/h/55x7pvukFi1atGhRX4BlwFvAcPp5E1jaaF11AVgF/M10/gLuarS+mgK0AT96ii/wA9DWaJ01A9gUKL7ApkbrrAlAe/q8ZzEMtDdab9UBnokovsCWeulyHqHXSHpI0nJJI5I+cs4NVpIEuFrSkKSFkS5/SLrROTdWYd7lkjZImi/psKQPnXNnQg6rgRMlvXEReAGY1lg5hGwzevpi+vGxrYJ8DnjeE/sEsMpy6gBOBoblXuDyMsTMBU4bMd9IPz5OA3PLyNdOssew+B2Y43PcHHAq8BUwP6egPiPWeeCG9HPesOnLmWse8GVEHU/7nHdHOAIMAssiBS0Cxow4u4rsdhk2Y8CiyFxLgZ8ia3jdF+DlSGeAEeCeCFFWo54BOovsOtPvfOyOyHM3cCqH/pd8QXpyBIBk2G4MiFoCjBu+vR77XsP2ArAkkOdh7EfIoscXqB27FyymgFfwrBDA24aPd3ID5pCMLB97jeKfAyZzav4HazIH9ucMVuAD4IqiOCsCwrYGenOr4TMJ3FbSWaGZPsR+K7+ALYbTEWA0I/B/KwSwz7A5DlwVyH9lauNjX2ozL80VYhQYMn57NtQAXYbTCHBzIGiBn4FHA79vNpP/ryG0HD9CsgqFGEq1Wo9TV5aAYcNxNXAtMJAhICRsdkQDzCa7oS36gQWpVh+/leab5dHwqaFtnXPulKS1kt7PKsTDDufcRJZRarOjjPjvSbrPOTci6QHD5kBmFGCD0XoHi2wc9rLl43vA19iWhlnAd5Gxp1Itrsj/oGH7YEzyDmDC4zxByR6a5ILDWusLTALdscUXxe4he4kbp+QChWQ5tfR3xCbvNxKu99h2Y084F4An8hZfFPspoxhIdn7dHp/1hv1AnsTbjSB7DPuFwE7gF5JeOU6yEVpZbvFFsW8F3gGOkZwNBoHXgOsM+z2G9u15kq4xggxXWlCtIdmz+FiTJ0gb8KcRKOok2AiAmwzNoxi3zd6Z2Tk3KekLI8+6agmuAZa2z9KaphFamqw1s5kboPz1vxRgsTGc7NNUAyF8mr2+3KCHjIDd1ZVfOcC9htZDIb+s3dml9BhYmoLDP6sBzHNBppz6U1YDBCE5n5/1DKspIi8r6wHJneKUR+c5AvcPUsYIcM6dk9Tv+0nJqbBZuF+et1ySvnbOnQ05xpzQrMfAWnIagTX8Le3xACuN2fUkFbwuqxYkR/PS13kFVlQryVEjwe1VSVCZtjsMbcdiOij2kuJz4/tmWA3M4e+cI8v5ssgkByQ97vn+SQIvLeqENRlHPf9RzzCwQMk7++hrrQYzJakzvR8MElVQGuibSlXVkYGY4qV8PfpqmWIaQbTW6AZwzn0saWdZcupLn3Puk5pFBx4DfjWWnkZyhMDbaouyNjIk62uXpMXl+NeAo5X+katFixYzk1yTILBWUq+SCbDhJ8ESkDQo6UXnnHWlP43oIoBbJH0rqeluhEsYl3Snc+5wjHGeneBGNX/xUqIxej9wqRxuakaeBnhXyfBqdsaVaI1ixk+CLVq0aDGj+RecDpjH3NuGwwAAAABJRU5ErkJggg==",
+                Darkmode = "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",
+                }
+                local function decode(str)
+                    local map = {}
+                    local alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                    for i = 1, #alpha do map[alpha:byte(i)] = i - 1 end
+                    local out, acc, bits = {}, 0, 0
+                    for i = 1, #str do
+                        local v = map[str:byte(i)]
+                        if v then
+                            acc = acc * 64 + v
+                            bits = bits + 6
+                            if bits >= 8 then
+                                bits = bits - 8
+                                out[#out + 1] = string.char(math.floor(acc / 2 ^ bits))
+                                acc = acc % 2 ^ bits
+                            end
+                        end
+                    end
+                    return table.concat(out)
+                end
+                local toAsset = getcustomasset or getsynasset
+                if writefile and toAsset then
+                    for name, b64 in pairs(DATA) do
+                        local ok, asset = pcall(function()
+                            local file = "vrilz_preset_" .. name:lower() .. ".png"
+                            writefile(file, decode(b64))
+                            return toAsset(file)
+                        end)
+                        if ok then PRESET_ICONS[name] = asset end
+                    end
+                end
+            end
+
                         local PRESETS = {
-                ["✧  Slow"]     = { cd = 0.5,   taps = 3,  loop = 0.08,  label = "Slow"     },
-                ["✦  Normal"]   = { cd = 0.35,  taps = 5,  loop = 0.05,  label = "Normal"   },
-                ["✶  Fast"]     = { cd = 0.2,   taps = 8,  loop = 0.03,  label = "Fast"     },
-                ["✷  Turbo"]    = { cd = 0.1,   taps = 12, loop = 0.02,  label = "Turbo"    },
-                ["✸  Insane"]   = { cd = 0.1,   taps = 20, loop = 0.01,  label = "Insane"   },
-                ["✹  Extreme"]  = { cd = 0.07,  taps = 30, loop = 0.005, label = "Extreme"  },
-                ["✺  Godmode"]  = { cd = 0.05,  taps = 50, loop = 0.001, label = "Godmode"  },
-                ["☾  Darkmode"] = { cd = 0.05,  taps = 50, loop = 0.001, label = "Darkmode" },
+                ["Slow"]     = { cd = 0.5,   taps = 3,  loop = 0.08,  label = "Slow"     },
+                ["Normal"]   = { cd = 0.35,  taps = 5,  loop = 0.05,  label = "Normal"   },
+                ["Fast"]     = { cd = 0.2,   taps = 8,  loop = 0.03,  label = "Fast"     },
+                ["Turbo"]    = { cd = 0.1,   taps = 12, loop = 0.02,  label = "Turbo"    },
+                ["Insane"]   = { cd = 0.1,   taps = 20, loop = 0.01,  label = "Insane"   },
+                ["Extreme"]  = { cd = 0.07,  taps = 30, loop = 0.005, label = "Extreme"  },
+                ["Godmode"]  = { cd = 0.05,  taps = 50, loop = 0.001, label = "Godmode"  },
+                ["Darkmode"] = { cd = 0.05,  taps = 50, loop = 0.001, label = "Darkmode" },
             }
-            local PRESET_NAMES = { "✧  Slow", "✦  Normal", "✶  Fast", "✷  Turbo", "✸  Insane", "✹  Extreme", "✺  Godmode", "☾  Darkmode" }
+            local PRESET_NAMES = { "Slow", "Normal", "Fast", "Turbo", "Insane", "Extreme", "Godmode", "Darkmode" }
 
                         -- Cari preset yang cocok dengan Shared sekarang (cd + taps + loop)
-            local curPreset = "✷  Turbo"
+            local curPreset = "Turbo"
             local curCd   = (Shared and Shared.AutoFish_Speed) or 0.1
             local curTaps = (Shared and Shared.AutoFish_Taps) or 12
             local curLoop = (Shared and Shared.AutoFish_Loop) or 0.02
@@ -6124,7 +6204,7 @@ do
     else
         notify("⚡ Preset: " .. p.label .. " — turn Turbo ON to activate", "info")
     end
-end)
+end, PRESET_ICONS)
 
             -- Info
             local info = Instance.new("TextLabel")
