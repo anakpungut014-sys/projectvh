@@ -569,7 +569,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Darkmode = 0.35,
+        Darkmode = 0.1, -- lama tap dulu sebelum remote ikut nembak
         Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
@@ -608,7 +608,7 @@ end
 
 local ReelAttempt = { success = false } -- verifikasi GotFish sebelum dianggap selesai
 
--- DARKMODE: tunggu 0.35s, tembak remote + tap TERUS sampai bar minigame hilang
+-- DARKMODE: tap dulu 0.1s -> tembak remote (sisa 0.25s), tap TERUS sampai bar minigame hilang
 local function doReelDarkmode()
     local rod = getEquippedRod()
     if not rod then return end
@@ -617,35 +617,32 @@ local function doReelDarkmode()
     FishState.reeling   = true
     FishState.reelAbort = false
 
-    local seen = false -- bar minigame sudah pernah muncul?
-    local function barAda()
-        local ada = getStatusValue(rod, "MiniGameActive")
-        if ada then seen = true end
-        return ada
-    end
-
-    FishState.status = "Darkmode: siap-siap..."
-    local t0 = os.clock()
-    while os.clock() - t0 < FastReel.delays.Darkmode and FishState.enabled do
-        barAda()
-        RunService.Heartbeat:Wait()
-    end
-
     local start, taps, lastFire = os.clock(), 0, 0
-    FishState.status = "Darkmode: tembak + tap sampai bar hilang..."
+    local barSejak -- kapan bar minigame pertama kali kelihatan
+    FishState.status = "Darkmode: tap..."
     while FishState.enabled and getEquippedRod() == rod do
-        if not barAda() then
-            -- bar sudah hilang, atau 2 detik tidak muncul sama sekali
-            if seen or FishState.reelAbort or os.clock() - start > 2 then break end
-        elseif mg and not FishState.reelAbort and os.clock() - lastFire >= 0.1 then
-            -- tembak remote, diulang tiap 0.1s selama bar masih ada
-            lastFire = os.clock()
-            pcall(function() mg:FireServer(true) end)
+        local ada = getStatusValue(rod, "MiniGameActive")
+        if ada then
+            barSejak = barSejak or os.clock()
+        elseif barSejak or FishState.reelAbort or os.clock() - start > 2 then
+            break -- bar sudah hilang, atau tidak pernah muncul
         end
+
+        -- 1) tap dulu
         for _ = 1, FishSpeed.tapsPerFrame do
             tapOnce()
             taps += 1
         end
+
+        -- 2) habis itu tembak remote (diulang tiap 0.1s selama bar masih ada)
+        if ada and mg and not FishState.reelAbort
+            and os.clock() - barSejak >= FastReel.delays.Darkmode
+            and os.clock() - lastFire >= 0.1 then
+            lastFire = os.clock()
+            FishState.status = "Darkmode: tap + tembak..."
+            pcall(function() mg:FireServer(true) end)
+        end
+
         RunService.Heartbeat:Wait()
     end
 
