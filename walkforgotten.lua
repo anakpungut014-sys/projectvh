@@ -33,8 +33,11 @@ local routes = {
 
 local baseSpeed = 55 -- speed asli rekaman, dihitung pas data dibaca
 
+local fails, failCP = 0, nil -- CP yang lagi diulang karena belum kedaftar
+
 -- pengali waktu: speed yang diketik dibanding speed asli rekaman
 local function getRate()
+    if fails > 0 then return 1 end -- lagi ngulang CP: pakai speed asli rekaman
     local v = tonumber(Shared.AutoWalk_Speed)
     if not v or v <= 0 then return 1 end
     return v / baseSpeed
@@ -509,18 +512,34 @@ local function atTop()
     return hrp ~= nil and (hrp.Position - SUMMIT_TOP).Magnitude <= SUMMIT_AREA
 end
 
+local SUMMIT_BASE = Vector3.new(6.2, 356.0, 59.3)
+
+local function atBase()
+    local _, hrp = getChar()
+    return hrp ~= nil and (hrp.Position - SUMMIT_BASE).Magnitude <= SUMMIT_AREA
+end
+
 local function pause(sec, id)
     local stop = os.clock() + sec
     while on(id) and os.clock() < stop do task.wait(0.1) end
 end
 
--- fire remote tiap 4 detik sampai keluar dari summit, lalu diam di BC
+-- fire remote tiap 4 detik sampai beneran balik ke BC, lalu diam di BC
 local function returnToBC(id)
     local _, hrp = getChar()
     if hrp then hrp.Anchored = false end -- supaya teleport dari server bisa masuk
 
+    local from = hrp and hrp.Position
+    local wasSummit = (getCP() or 0) >= SUMMIT_N
+    local function returned()
+        if atBase() then return true end
+        if wasSummit and (getCP() or SUMMIT_N) < SUMMIT_N then return true end
+        local _, r = getChar()
+        return r ~= nil and from ~= nil and (r.Position - from).Magnitude > 100
+    end
+
     local attempt = 0
-    while on(id) and atTop() do
+    while on(id) and not returned() do
         attempt = attempt + 1
         setStatus("🏠 Fire remote Basecamp (try " .. attempt .. ")")
         task.spawn(function()
@@ -530,7 +549,7 @@ local function returnToBC(id)
             if not ok then warn("[AutoWalk] fire Basecamp gagal:", err) end
         end)
         local stop = os.clock() + 4
-        while on(id) and atTop() and os.clock() < stop do task.wait(0.25) end
+        while on(id) and not returned() and os.clock() < stop do task.wait(0.25) end
     end
     setStatus("🧍 Diam di BC " .. WAIT_AT_BASE .. " detik...")
     pause(WAIT_AT_BASE, id)
@@ -579,7 +598,20 @@ local function loadRoute(name)
     return route
 end
 
+-- CP gak kedaftar: jangan matiin fitur, ulangi CP itu (lewat pad gantian)
+local function retryCP(miss, id)
+    fails, failCP = fails + 1, miss
+    halt()
+    setStatus("🔄 " .. cpName(miss) .. " belum kedaftar, ulang #" .. fails)
+    if fails == 3 and Shared.Notify then
+        Shared.Notify("Auto Walk: " .. cpName(miss) .. " susah kedaftar, masih dicoba", "warning")
+    end
+    pause(1.5, id)
+    return (fails % 2 == 1) and miss or nil
+end
+
 local function run(id)
+    fails, failCP = 0, nil
     local nextN = 1 -- dipakai kalau leaderstats gak ada
     local noSkip = nil -- CP yang gagal pakai Skip Pad
     local resume = true -- baru nyala / abis mati: cari titik terdekat
@@ -593,13 +625,13 @@ local function run(id)
             resume = true
             ahead = nil
             task.wait(0.3)
-        elseif atTop() and n > SUMMIT_N then
-            -- dinyalakan saat sudah di summit: langsung balik BC
+        elseif not atBase() and (n > SUMMIT_N or (atTop() and n >= SUMMIT_N)) then
+            -- leaderstats "Summit" (misal baru masuk map): fire remote, bukan TP
             returnToBC(id)
             nextN, ahead = 1, 1
             resume = true
         elseif n > SUMMIT_N then
-            ahead = 1 -- leaderstats masih "Summit" padahal udah di bawah: mulai dari CP 1
+            ahead = 1 -- udah di BC tapi leaderstats masih "Summit": mulai dari CP 1
         else
             local hum, hrp = getChar()
             local route, err = loadRoute(pickRoute(hum, hrp))
@@ -613,48 +645,45 @@ local function run(id)
             if not route.smooth then -- jalur baru: terus sampai summit
                 seg, chain = buildChain(record, n, route.speed)
                 -- kalau leaderstats gak ada, posisi CP tetap diingat pas ganti karakter
-                chain.onCP = function(k) nextN = k end
+                chain.onCP = function(k)
+                    nextN = k
+                    if failCP and k > failCP then fails, failCP = 0, nil end
+                end
             end
             seg = fitHeight(route, seg, hum, hrp, record[tostring(n)])
             local finished, missed = playSegment(seg, id, cpName(n), noSkip ~= n, resume and noSkip ~= n, chain)
             resume = false
             if chain and finished then n = SUMMIT_N end
-            if finished and n >= SUMMIT_N then majuDiSummit(id) end
-            if missed then
+            if finished and n >= SUMMIT_N then
+                -- udah di Summit: gak ada teleport ulang, langsung urus BackBC
+                majuDiSummit(id)
+                noSkip, fails, failCP = nil, 0, nil
+                if on(id) and getChar() then
+                    halt()
+                    setStatus("⭐ Summit!")
+                    pause(3, id)
+                    returnToBC(id) -- fire remote terus sampai keluar dari Summit
+                    nextN, ahead = 1, 1
+                end
+                resume = true
+            elseif missed then
                 -- ada CP gak kedaftar di tengah jalan: balik ke CP itu
                 ahead = nil
                 local miss = getCP() + 1
-                if noSkip == miss then return stopSelf(cpName(miss) .. " gak kedaftar") end
-                noSkip = miss
+                noSkip = retryCP(miss, id)
             elseif finished then
                 -- di tengah jalan: langsung lanjut, gak nunggu server.
                 -- yang dicek cuma CP sebelumnya (udah punya waktu 1 jalur buat kedaftar)
                 local need = n >= SUMMIT_N and n or n - 1
                 if waitCP(need, id) then
                     noSkip = nil
+                    fails, failCP = 0, nil
                     nextN = n + 1
                     ahead = n < SUMMIT_N and n + 1 or nil
-                    if n >= SUMMIT_N and on(id) then
-                        halt()
-                        setStatus("⭐ Summit!")
-                        task.wait(3)
-                        if on(id) then
-                            returnToBC(id)
-                            nextN, ahead = 1, 1
-                            resume = true
-                        end
-                    end
                 elseif on(id) then
-                    -- ada CP gak kedaftar: ulang dari situ, sekali lewat pad
-                    halt()
+                    -- ada CP gak kedaftar: ulang dari situ
                     ahead = nil
-                    local miss = (getCP() or need - 1) + 1
-                    local missSeg = record[tostring(miss)]
-                    if noSkip ~= miss and missSeg and findPad(missSeg) then
-                        noSkip = miss
-                    else
-                        return stopSelf(cpName(miss) .. " gak kedaftar")
-                    end
+                    noSkip = retryCP((getCP() or need - 1) + 1, id)
                 end
             else
                 resume = true
