@@ -26,6 +26,7 @@ function Features.startAntiAFK()
     local busy = false
     local function featureBusy()
         return Shared.AutoSummit_Enabled == true or Shared.AutoFish_Enabled == true
+            or Shared.AutoWalk_Enabled == true
     end
 
     local function doAction()
@@ -1437,6 +1438,33 @@ function Features.startAutoFish()
 end
 
 -- ============================================================
+-- 🚶 AUTO WALK — jalur rekaman ada di walkforgotten.lua
+-- ============================================================
+local WALK_URL = "https://raw.githubusercontent.com/anakpungut014-sys/projectvh/main/walkforgotten.lua"
+
+function Features.startAutoWalk()
+    if Shared.AutoWalk_Enabled == nil then Shared.AutoWalk_Enabled = false end
+
+    -- di-load di thread sendiri biar fitur lain gak nunggu download
+    task.spawn(function()
+        local ok, err
+        for attempt = 1, 3 do
+            ok, err = pcall(function()
+                local src = game:HttpGet(WALK_URL .. "?t=" .. os.time())
+                local setup = assert(loadstring(src))()
+                if not RUNNING then return end
+                setup(Shared, track, function() return RUNNING end)
+            end)
+            if ok or not RUNNING then return end
+            task.wait(2)
+        end
+        warn("[VRILZ] gagal load walkforgotten:", err)
+        Shared.AutoWalk_Enabled = false
+        if Shared.Notify then Shared.Notify("Auto Walk gagal di-load", "error") end
+    end)
+end
+
+-- ============================================================
 -- FEATURES.STOP / FEATURES.INIT
 -- ============================================================
 function Features.Stop()
@@ -1445,6 +1473,7 @@ function Features.Stop()
         Shared.AutoSummit_Enabled = false
         Shared.SpeedRun_Enabled = false
         Shared.AutoFish_Enabled = false
+        Shared.AutoWalk_Enabled = false
     end
     if Features._summitStop then pcall(Features._summitStop) end
     if Features._fishStop then pcall(Features._fishStop) end
@@ -1471,6 +1500,7 @@ function Features.Init(sharedState)
     start("AutoSummit", Features.startAutoSummit)
     start("SpeedRun", Features.startAutoSpeedRun)
     start("AutoFish", Features.startAutoFish)
+    start("AutoWalk", Features.startAutoWalk)
 end
 
 _G.VRILZ_Features = Features
