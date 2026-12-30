@@ -6081,19 +6081,19 @@ do
             presetHolder.Parent = turboContainer
 
                         local PRESETS = {
-                ["🐢 Slow"]     = { cd = 0.5,   taps = 3,  loop = 0.08,  label = "Slow"     },
-                ["🚶 Normal"]   = { cd = 0.35,  taps = 5,  loop = 0.05,  label = "Normal"   },
-                ["🏃 Fast"]     = { cd = 0.2,   taps = 8,  loop = 0.03,  label = "Fast"     },
-                ["⚡ Turbo"]    = { cd = 0.1,   taps = 12, loop = 0.02,  label = "Turbo"    },
-                ["🔥 Insane"]   = { cd = 0.1,   taps = 20, loop = 0.01,  label = "Insane"   },
-                ["💀 Extreme"]  = { cd = 0.07,  taps = 30, loop = 0.005, label = "Extreme"  },
-                ["☠️ Godmode"]  = { cd = 0.05,  taps = 50, loop = 0.001, label = "Godmode"  },
-                ["🌑 Darkmode"] = { cd = 0.05,  taps = 50, loop = 0.001, label = "Darkmode" },
+                ["✧  Slow"]     = { cd = 0.5,   taps = 3,  loop = 0.08,  label = "Slow"     },
+                ["✦  Normal"]   = { cd = 0.35,  taps = 5,  loop = 0.05,  label = "Normal"   },
+                ["✶  Fast"]     = { cd = 0.2,   taps = 8,  loop = 0.03,  label = "Fast"     },
+                ["✷  Turbo"]    = { cd = 0.1,   taps = 12, loop = 0.02,  label = "Turbo"    },
+                ["✸  Insane"]   = { cd = 0.1,   taps = 20, loop = 0.01,  label = "Insane"   },
+                ["✹  Extreme"]  = { cd = 0.07,  taps = 30, loop = 0.005, label = "Extreme"  },
+                ["✺  Godmode"]  = { cd = 0.05,  taps = 50, loop = 0.001, label = "Godmode"  },
+                ["☾  Darkmode"] = { cd = 0.05,  taps = 50, loop = 0.001, label = "Darkmode" },
             }
-            local PRESET_NAMES = { "🐢 Slow", "🚶 Normal", "🏃 Fast", "⚡ Turbo", "🔥 Insane", "💀 Extreme", "☠️ Godmode", "🌑 Darkmode" }
+            local PRESET_NAMES = { "✧  Slow", "✦  Normal", "✶  Fast", "✷  Turbo", "✸  Insane", "✹  Extreme", "✺  Godmode", "☾  Darkmode" }
 
                         -- Cari preset yang cocok dengan Shared sekarang (cd + taps + loop)
-            local curPreset = "⚡ Turbo"
+            local curPreset = "✷  Turbo"
             local curCd   = (Shared and Shared.AutoFish_Speed) or 0.1
             local curTaps = (Shared and Shared.AutoFish_Taps) or 12
             local curLoop = (Shared and Shared.AutoFish_Loop) or 0.02
