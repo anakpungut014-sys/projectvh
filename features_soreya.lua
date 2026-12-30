@@ -564,7 +564,7 @@ local FastReel = {
     minDelay = 0.38,
     default  = 0.50,
     delays = {
-        Godmode = 0.41,
+        Godmode = 0.38,
         Extreme = 0.43,
         Insane  = 0.46,
         Turbo   = 0.50,
@@ -611,45 +611,67 @@ local function doReelSpam()
 
     FishState.reeling   = true
     FishState.reelAbort = false
-    local start = os.clock()
-    local delay = getFastDelay()
-    FishState.status = string.format("⚡ Fast reel (%.2fs)", delay)
+    local start      = os.clock()
+    local baseDelay  = getFastDelay()
+    local extraStep  = 0.05 -- nambah dikit tiap percobaan kalau belum kena
+    local maxAttempts = 4   -- batas percobaan sebelum nyerah ke tap manual
 
-    while os.clock() - start < delay do
+    for attempt = 1, maxAttempts do
         if not FishState.enabled or FishState.reelAbort then break end
-        RunService.Heartbeat:Wait()
-    end
 
-    if not FishState.enabled or FishState.reelAbort then
-        FishState.reeling = false
-        return
-    end
+        -- kalau minigame sudah ditutup server, nembak lagi percuma
+        if attempt > 1 and not getStatusValue(rod, "MiniGameActive") then
+            break
+        end
 
-    pcall(function() mg:FireServer(true) end)
+        local delay = baseDelay + (attempt - 1) * extraStep
+        FishState.status = string.format("⚡ Fast reel (%.2fs, percobaan %d/%d)", delay, attempt, maxAttempts)
 
-    local t1 = os.clock()
-    while os.clock() - t1 < 1.5
-        and FishState.enabled
-        and not FishState.reelAbort
-        and getStatusValue(rod, "MiniGameActive") do
-        RunService.Heartbeat:Wait()
-    end
+        local tStart = os.clock()
+        while os.clock() - tStart < delay do
+            if not FishState.enabled or FishState.reelAbort then break end
+            RunService.Heartbeat:Wait()
+        end
+        if not FishState.enabled or FishState.reelAbort then break end
 
-    if not getStatusValue(rod, "MiniGameActive") then
-        FishState.reeling = false
-        FishState.status = string.format("⚡ Fast reel %.2fs", os.clock() - start)
-        recastNow()
-        return
+        ReelAttempt.id += 1
+        local myId = ReelAttempt.id
+        ReelAttempt.success = false
+
+        pcall(function() mg:FireServer(true) end)
+
+        -- tunggu sebentar buat event GotFish (verifikasi beneran kena, bukan nebak)
+        local t1 = os.clock()
+        while os.clock() - t1 < 0.5
+            and FishState.enabled and not FishState.reelAbort do
+            if ReelAttempt.id == myId and ReelAttempt.success then break end
+            RunService.Heartbeat:Wait()
+        end
+
+        if ReelAttempt.id == myId and ReelAttempt.success then
+            FishState.status = string.format("✅ Fast reel berhasil (percobaan %d)", attempt)
+            FishState.reeling = false
+            recastNow()
+            return
+        end
+
+        if attempt < maxAttempts then
+            FishState.status = string.format("⚠️ Belum kena, ulangi (%d/%d)...", attempt, maxAttempts)
+        end
     end
 
     FishState.reeling = false
-    return doReelSpamTap()
+    if FishState.enabled and not FishState.reelAbort and os.clock() - start < FishSpeed.reelMaxTime then
+        return doReelSpamTap()
+    end
+    recastNow()
 end
 
 -- ============================================================
 -- 🪝 HOOK EVENT ROD
 -- ============================================================
 local fishHookedRods = {}
+local ReelAttempt = { id = 0, success = false } -- verifikasi GotFish sebelum dianggap selesai
 local function hookRod(rod)
     if not rod or fishHookedRods[rod] then return end
     local remotes = getRodRemotes(rod)
@@ -685,6 +707,7 @@ local function hookRod(rod)
                 task.spawn(doReelSpam)
             end
         elseif action == "GotFish" then
+            ReelAttempt.success = true
             FishState.stats.caught += 1
             local name = (typeof(info) == "table" and info.baseName) or tostring(info) or "Fish"
             FishState.status = "✅ Caught: " .. name
