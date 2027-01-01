@@ -905,6 +905,7 @@ local SummitCheckpoints = {
 }
 
 local SummitTopPos = Vector3.new(-6766.2, 1310.5, -10078.6)
+local SummitPrePos = Vector3.new(-6768.5, 1310.5, -10118.5) -- TP ke sini dulu, lalu jalan ke SummitTopPos
 local SummitBackBCPos = nil -- diisi otomatis dari part BackBC di map
 
 -- ═══ TERBANG + PENGAMAN ANTI-JATUH (dipakai Auto Summit dan Solo) ═══
@@ -1124,6 +1125,42 @@ function Fly.walkTouch(center, reached, alive)
         hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = walk, jp, jh
     end
     return ok
+end
+
+-- jalan kaki dari SummitPrePos ke SummitTopPos
+function Fly.walkSummit(alive)
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local r = Fly.root()
+    if not (hum and r) then return false end
+    -- jangan jalan kalau TP belum sampai atau belum ada lantai
+    local flat = (r.Position - SummitPrePos) * Vector3.new(1, 0, 1)
+    if flat.Magnitude > 20 or not Fly.floorBelow(r.Position) then return false end
+
+    local walk, jp, jh = hum.WalkSpeed, hum.JumpPower, hum.JumpHeight
+    r.Anchored = false
+    hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 16, 50, 7.2
+
+    local arrived = false
+    local stop = os.clock() + 8
+    local lastPos, lastCheck = r.Position, os.clock()
+    while os.clock() < stop and alive() do
+        local rr = Fly.root()
+        if not rr then break end
+        if ((rr.Position - SummitTopPos) * Vector3.new(1, 0, 1)).Magnitude <= 4 then
+            arrived = true
+            break
+        end
+        hum:MoveTo(SummitTopPos)
+        if os.clock() - lastCheck > 1 then
+            if (rr.Position - lastPos).Magnitude < 2 then hum.Jump = true end -- nyangkut
+            lastPos, lastCheck = rr.Position, os.clock()
+        end
+        task.wait(0.1)
+    end
+
+    hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = walk, jp, jh
+    return arrived
 end
 
 local SummitRun = {
@@ -1491,7 +1528,9 @@ local function summitMainLoop()
         local summitReached = false
         for attempt = 1, 5 do
             if not SummitRun.enabled then return end
-            summitTpFast(SummitTopPos, "SUMMIT (try " .. attempt .. ")")
+            summitTpFast(SummitPrePos, "SUMMIT (try " .. attempt .. ")")
+            SummitRun.status = "🚶 Jalan ke summit..."
+            Fly.walkSummit(function() return SummitRun.enabled end)
             task.wait(0.2)
 
             local _, isSummit = summitReadLeaderCP()
@@ -2657,7 +2696,9 @@ local function soloMainLoop()
         local summitReached = false
         for attempt = 1, 5 do
             if not SoloState.enabled then return end
-            soloTpStepByStep(SummitTopPos, "SUMMIT (try " .. attempt .. ")")
+            soloTpStepByStep(SummitPrePos, "SUMMIT (try " .. attempt .. ")")
+            SoloState.status = "🚶 Jalan ke summit..."
+            Fly.walkSummit(function() return SoloState.enabled end)
             task.wait(0.15)
 
             local _, isSummit = soloReadLeaderCP()
