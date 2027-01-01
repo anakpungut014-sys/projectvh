@@ -12,7 +12,7 @@ local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
 
 local BIND = "VRILZ_AutoWalk"
-local SUMMIT_N = 21
+local SUMMIT_N = 10
 local PAD_RADIUS = 15
 local MAX_RUN = 100 -- sejauh ini masih dilariin, lebih jauh baru teleport
 
