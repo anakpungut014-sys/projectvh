@@ -51,8 +51,7 @@ local RUNNING, conns = true, {}
 local function track(c) table.insert(conns, c) return c end
 
 -- ============================================================
--- ANTI-AFK (v5) — aman, tidak dobel
--- Saat Auto Fish ON, gerak/lompat dilewati supaya tidak ganggu mancing
+-- ANTI-AFK (v6) — buat AFK berjam-jam
 -- ============================================================
 function Features.startAntiAFK()
     if Features._antiAFKStarted then return end
@@ -61,78 +60,63 @@ function Features.startAntiAFK()
     local VirtualUser = game:GetService("VirtualUser")
     if Shared.AntiAFK_Enabled == nil then Shared.AntiAFK_Enabled = true end
 
-    local busy = false
-    local function featureBusy()
-        return Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
-            or Shared.AutoWalk_Enabled == true
+    local function enabled()
+        return RUNNING and Shared.AntiAFK_Enabled ~= false
     end
 
-    local function doAction()
-        if not RUNNING or Shared.AntiAFK_Enabled == false or busy then return end
-        busy = true
-
-        -- 1) VirtualUser: biar Roblox mendeteksi aktivitas
+    -- 1) matikan pendengar Idled bawaan (HARUS sebelum Connect punya kita)
+    if getconnections then
         pcall(function()
-            VirtualUser:CaptureController()
-            VirtualUser:Button2Down(Vector2.new(0, 0))
-            task.wait(0.05)
-            VirtualUser:Button2Up(Vector2.new(0, 0))
+            for _, cn in ipairs(getconnections(LocalPlayer.Idled)) do
+                pcall(function() cn:Disable() end)
+            end
         end)
+    end
 
-        -- 2) gerak 4 arah (dilewati kalau Auto Fish sedang jalan)
-        if not featureBusy() then
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
-                local dirs = {
-                    Vector3.new(0, 0, -1), Vector3.new(1, 0, 0),
-                    Vector3.new(0, 0, 1),  Vector3.new(-1, 0, 0),
-                }
-                for _, d in ipairs(dirs) do
-                    local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                    if not h or h.SeatPart or h.PlatformStand then break end
-                    pcall(function() h:Move(d, false) end)
-                    task.wait(0.15)
-                end
-                local h2 = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                if h2 and not h2.SeatPart then
-                    pcall(function() h2:Move(Vector3.zero, false) end)
-                end
-            end
+    -- 2) input palsu: VirtualUser, cadangan VirtualInputManager
+    local function pulse()
+        if not enabled() then return end
+        local cam = workspace.CurrentCamera
+        local cf = cam and cam.CFrame or CFrame.new()
+        local ok = pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:Button2Down(Vector2.new(0, 0), cf)
+            task.wait(0.1)
+            VirtualUser:Button2Up(Vector2.new(0, 0), cf)
+        end)
+        if not ok then
+            pcall(function()
+                local vim = game:GetService("VirtualInputManager")
+                vim:SendKeyEvent(true, Enum.KeyCode.RightControl, false, game)
+                task.wait(0.1)
+                vim:SendKeyEvent(false, Enum.KeyCode.RightControl, false, game)
+            end)
         end
-
-        -- 3) lompat sekali (dilewati kalau Auto Fish sedang jalan)
-        if not featureBusy() then
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum and hum.Health > 0 and not hum.SeatPart and not hum.PlatformStand then
-                pcall(function() hum.Jump = true end)
-            end
-        end
-
-        -- 4) mouse (kalau executor support)
-        if type(mousemoverel) == "function" then
-            pcall(function() mousemoverel(10, 10) end)
-            task.wait(0.05)
-            pcall(function() mousemoverel(-10, -10) end)
-        end
-
-        task.delay(0.3, function() busy = false end)
     end
 
     track(LocalPlayer.Idled:Connect(function()
-        task.spawn(doAction)
+        task.spawn(pulse)
     end))
 
+    -- 3) jaga-jaga tiap 60 detik; lompat kecil tiap 5 menit kalau fitur lain mati
     task.spawn(function()
-        task.wait(20)
+        local menit = 0
         while RUNNING do
             task.wait(60)
-            doAction()
+            menit += 1
+            pcall(pulse)
+
+            local busy = Shared.AutoFish_Enabled == true or Shared.AutoSummit_Enabled == true
+                or Shared.AutoWalk_Enabled == true
+            if enabled() and not busy and menit % 5 == 0 then
+                local char = LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum and hum.Health > 0 and not hum.SeatPart then
+                    hum.Jump = true
+                end
+            end
         end
     end)
-
-    track(LocalPlayer.CharacterAdded:Connect(function() busy = false end))
 end
 
 -- ============================================================
@@ -472,15 +456,6 @@ local SummitRun = {
 }
 
 local SummitSaved = {}
-local summitLastLogAt = 0
-
-local function summitLog(...) print("[Summit]", ...) end
-local function summitLogf(...)
-    if os.clock() - summitLastLogAt > 2 then
-        summitLastLogAt = os.clock()
-        print("[Summit]", ...)
-    end
-end
 
 local function summitRoot()
     local ch = LocalPlayer.Character
@@ -780,7 +755,6 @@ local function summitTpFast(targetPos, label, offset, direct)
         hum.PlatformStand = false
     end
 
-    local dropStartY = r.Position.Y
     local elapsed = 0
     local landed = false
     while elapsed < 3.0 do
@@ -824,8 +798,8 @@ local function summitTpFast(targetPos, label, offset, direct)
 
         -- PENGAMAN 3b: geser horizontal > 5 studs -> snap balik
         if rr then
-            local hDist = Vector3.new(rr.Position.X - target.X, 0, rr.Position.Z - target.Z).Magnitude
-            if hDist > 5 then
+            local drift = Vector3.new(rr.Position.X - target.X, 0, rr.Position.Z - target.Z).Magnitude
+            if drift > 5 then
                 rr.CFrame = CFrame.new(target.X, rr.Position.Y, target.Z)
                 rr.AssemblyLinearVelocity = Vector3.zero
             end
@@ -858,11 +832,6 @@ local function summitCPReached(cp)
 
     -- 1) leaderstats normal
     if v and v >= cp.number then return true end
-
-    -- 4) leaderstats loncat jauh (server set CP lebih tinggi dari target)
-    if v and v > cp.number then
-        return true
-    end
 
     -- 2) leaderstats diam > timeout -> anggap lewat
     if v ~= nil then
@@ -971,8 +940,6 @@ local function summitTpToCP(cp, label, maxRetry, tryBase)
             pullTimes = recent
 
             SummitRun.status = string.format("%s ⚠️ ketarik (%.0f)", label, extra or 0)
-            summitLogf(label .. " ketarik | jarak/vel =", math.floor(extra or 0),
-                       "| pull dalam window =", #pullTimes)
 
             if #pullTimes >= (SummitCfg.Stealth.MaxPullsInWindow or 2) then
                 SummitRun.status = label .. " ⏭️ ketarik beruntun, paksa lanjut"
@@ -1112,11 +1079,7 @@ end
 local function summitBackToBC()
     SummitRun.status = "🔎 Cari Back to BC..."
     local part = summitFindBackBC()
-    if not part then
-        summitLog("Back to BC tidak ketemu di sekitar summit")
-        return false
-    end
-    summitLog("Back to BC ketemu:", part:GetFullName())
+    if not part then return false end
     local sign = part
     local origin
     part, origin = summitGateTarget(sign)
@@ -1183,7 +1146,6 @@ local function summitMainLoop()
 
         local cp0 = summitStat("CP")
         local i = (cp0 and cp0 >= 0 and cp0 <= #SummitCheckpoints) and (cp0 + 1) or 1
-        summitLog("Loop #" .. n .. " mulai dari CP " .. i .. " (leaderstats CP = " .. tostring(cp0) .. ")")
 
         local tries = 0
         local loopStart = os.clock()
@@ -1246,8 +1208,6 @@ local function summitMainLoop()
 
         if reachedAt then
             SummitRun.summitCount = SummitRun.summitCount + 1
-            summitLog(string.format("SUMMIT di detik %.1f | total sesi ini: %d",
-                reachedAt - loopStart, SummitRun.summitCount))
         else
             SummitRun.status = "⚠️ Summit gak kesentuh, tetap balik ke basecamp"
         end
@@ -1281,7 +1241,6 @@ local function summitFinish()
             root.CFrame = CFrame.new(target)
             if summitWaitFloor(target, false) then break end
         end
-        summitLog("berhenti di tengah jalan -> dibawa ke titik aman")
         SummitRun.inAir = false
     end
     summitUnlockChar()
@@ -1316,7 +1275,6 @@ function Features.startAutoSummit()
 
             if wantOn and not SummitRun.enabled then
                 if not SummitRun.running then
-                    summitLog("ON | CP =", summitStat("CP"), "| SUMMIT =", summitStat("SUMMIT"))
                     if summitStat("CP") == nil then
                         warn("[Summit] leaderstats.CP tidak ketemu -> pakai cek jarak sebagai cadangan")
                     end
@@ -1326,7 +1284,6 @@ function Features.startAutoSummit()
                     task.spawn(summitThread)
                 end
             elseif not wantOn and SummitRun.enabled then
-                summitLog("OFF | di udara:", SummitRun.inAir)
                 SummitRun.enabled = false
                 SummitRun.status = "⏹ Stopping..."
             end
