@@ -353,7 +353,7 @@ function Features.startAutoFish()
 end
 
 -- ============================================================
--- AUTO SUMMIT (CP1-21, CP21 = Summit)
+-- AUTO SUMMIT (CP1-10, CP10 = Summit)
 -- ============================================================
 function Features.startAutoSummit()
     if Features._autoSummitStarted then return end
@@ -362,30 +362,19 @@ function Features.startAutoSummit()
     local RS = game:GetService("ReplicatedStorage")
 
     local CPS = {
-        {number=1,  position=Vector3.new(5.05, -4.92, -521.93)},
-        {number=2,  position=Vector3.new(20.60, -3.58, -1297.31)},
-        {number=3,  position=Vector3.new(639.94, 121.88, -1645.38)},
-        {number=4,  position=Vector3.new(1580.31, 74.44, -1635.54)},
-        {number=5,  position=Vector3.new(1286.38, 249.22, -2317.66)},
-        {number=6,  position=Vector3.new(511.13, 249.22, -3002.58)},
-        {number=7,  position=Vector3.new(78.09, 620.14, -3109.27)},
-        {number=8,  position=Vector3.new(-663.81, 620.22, -3287.10)},
-        {number=9,  position=Vector3.new(-1388.03, 720.22, -3579.00)},
-        {number=10, position=Vector3.new(-1145.31, 976.22, -4482.47)},
-        {number=11, position=Vector3.new(-891.00, 976.22, -5248.00)},
-        {number=12, position=Vector3.new(-897.26, 1379.23, -5584.32)},
-        {number=13, position=Vector3.new(-1392.26, 1379.23, -6144.84)},
-        {number=14, position=Vector3.new(-2365.83, 1460.60, -6593.05)},
-        {number=15, position=Vector3.new(-3057.88, 1197.45, -6939.48)},
-        {number=16, position=Vector3.new(-3803.11, 1179.01, -7183.72)},
-        {number=17, position=Vector3.new(-4621.34, 1187.86, -7617.76)},
-        {number=18, position=Vector3.new(-5137.37, 1043.22, -7120.19)},
-        {number=19, position=Vector3.new(-5915.61, 1044.22, -7189.11)},
-        {number=20, position=Vector3.new(-6654.00, 1044.22, -7219.00)},
-        {number=21, position=Vector3.new(-7048.89, 1372.00, -7211.74)},
+        {number=1,  position=Vector3.new(40.7, 6.8, -1556.0)},
+        {number=2,  position=Vector3.new(816.2, 277.7, -2506.4)},
+        {number=3,  position=Vector3.new(1073.4, 265.8, -3842.9)},
+        {number=4,  position=Vector3.new(504.7, 461.7, -4815.4)},
+        {number=5,  position=Vector3.new(-526.7, 461.5, -5104.7)},
+        {number=6,  position=Vector3.new(-1022.7, 1260.5, -5142.0)},
+        {number=7,  position=Vector3.new(-2697.6, 1321.8, -3891.7)},
+        {number=8,  position=Vector3.new(-2266.0, 1477.8, -2799.1)},
+        {number=9,  position=Vector3.new(-1393.6, 1633.8, -2271.9)},
+        {number=10, position=Vector3.new(-1103.6, 2007.9, -3233.6)},
     }
     local SUMMIT_N = #CPS
-    local BackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
+    local BackBCPos = Vector3.new(3.0, 53.5, 330.7)
 
     local SPEED_PRESETS = {
         Low    = {WaitBetweenCP=10, SummitHold=5, BCHold=5},
