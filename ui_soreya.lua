@@ -9733,7 +9733,7 @@ do
     local hTitle = Instance.new("TextLabel")
     hTitle.Size = UDim2.new(1, 0, 0, 24)
     hTitle.BackgroundTransparency = 1
-    hTitle.Text = "🎯  AREA TELEPORT"
+    hTitle.Text = "AREA TELEPORT"
     hTitle.TextColor3 = C.Text
     hTitle.Font = Enum.Font.GothamBold
     hTitle.TextSize = IS_MOBILE and 13 or 15
@@ -9741,6 +9741,20 @@ do
     hTitle.ZIndex = 8
     hTitle.Parent = hWrap
     registerTheme(hTitle, "Text", "TextColor3")
+
+    -- ikon header pakai gambar (ganti emoji)
+    do
+        hTitle.Position = UDim2.fromOffset(28, 0)
+        hTitle.Size = UDim2.new(1, -28, 0, 24)
+        local hIcon = Instance.new("ImageLabel")
+        hIcon.Size = UDim2.fromOffset(22, 22)
+        hIcon.Position = UDim2.fromOffset(0, 1)
+        hIcon.BackgroundTransparency = 1
+        hIcon.Image = "rbxassetid://76481180163232"
+        hIcon.ScaleType = Enum.ScaleType.Fit
+        hIcon.ZIndex = 8
+        hIcon.Parent = hWrap
+    end
 
     local hInfo = Instance.new("TextLabel")
     hInfo.Size = UDim2.new(1, 0, 0, 18)
@@ -9792,6 +9806,35 @@ do
                 { name = "Spot 1", pos = Vector3.new(-9411.1, 870.8, -10348.9) },
                 { name = "Spot 2", pos = Vector3.new(-9413.3, 873.8, -10424.2) },
                 { name = "Spot 3", pos = Vector3.new(-9423.8, 873.8, -10269.5) },
+            },
+        },
+        {
+            name = "Void Core", icon = "🌀",
+            assetId = (function()
+                -- gambar ikon Void Core ditanam di script (PNG base64)
+                local ok, asset = pcall(function()
+                    local data = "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"
+                    local abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                    local out, acc, bits = {}, 0, 0
+                    for ch in data:gmatch("[%w+/]") do
+                        acc = (acc * 64 + abc:find(ch, 1, true) - 1) % 16777216
+                        bits = bits + 6
+                        if bits >= 8 then
+                            bits = bits - 8
+                            out[#out + 1] = string.char(math.floor(acc / 2 ^ bits) % 256)
+                        end
+                    end
+                    writefile("vrilz_void_core.png", table.concat(out))
+                    return (getcustomasset or getsynasset)("vrilz_void_core.png")
+                end)
+                -- cadangan kalau executor tidak support: pakai ikon Core
+                return (ok and asset) or "114410599270643"
+            end)(),
+            color = Color3.fromRGB(140, 80, 255),
+            spots = {
+                { name = "Spot 1", pos = Vector3.new(-10245.1, 1343.5, -1935.1) },
+                { name = "Spot 2", pos = Vector3.new(-10443.6, 1342.5, -2118.6) },
+                { name = "Spot 3", pos = Vector3.new(-10277.3, 1342.5, -1827.7) },
             },
         },
         {
@@ -9868,7 +9911,8 @@ do
         img.Position = UDim2.new(0.5, 0, 0.5, 0)
         img.AnchorPoint = Vector2.new(0.5, 0.5)
         img.BackgroundTransparency = 1
-        img.Image = "rbxassetid://" .. tostring(assetId)
+        img.Image = tostring(assetId):match("^rbx") and tostring(assetId)
+            or "rbxassetid://" .. tostring(assetId)
         img.ScaleType = Enum.ScaleType.Fit
         img.ZIndex = zIndex or 11
         img.Active = false
@@ -10063,20 +10107,20 @@ do
 
         badge.MouseButton1Click:Connect(function()
             if not _G.VRILZ_AreaTP then
-                notify("❌ AreaTP not ready", "error")
+                notify("AreaTP not ready", "error")
                 setBadgeState(badge, badgeLabel, "failed")
                 return
             end
             setBadgeState(badge, badgeLabel, "loading")
-            notify("🚶 TP to " .. mapData.name .. " • " .. spot.name, "info")
+            notify("TP to " .. mapData.name .. " • " .. spot.name, "info")
             task.spawn(function()
                 local ok = _G.VRILZ_AreaTP.TpByStep(spot.pos.X, spot.pos.Y, spot.pos.Z)
                 if ok then
                     setBadgeState(badge, badgeLabel, "success")
-                    notify("✓ Arrived at " .. spot.name, "success")
+                    notify("Arrived at " .. spot.name, "success")
                 else
                     setBadgeState(badge, badgeLabel, "failed")
-                    notify("✗ TP failed", "error")
+                    notify("TP failed", "error")
                 end
             end)
         end)
@@ -10213,7 +10257,7 @@ do
         sLbl.Size = UDim2.new(1, -(textX + 60), 0, 16)
         sLbl.Position = UDim2.fromOffset(textX, IS_MOBILE and 32 or 37)
         sLbl.BackgroundTransparency = 1
-        sLbl.Text = #mapData.spots .. " spots available"
+        sLbl.Text = #mapData.spots > 0 and (#mapData.spots .. " spots available") or "Koordinat belum diisi"
         sLbl.TextColor3 = C.Muted
         sLbl.Font = Enum.Font.GothamSemibold
         sLbl.TextSize = IS_MOBILE and 9 or 10
