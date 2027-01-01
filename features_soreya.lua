@@ -875,7 +875,7 @@ local SummitCfg = {
     WaitBetweenCP = 2.0,
     SoloWaits = { Low = 6, Medium = 5, High = 4 },   -- jeda per CP Solo Mode (detik)
     WaitAtBackBC = 0.8,
-    SummitWaitBeforeReturn = 1.0,
+    SummitWaitBeforeReturn = 3.0,
     StartRenderDelay = 2.0,
     CPTolerance = 25,
     MaxRetryPerCP = 5,
@@ -904,7 +904,7 @@ local SummitCheckpoints = {
     {number = 20, position = Vector3.new(-6761, 1115, -10801)},
 }
 
-local SummitTopPos = Vector3.new(-6767.21, 1340.40, -10082.37)
+local SummitTopPos = Vector3.new(-6766.2, 1310.5, -10078.6)
 local SummitBackBCPos = nil -- diisi otomatis dari part BackBC di map
 
 -- ═══ TERBANG + PENGAMAN ANTI-JATUH (dipakai Auto Summit dan Solo) ═══
@@ -1344,6 +1344,9 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
         return false
     end
 
+    local startRoot = summitRoot()
+    local before = startRoot and startRoot.Position
+
     tpFn(SummitBackBCPos, "🏠 BackBC")
     task.wait(0.3)
 
@@ -1355,6 +1358,14 @@ local function summitBackBC(tpFn, alive, setStatus, noFallback)
     local function moved()
         local r = summitRoot()
         return r ~= nil and (r.Position - origin).Magnitude > 150
+    end
+
+    -- TP gagal (masih di tempat semula, jauh dari BackBC): jangan dianggap sukses
+    local now = summitRoot()
+    if before and now and (before - origin).Magnitude > 150
+        and (now.Position - before).Magnitude < 30 then
+        setStatus("⚠️ Belum sampai BackBC, ulangi")
+        return false
     end
 
     for attempt = 1, 4 do
