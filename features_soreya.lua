@@ -905,7 +905,7 @@ local SummitCheckpoints = {
 }
 
 local SummitTopPos = Vector3.new(-6767.21, 1340.40, -10082.37)
-local SummitBackBCPos = Vector3.new(-6834.07, 1317.09, -9902.57)
+local SummitBackBCPos = nil -- diisi otomatis dari part BackBC di map
 
 -- ═══ TERBANG + PENGAMAN ANTI-JATUH (dipakai Auto Summit dan Solo) ═══
 local Fly = {}
@@ -1335,10 +1335,20 @@ end
 
 -- Dipakai Auto Summit dan Solo Mode.
 local function summitBackBC(tpFn, alive, setStatus, noFallback)
+    local part = summitFindBackBC()
+    if part then SummitBackBCPos = part.Position end
+
+    -- part belum pernah ketemu: jangan TP ke mana-mana, biar diulang
+    if not SummitBackBCPos then
+        setStatus("⚠️ Part BackBC belum ketemu di map")
+        return false
+    end
+
     tpFn(SummitBackBCPos, "🏠 BackBC")
     task.wait(0.3)
 
-    local part = summitFindBackBC()
+    -- cari ulang, siapa tahu part baru ke-load setelah mendekat
+    part = summitFindBackBC()
     if part then SummitBackBCPos = part.Position end
     local origin = SummitBackBCPos
 
