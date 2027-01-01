@@ -553,6 +553,25 @@ local function run(id)
             if not hum then continue end
             local record = route.record
             baseSpeed = route.speed
+
+            -- rekaman cuma 1 jalur utuh (BC -> summit), gak dipecah per CP:
+            -- mainkan dari titik terdekat sama posisi karakter
+            if not record["2"] then
+                local full = fitHeight(route, record["1"], hum, hrp)
+                if playSegment(full, id, "SUMMIT", true, true) and on(id) then
+                    halt()
+                    setStatus("⭐ Summit!")
+                    task.wait(3)
+                    if on(id) then
+                        resetToBC()
+                        task.wait(5)
+                    end
+                else
+                    task.wait(0.3)
+                end
+                continue
+            end
+
             local seg, chain = record[tostring(n)], nil
             if not route.smooth then -- jalur baru: terus sampai summit
                 seg, chain = buildChain(record, n, route.speed)
