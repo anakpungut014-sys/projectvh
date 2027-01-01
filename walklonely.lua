@@ -557,8 +557,6 @@ local function run(id)
             -- rekaman cuma 1 jalur utuh (BC -> summit), gak dipecah per CP:
             -- mainkan dari titik terdekat sama posisi karakter
             if not record["2"] then
-                print(string.format("[VRILZHUB] Jalur: %s | rig: %s | tinggi: %.2f",
-                    pickRoute(hum, hrp), hum.RigType.Name, charHeight(hum, hrp)))
                 local full = fitHeight(route, record["1"], hum, hrp)
                 if playSegment(full, id, "SUMMIT", true, true) and on(id) then
                     halt()
