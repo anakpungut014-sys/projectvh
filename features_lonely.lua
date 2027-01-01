@@ -383,7 +383,8 @@ function Features.startAutoSummit()
     }
 
     local Cfg = {
-        TPHeight         = 5,
+        TPHeight         = 7,
+        StandLift        = 0.5, -- jarak telapak kaki dari tanah pas berhenti
         CPTolerance      = 30,
         MaxRetryPerCP    = 5,
         StartRenderDelay = 2,
@@ -489,6 +490,27 @@ function Features.startAutoSummit()
             if rFinal and on() then
                 rFinal.Anchored = true
                 rFinal.AssemblyLinearVelocity = Vector3.zero
+
+                -- PlatformStand bikin badan jatuh sampai nembus tanah, jadi angkat lagi
+                local char = LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    local params = RaycastParams.new()
+                    params.FilterType = Enum.RaycastFilterType.Exclude
+                    params.FilterDescendantsInstances = { char }
+                    params.RespectCanCollide = true
+                    local origin = Vector3.new(rFinal.Position.X, targetPos.Y + 6, rFinal.Position.Z)
+                    local hit = Workspace:Raycast(origin, Vector3.new(0, -30, 0), params)
+                    if hit then
+                        local height = rFinal.Size.Y / 2 + hum.HipHeight
+                        if hum.RigType == Enum.HumanoidRigType.R6 then
+                            local leg = char:FindFirstChild("Left Leg")
+                            height = height + (leg and leg.Size.Y or 2)
+                        end
+                        local standY = hit.Position.Y + height + Cfg.StandLift
+                        rFinal.CFrame = rFinal.CFrame + Vector3.new(0, standY - rFinal.Position.Y, 0)
+                    end
+                end
             end
         end
         return true
