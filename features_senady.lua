@@ -27,7 +27,7 @@ local ROD_NAMES = {
     "Loving", "LightingPunk Rod", "Frozen Rod", "GhostRod", "Fluorescent Rod",
     "Polarized", "Lightning", "Lucky Rod", "Angelic Rod",
     "Crystal Axe", "Azure Serpent Sword", "Rod Christmas", "Tideglass", "Candy Sword Delight",
-    "Aligator Staff", "Candy Magic Staff", "Nova Rocket",
+    "Aligator Staff", "Candy Magic Staff", "Nova Rocket", "Twin Crystal Fang",
 }
 
 -- "[UNKNOWN] Ornament Axe" -> "ornamentaxe"
