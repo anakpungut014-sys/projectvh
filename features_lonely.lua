@@ -383,7 +383,7 @@ function Features.startAutoSummit()
     }
 
     local Cfg = {
-        TPHeight         = 7,
+        TPHeight         = 35,
         StandLift        = 0.5, -- jarak telapak kaki dari tanah pas berhenti
         CPTolerance      = 30,
         MaxRetryPerCP    = 5,
@@ -481,7 +481,7 @@ function Features.startAutoSummit()
                 if not on() then break end
                 local rr = getHRP()
                 if not rr then break end
-                if (dropStartY - rr.Position.Y) >= 12 then break end
+                if (dropStartY - rr.Position.Y) >= Cfg.TPHeight then break end
                 if rr.AssemblyLinearVelocity.Magnitude < 0.5 and dropElapsed > 0.3 then break end
                 task.wait(0.05)
                 dropElapsed += 0.05
@@ -518,14 +518,13 @@ function Features.startAutoSummit()
 
     local function tpToCP(cp, label, maxRetry)
         maxRetry = maxRetry or Cfg.MaxRetryPerCP
-        local goal = cp.position + Vector3.new(0, Cfg.TPHeight, 0)
         for attempt = 1, maxRetry do
             if not on() then return false end
             tpDirect(cp.position, label .. " (try " .. attempt .. ")")
             task.wait(0.15)
             local hrp = getHRP()
             if hrp then
-                local dist = (hrp.Position - goal).Magnitude
+                local dist = (hrp.Position - cp.position).Magnitude
                 if dist <= Cfg.CPTolerance then
                     setStatus(string.format("%s ✅ (dist: %d)", label, math.floor(dist)))
                     return true
@@ -536,7 +535,7 @@ function Features.startAutoSummit()
         end
         local hrp = getHRP()
         if hrp and on() then
-            hrp.CFrame = CFrame.new(goal)
+            hrp.CFrame = CFrame.new(cp.position + Vector3.new(0, 3, 0))
             task.wait(0.3)
         end
         return true
