@@ -333,21 +333,52 @@ local function smoothSegment(seg)
     return out
 end
 
+-- sambungan antar CP: bagian habis nyentuh CP dipotong dikit, terus ditarik lurus ke jalur berikutnya
+local POTONG = 3 -- stud, di tiap sisi sambungan. 0 = gak dipotong
+
+local function flatDist(a, b) return math.sqrt((a[2] - b[2]) ^ 2 + (a[4] - b[4]) ^ 2) end
+
+-- cuma titik di lantai yang boleh dipotong, biar lompatan gak rusak
+local function bisaPotong(f) return f[10] ~= 1 and math.abs(f[8]) < 1 end
+
 -- gabung CP n sampai summit jadi 1 jalur tanpa jeda (salinan, data asli utuh)
 local function buildChain(record, n, speed)
     local out, marks = {}, {}
-    local clock = 0
     for k = n, SUMMIT_N do
         local seg = record[tostring(k)]
-        local prev = out[#out]
-        if prev then
-            -- waktu sambungan dihitung dari jaraknya, biar lajunya tetap
-            clock = prev[1] + math.max((posOf(seg[1]) - posOf(prev)).Magnitude / speed, 1 / 60)
+        local first = 1
+        if #out > 0 then
+            local joint = out[#out] -- titik pas CP kesentuh
+            while #out > 2 and flatDist(out[#out], joint) < POTONG and bisaPotong(out[#out]) do
+                table.remove(out)
+            end
+            while first < #seg - 2 and flatDist(seg[first], joint) < POTONG and bisaPotong(seg[first]) do
+                first = first + 1
+            end
+
+            -- isi celahnya pakai garis lurus dengan laju tetap
+            local a, b = out[#out], seg[first]
+            local delta = posOf(b) - posOf(a)
+            local dur = math.max(delta.Magnitude / speed, 1 / 60)
+            local flat = Vector3.new(delta.X, 0, delta.Z)
+            local look = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(a[5], 0, a[6])
+            local steps = math.max(1, math.ceil(dur * 30))
+            for s = 1, steps - 1 do
+                local pos = posOf(a) + delta * (s / steps)
+                table.insert(out, { a[1] + dur * s / steps, pos.X, pos.Y, pos.Z, look.X, look.Z,
+                    delta.X / dur, delta.Y / dur, delta.Z / dur, 0 })
+            end
         end
-        table.insert(marks, { i = #out + 1, n = k, len = #seg })
-        for _, f in ipairs(seg) do
-            local g = table.clone(f)
-            g[1] = clock + f[1] - seg[1][1]
+
+        local clock = 0
+        if #out > 0 then
+            local prev = out[#out]
+            clock = prev[1] + math.max((posOf(seg[first]) - posOf(prev)).Magnitude / speed, 1 / 60)
+        end
+        table.insert(marks, { i = #out + 1, n = k, len = #seg - first + 1 })
+        for j = first, #seg do
+            local g = table.clone(seg[j])
+            g[1] = clock + seg[j][1] - seg[first][1]
             table.insert(out, g)
         end
     end
