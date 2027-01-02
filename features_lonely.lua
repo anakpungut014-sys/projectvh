@@ -424,6 +424,21 @@ function Features.startAutoSummit()
         return n
     end
 
+    -- PENGAMAN: cegah karakter jatuh terguling / ragdoll
+    local function setAntiFlip(hum, aktif)
+        for _, state in ipairs({Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll}) do
+            pcall(function() hum:SetStateEnabled(state, not aktif) end)
+        end
+    end
+
+    -- PENGAMAN: badan tetap tegak, gak geser/muter, jatuhnya dibatasi biar gak mental
+    local function stabilize(part, target)
+        local v = part.AssemblyLinearVelocity
+        part.CFrame = CFrame.new(target.X, part.Position.Y, target.Z)
+        part.AssemblyLinearVelocity = Vector3.new(0, math.clamp(v.Y, -50, 0), 0)
+        part.AssemblyAngularVelocity = Vector3.zero
+    end
+
     local function lockChar()
         local char = LocalPlayer.Character
         if not char then return end
@@ -435,6 +450,7 @@ function Features.startAutoSummit()
             hum.WalkSpeed = 0
             hum.JumpPower = 0
             hum.PlatformStand = true
+            setAntiFlip(hum, true)
         end
         if hrp then
             hrp.Anchored = true
@@ -451,6 +467,7 @@ function Features.startAutoSummit()
             if saved.walk ~= nil then hum.WalkSpeed = saved.walk end
             if saved.jump ~= nil then hum.JumpPower = saved.jump end
             hum.PlatformStand = false
+            setAntiFlip(hum, false)
         end
         if hrp then hrp.Anchored = false end
         saved = {}
@@ -472,8 +489,11 @@ function Features.startAutoSummit()
 
         local r = getHRP()
         if r then
+            local h = r.Parent:FindFirstChildOfClass("Humanoid")
+            if h then setAntiFlip(h, true) end
             r.CFrame = CFrame.new(target)
             r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
             r.Anchored = false
             local dropStartY = r.Position.Y
             local dropElapsed = 0
@@ -481,15 +501,17 @@ function Features.startAutoSummit()
                 if not on() then break end
                 local rr = getHRP()
                 if not rr then break end
+                stabilize(rr, target)
                 if (dropStartY - rr.Position.Y) >= Cfg.TPHeight then break end
                 if rr.AssemblyLinearVelocity.Magnitude < 0.5 and dropElapsed > 0.3 then break end
-                task.wait(0.05)
-                dropElapsed += 0.05
+                dropElapsed += task.wait() -- dicek tiap frame
             end
             local rFinal = getHRP()
             if rFinal and on() then
                 rFinal.Anchored = true
                 rFinal.AssemblyLinearVelocity = Vector3.zero
+                rFinal.AssemblyAngularVelocity = Vector3.zero
+                rFinal.CFrame = CFrame.new(target.X, rFinal.Position.Y, target.Z)
 
                 -- PlatformStand bikin badan jatuh sampai nembus tanah, jadi angkat lagi
                 local char = LocalPlayer.Character
