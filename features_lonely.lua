@@ -367,7 +367,7 @@ function Features.startAutoSummit()
         {number=3,  position=Vector3.new(1073.4, 265.8, -3842.9)},
         {number=4,  position=Vector3.new(504.7, 461.7, -4815.4)},
         {number=5,  position=Vector3.new(-526.7, 461.5, -5104.7)},
-        {number=6,  position=Vector3.new(-1022.7, 1260.5, -5142.0)},
+        {number=6,  position=Vector3.new(-1013.4, 1254.9, -5140.3)},
         {number=7,  position=Vector3.new(-2697.6, 1321.8, -3891.7)},
         {number=8,  position=Vector3.new(-2266.0, 1477.8, -2799.1)},
         {number=9,  position=Vector3.new(-1393.6, 1633.8, -2271.9)},
