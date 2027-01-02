@@ -353,7 +353,7 @@ function Features.startAutoFish()
 end
 
 -- ============================================================
--- AUTO SUMMIT (CP1-10, CP10 = Summit)
+-- AUTO SUMMIT (CP1-11, CP11 = Summit)
 -- ============================================================
 function Features.startAutoSummit()
     if Features._autoSummitStarted then return end
@@ -362,16 +362,17 @@ function Features.startAutoSummit()
     local RS = game:GetService("ReplicatedStorage")
 
     local CPS = {
-        {number=1,  position=Vector3.new(40.7, 6.8, -1556.0)},
-        {number=2,  position=Vector3.new(816.2, 277.7, -2506.4)},
-        {number=3,  position=Vector3.new(1073.4, 265.8, -3842.9)},
-        {number=4,  position=Vector3.new(504.7, 461.7, -4815.4)},
-        {number=5,  position=Vector3.new(-526.7, 461.5, -5104.7)},
-        {number=6,  position=Vector3.new(-1013.4, 1254.9, -5140.3)},
-        {number=7,  position=Vector3.new(-2697.6, 1321.8, -3891.7)},
-        {number=8,  position=Vector3.new(-2266.0, 1477.8, -2799.1)},
-        {number=9,  position=Vector3.new(-1393.6, 1633.8, -2271.9)},
-        {number=10, position=Vector3.new(-1103.6, 2007.9, -3233.6)},
+        {number=1,  position=Vector3.new(38.2, 3.8, -1645.9)},
+        {number=2,  position=Vector3.new(763.7, 286.5, -2631.6)},
+        {number=3,  position=Vector3.new(1072.2, 262.6, -3990.8)},
+        {number=4,  position=Vector3.new(395.3, 459.0, -4913.7)},
+        {number=5,  position=Vector3.new(-625.9, 459.2, -5112.7)},
+        {number=6,  position=Vector3.new(-1249.8, 1254.9, -5134.0)},
+        {number=7,  position=Vector3.new(-2181.5, 1189.8, -4725.5)},
+        {number=8,  position=Vector3.new(-2741.4, 1319.4, -3797.7)},
+        {number=9,  position=Vector3.new(-2198.2, 1474.7, -2689.5)},
+        {number=10, position=Vector3.new(-1288.9, 1631.3, -2248.5)},
+        {number=11, position=Vector3.new(-1104.7, 2005.0, -3199.3)},
     }
     local SUMMIT_N = #CPS
     local BackBCPos = Vector3.new(3.0, 53.5, 330.7)
@@ -613,7 +614,7 @@ function Features.startAutoSummit()
                 Shared.AutoSummit_CurrentCP = cp.number
 
                 local lsCP = getLeaderstatCP()
-                if not manual and lsCP and cp.number <= lsCP and cp.number ~= SUMMIT_N then
+                if not manual and lsCP and lsCP < SUMMIT_N and cp.number <= lsCP then
                     setStatus("⏭️ Skip CP " .. cp.number .. " (udah lewat)")
                     task.wait(0.3)
                     continue
