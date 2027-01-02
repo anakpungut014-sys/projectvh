@@ -5253,8 +5253,8 @@ do
     end)
 
     local cpItems = {}
-    for n = 1, 10 do
-        cpItems[n] = (n == 10) and "CP 10 • Summit" or ("CP " .. n)
+    for n = 1, 11 do
+        cpItems[n] = (n == 11) and "CP 11 • Summit" or ("CP " .. n)
     end
 
     local summitCPDrop, setCPDropdown = makeDropdownGlobal(sumContent, cpItems, cpItems[1], function(item)
@@ -5276,7 +5276,7 @@ do
     local sumStats = Instance.new("TextLabel")
     sumStats.Size = UDim2.new(1, 0, 0, 14)
     sumStats.BackgroundTransparency = 1
-    sumStats.Text = "CP: 0/10 | Summit: 0 | Leaderstats: ?"
+    sumStats.Text = "CP: 0/11 | Summit: 0 | Leaderstats: ?"
     sumStats.TextColor3 = C.Muted
     sumStats.Font = Enum.Font.GothamSemibold
     sumStats.TextSize = CFG.FONT_MUTED
@@ -5290,7 +5290,7 @@ do
             task.wait(0.3)
             local ls = Shared.AutoSummit_LeaderCP
             local cur = Shared.AutoSummit_CurrentCP or 0
-            sumStats.Text = string.format("CP: %d/10 | Summit: %d | Leaderstats: %s",
+            sumStats.Text = string.format("CP: %d/11 | Summit: %d | Leaderstats: %s",
                 cur, Shared.AutoSummit_SummitCount or 0, tostring(ls or "?"))
 
             -- auto ganti dropdown kalau gak ada pilihan manual yang nunggu
@@ -5301,7 +5301,7 @@ do
                 else
                     n = ls or 1
                 end
-                n = math.clamp(math.floor(n), 1, 10)
+                n = math.clamp(math.floor(n), 1, 11)
                 setCPDropdown(cpItems[n])
             end
         end
